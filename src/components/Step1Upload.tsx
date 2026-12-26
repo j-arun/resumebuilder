@@ -2,12 +2,20 @@ import { useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
+  FileEdit,
+  FilePlus2,
   FileText,
+  FolderArchive,
   History,
+  LayoutTemplate,
   Loader2,
   Upload,
 } from 'lucide-react';
-import type { CachedResumeRecord } from '@/src/types/resume';
+import {
+  TEMPLATE_DEFINITIONS,
+  type CachedResumeRecord,
+  type PublishedResumeRecord,
+} from '@/src/types/resume';
 import { computeFileHash, getCachedResume } from '@/src/lib/db';
 import { OcrRequiredError, parseResumeFile } from '@/src/lib/parser';
 import { SAMPLE_RESUME_FILENAME, SAMPLE_RESUME_TEXT } from '@/src/lib/mockData';
@@ -24,15 +32,26 @@ export interface UploadedPayload {
 }
 
 interface Step1UploadProps {
+  latestPublished?: PublishedResumeRecord | null;
+  latestDraft?: CachedResumeRecord | null;
+  publishedCount?: number;
   onFreshUpload: (payload: UploadedPayload) => void;
   onLoadCached: (record: CachedResumeRecord) => void;
+  onLoadPublished?: (record: PublishedResumeRecord, targetStep: 4 | 5 | 6) => void;
+  onOpenFolder?: () => void;
 }
 
 export function Step1Upload({
+  latestPublished = null,
+  latestDraft = null,
+  publishedCount = 0,
   onFreshUpload,
   onLoadCached,
+  onLoadPublished,
+  onOpenFolder,
 }: Step1UploadProps) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const uploadBoxRef = useRef<HTMLDivElement>(null);
   const [mode, setMode] = useState<'upload' | 'sample'>('upload');
   const [dragActive, setDragActive] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -135,8 +154,131 @@ export function Step1Upload({
         </p>
       </div>
 
+      {/* Opening choice: edit current/published resume vs work on a new one */}
+      {(latestPublished || latestDraft) && (
+        <section className="mt-8 grid gap-4 md:grid-cols-2">
+          <div className="rounded-2xl border p-5 glass-panel flex flex-col justify-between gap-4">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  <FolderArchive className="h-3.5 w-3.5 text-slate-700" />
+                  <span>{latestPublished ? 'Published Resume' : 'Current Draft'}</span>
+                </span>
+                {latestPublished && (
+                  <span className="inline-flex items-center rounded bg-slate-900 px-1.5 py-0.5 text-[10px] font-semibold text-white tabular-nums">
+                    v{latestPublished.version}
+                  </span>
+                )}
+              </div>
+
+              {latestPublished ? (
+                <div>
+                  <h2 className="text-base font-semibold text-slate-900 truncate">
+                    {latestPublished.candidateName}
+                  </h2>
+                  <p className="mt-0.5 text-xs text-slate-600">
+                    {TEMPLATE_DEFINITIONS.find((t) => t.id === latestPublished.templateId)
+                      ?.name ?? latestPublished.templateId}
+                    {latestPublished.headline ? ` · ${latestPublished.headline}` : ''}
+                  </p>
+                  <p className="mt-1 text-[11px] text-slate-400 tabular-nums">
+                    Saved {new Date(latestPublished.publishedAt).toLocaleString()}
+                  </p>
+                </div>
+              ) : latestDraft ? (
+                <div>
+                  <h2 className="text-base font-semibold text-slate-900 truncate">
+                    {latestDraft.resumeData.contact.fullName || latestDraft.fileName}
+                  </h2>
+                  <p className="mt-0.5 text-xs text-slate-600">
+                    {TEMPLATE_DEFINITIONS.find((t) => t.id === latestDraft.selectedTemplate)
+                      ?.name ?? latestDraft.selectedTemplate}{' '}
+                    · Step {latestDraft.currentStep}
+                  </p>
+                  <p className="mt-1 text-[11px] text-slate-400 tabular-nums">
+                    Last edited {new Date(latestDraft.updatedAt).toLocaleString()}
+                  </p>
+                </div>
+              ) : null}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {latestPublished && onLoadPublished ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => onLoadPublished(latestPublished, 4)}
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50"
+                  >
+                    <FileEdit className="h-3.5 w-3.5" />
+                    <span>Edit Content</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onLoadPublished(latestPublished, 5)}
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-md bg-slate-900 px-3 py-2 text-xs font-medium text-white hover:bg-slate-800"
+                  >
+                    <LayoutTemplate className="h-3.5 w-3.5" />
+                    <span>Remodel</span>
+                  </button>
+                </>
+              ) : latestDraft ? (
+                <button
+                  type="button"
+                  onClick={() => onLoadCached(latestDraft)}
+                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-md bg-slate-900 px-3 py-2 text-xs font-medium text-white hover:bg-slate-800"
+                >
+                  <FileEdit className="h-3.5 w-3.5" />
+                  <span>Continue Editing</span>
+                </button>
+              ) : null}
+              {onOpenFolder && (
+                <button
+                  type="button"
+                  onClick={onOpenFolder}
+                  className="inline-flex items-center justify-center gap-1 rounded-md border border-slate-200 bg-white/70 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-white tabular-nums"
+                >
+                  <span>Folder ({publishedCount})</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="rounded-2xl border p-5 glass-panel flex flex-col justify-between gap-4">
+            <div className="space-y-2">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                <FilePlus2 className="h-3.5 w-3.5 text-slate-700" />
+                <span>Start Fresh</span>
+              </span>
+              <div>
+                <h2 className="text-base font-semibold text-slate-900">
+                  Work on a new resume
+                </h2>
+                <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                  Upload a new PDF or DOCX resume, or preview the sample executive profile below without overwriting your saved versions.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setMode('upload');
+                uploadBoxRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              }}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50"
+            >
+              <Upload className="h-3.5 w-3.5" />
+              <span>Upload or Try Sample Below</span>
+            </button>
+          </div>
+        </section>
+      )}
+
       {/* Single unified box with sliding toggle */}
-      <div className="mt-9 rounded-2xl border p-6 glass-panel">
+      <div
+        ref={uploadBoxRef}
+        className={`${latestPublished || latestDraft ? 'mt-6' : 'mt-9'} rounded-2xl border p-6 glass-panel`}
+      >
         <div className="mx-auto mb-6 grid w-full max-w-sm grid-cols-2 rounded-xl border border-white/70 bg-slate-200/45 p-1 backdrop-blur-md relative">
           <div
             aria-hidden="true"

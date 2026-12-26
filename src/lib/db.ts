@@ -3,6 +3,12 @@ import {
   DEFAULT_LLM_SETTINGS,
   type CachedResumeRecord,
   type LLMSettings,
+  type PublishedFormat,
+  type PublishedResumeRecord,
+  type RawSectionBlock,
+  type ResumeData,
+  type TemplateId,
+  type TemplateLayout,
 } from '@/src/types/resume';
 
 interface SettingsEntry {
@@ -14,12 +20,18 @@ interface SettingsEntry {
 class ResumeStudioDB extends Dexie {
   resumes!: Table<CachedResumeRecord, string>;
   settings!: Table<SettingsEntry, string>;
+  published!: Table<PublishedResumeRecord, string>;
 
   constructor() {
     super('LocalResumeStudioDB');
     this.version(1).stores({
       resumes: 'fileHash, fileName, updatedAt, createdAt',
       settings: 'id',
+    });
+    this.version(2).stores({
+      resumes: 'fileHash, fileName, updatedAt, createdAt',
+      settings: 'id',
+      published: 'id, sourceHash, version, publishedAt, candidateName',
     });
   }
 }
@@ -79,6 +91,56 @@ export async function deleteCachedResume(fileHash: string): Promise<void> {
 
 export async function clearAllCachedResumes(): Promise<void> {
   await db.resumes.clear();
+}
+
+export async function publishResumeVersion(input: {
+  sourceHash: string;
+  fileName: string;
+  format: PublishedFormat;
+  templateId: TemplateId;
+  templateLayout: TemplateLayout;
+  resumeData: ResumeData;
+  rawBlocks: RawSectionBlock[];
+  extractedText: string;
+  pageCount: number;
+}): Promise<PublishedResumeRecord> {
+  const existing = await db.published
+    .where('sourceHash')
+    .equals(input.sourceHash)
+    .toArray();
+  const maxVersion = existing.reduce((max, r) => Math.max(max, r.version), 0);
+  const version = maxVersion + 1;
+  const publishedAt = Date.now();
+  const record: PublishedResumeRecord = {
+    id: `${input.sourceHash}-v${version}-${publishedAt}`,
+    sourceHash: input.sourceHash,
+    candidateName: input.resumeData.contact.fullName?.trim() || 'Untitled Resume',
+    headline: input.resumeData.contact.headline ?? null,
+    fileName: input.fileName,
+    version,
+    format: input.format,
+    templateId: input.templateId,
+    templateLayout: structuredClone(input.templateLayout),
+    resumeData: structuredClone(input.resumeData),
+    rawBlocks: structuredClone(input.rawBlocks),
+    extractedText: input.extractedText,
+    pageCount: input.pageCount,
+    publishedAt,
+  };
+  await db.published.put(record);
+  return record;
+}
+
+export async function listPublishedResumes(): Promise<PublishedResumeRecord[]> {
+  return db.published.orderBy('publishedAt').reverse().toArray();
+}
+
+export async function deletePublishedResume(id: string): Promise<void> {
+  await db.published.delete(id);
+}
+
+export async function clearAllPublishedResumes(): Promise<void> {
+  await db.published.clear();
 }
 
 export async function loadLLMSettings(): Promise<LLMSettings> {

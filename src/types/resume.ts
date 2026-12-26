@@ -665,6 +665,25 @@ export interface CachedResumeRecord {
   updatedAt: number;
 }
 
+export type PublishedFormat = 'pdf' | 'docx' | 'pptx' | 'print' | 'json';
+
+export interface PublishedResumeRecord {
+  id: string;
+  sourceHash: string;
+  candidateName: string;
+  headline: string | null;
+  fileName: string;
+  version: number;
+  format: PublishedFormat;
+  templateId: TemplateId;
+  templateLayout: TemplateLayout;
+  resumeData: ResumeData;
+  rawBlocks: RawSectionBlock[];
+  extractedText: string;
+  pageCount: number;
+  publishedAt: number;
+}
+
 export const ACCENT_SWATCHES = [
   { label: 'Slate', value: '#1e293b' },
   { label: 'Cobalt', value: '#1d4ed8' },

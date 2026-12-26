@@ -8,6 +8,8 @@ import {
   type CachedResumeRecord,
   type LLMSettings,
   type MissingFieldQuestion,
+  type PublishedFormat,
+  type PublishedResumeRecord,
   type RawSectionBlock,
   type ResumeData,
   type SectionKey,
@@ -17,9 +19,13 @@ import {
 } from '@/src/types/resume';
 import {
   clearAllCachedResumes,
+  clearAllPublishedResumes,
   deleteCachedResume,
+  deletePublishedResume,
   listCachedResumes,
+  listPublishedResumes,
   loadLLMSettings,
+  publishResumeVersion,
   saveCachedResume,
   saveLLMSettings,
 } from '@/src/lib/db';
@@ -45,7 +51,9 @@ export default function App() {
   const [settings, setSettings] = useState<LLMSettings>(DEFAULT_LLM_SETTINGS);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [savedOpen, setSavedOpen] = useState(false);
+  const [savedDrawerTab, setSavedDrawerTab] = useState<'published' | 'drafts'>('published');
   const [savedRecords, setSavedRecords] = useState<CachedResumeRecord[]>([]);
+  const [publishedRecords, setPublishedRecords] = useState<PublishedResumeRecord[]>([]);
 
   const [currentStep, setCurrentStep] = useState(1);
   const [maxReachedStep, setMaxReachedStep] = useState(1);
@@ -80,8 +88,12 @@ export default function App() {
 
   const refreshSavedList = useCallback(async () => {
     try {
-      const list = await listCachedResumes();
+      const [list, published] = await Promise.all([
+        listCachedResumes(),
+        listPublishedResumes(),
+      ]);
       setSavedRecords(list);
+      setPublishedRecords(published);
     } catch {
       // Ignore IndexedDB unavailability in restricted contexts
     }
@@ -370,12 +382,87 @@ export default function App() {
     await refreshSavedList();
   };
 
+  const handlePublishVersion = async (
+    format: PublishedFormat
+  ): Promise<PublishedResumeRecord | null> => {
+    const sourceHash = activeFileHash || `resume-${Date.now()}`;
+    const saved = await publishResumeVersion({
+      sourceHash,
+      fileName: fileName || 'resume.pdf',
+      format,
+      templateId: selectedTemplate,
+      templateLayout: layout,
+      resumeData,
+      rawBlocks: blocks,
+      extractedText,
+      pageCount,
+    });
+    await refreshSavedList();
+    return saved;
+  };
+
+  const handleLoadPublished = (
+    record: PublishedResumeRecord,
+    targetStep: 4 | 5 | 6
+  ) => {
+    const matchingDraft = savedRecords.find(
+      (r) => r.fileHash === record.sourceHash
+    );
+    setActiveFileHash(record.sourceHash);
+    setFileName(record.fileName);
+    setMimeType(matchingDraft?.mimeType || 'application/pdf');
+    setFileSize(matchingDraft?.fileSize || 0);
+    setFileBlob(matchingDraft?.fileBlob || new ArrayBuffer(0));
+    setPageCount(record.pageCount || 1);
+    setExtractedText(record.extractedText || '');
+    setUsedColumnHeuristic(false);
+    setCreatedAt(matchingDraft?.createdAt || record.publishedAt);
+    setBlocks(structuredClone(record.rawBlocks || []));
+    setResumeData(structuredClone(record.resumeData));
+    setEditedSections(matchingDraft?.editedSections || []);
+    setStatuses(
+      matchingDraft?.sectionStatuses || createInitialSectionStatuses()
+    );
+    setSelectedTemplate(record.templateId);
+    setLayout(
+      record.templateLayout
+        ? structuredClone(record.templateLayout)
+        : getDefaultLayoutForTemplate(record.templateId)
+    );
+    setSkippedQuestionIds(matchingDraft?.skippedQuestionIds || []);
+    setStep4InitialTab('review');
+    setMaxReachedStep(6);
+    setCurrentStep(targetStep);
+  };
+
+  const handleDeletePublished = async (id: string) => {
+    await deletePublishedResume(id);
+    await refreshSavedList();
+  };
+
+  const handleClearPublished = async () => {
+    await clearAllPublishedResumes();
+    await refreshSavedList();
+  };
+
+  const latestVersionForCurrent = useMemo(() => {
+    if (!activeFileHash) return null;
+    const versions = publishedRecords.filter(
+      (r) => r.sourceHash === activeFileHash
+    );
+    if (versions.length === 0) return null;
+    return versions.reduce((max, r) => Math.max(max, r.version), 0);
+  }, [activeFileHash, publishedRecords]);
+
   return (
     <div className="min-h-screen text-slate-900">
       <TopHeader
-        savedCount={savedRecords.length}
+        savedCount={publishedRecords.length + savedRecords.length}
         onOpenSettings={() => setSettingsOpen(true)}
-        onOpenSaved={() => setSavedOpen(true)}
+        onOpenSaved={() => {
+          setSavedDrawerTab(publishedRecords.length > 0 ? 'published' : 'drafts');
+          setSavedOpen(true);
+        }}
         onResetHome={() => setCurrentStep(1)}
       />
 
@@ -394,8 +481,16 @@ export default function App() {
       <main className="pb-16">
         {currentStep === 1 && (
           <Step1Upload
+            latestPublished={publishedRecords[0] ?? null}
+            latestDraft={savedRecords[0] ?? null}
+            publishedCount={publishedRecords.length}
             onFreshUpload={handleFreshUpload}
             onLoadCached={handleLoadCached}
+            onLoadPublished={handleLoadPublished}
+            onOpenFolder={() => {
+              setSavedDrawerTab('published');
+              setSavedOpen(true);
+            }}
           />
         )}
 
@@ -478,6 +573,13 @@ export default function App() {
             selectedTemplate={selectedTemplate}
             layout={layout}
             openGapCount={openQuestions.length}
+            latestPublishedVersion={latestVersionForCurrent}
+            totalPublishedCount={publishedRecords.length}
+            onPublishVersion={handlePublishVersion}
+            onOpenFolder={() => {
+              setSavedDrawerTab('published');
+              setSavedOpen(true);
+            }}
             onReviewGaps={() => {
               setStep4InitialTab('gaps');
               goToStep(4);
@@ -495,13 +597,19 @@ export default function App() {
       />
 
       <SavedResumesDrawer
+        key={`${savedOpen}-${savedDrawerTab}`}
         open={savedOpen}
+        initialTab={savedDrawerTab}
         records={savedRecords}
+        publishedRecords={publishedRecords}
         activeFileHash={activeFileHash}
         onClose={() => setSavedOpen(false)}
         onLoad={handleLoadCached}
         onDelete={handleDeleteSaved}
         onClearAll={handleClearAllSaved}
+        onLoadPublished={handleLoadPublished}
+        onDeletePublished={handleDeletePublished}
+        onClearPublished={handleClearPublished}
       />
     </div>
   );

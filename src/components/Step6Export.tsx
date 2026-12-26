@@ -1,15 +1,19 @@
 import { useState } from 'react';
 import {
+  BookmarkPlus,
   CheckCircle2,
   Download,
   FileDown,
   FileJson,
+  FolderArchive,
   Loader2,
   Presentation,
   Printer,
 } from 'lucide-react';
 import {
   TEMPLATE_DEFINITIONS,
+  type PublishedFormat,
+  type PublishedResumeRecord,
   type ResumeData,
   type TemplateId,
   type TemplateLayout,
@@ -24,6 +28,10 @@ interface Step6ExportProps {
   selectedTemplate: TemplateId;
   layout: TemplateLayout;
   openGapCount: number;
+  latestPublishedVersion: number | null;
+  totalPublishedCount: number;
+  onPublishVersion: (format: PublishedFormat) => Promise<PublishedResumeRecord | null>;
+  onOpenFolder: () => void;
   onReviewGaps: () => void;
   onBack: () => void;
 }
@@ -33,10 +41,14 @@ export function Step6Export({
   selectedTemplate,
   layout,
   openGapCount,
+  latestPublishedVersion,
+  totalPublishedCount,
+  onPublishVersion,
+  onOpenFolder,
   onReviewGaps,
   onBack,
 }: Step6ExportProps) {
-  const [exporting, setExporting] = useState<'pdf' | 'docx' | 'pptx' | null>(
+  const [exporting, setExporting] = useState<'pdf' | 'docx' | 'pptx' | 'print' | 'save' | null>(
     null
   );
   const [includeExpSlide, setIncludeExpSlide] = useState(true);
@@ -47,15 +59,46 @@ export function Step6Export({
     TEMPLATE_DEFINITIONS.find((t) => t.id === selectedTemplate)?.name ??
     selectedTemplate;
 
-  const handlePdf = () => {
+  const saveVersionSafe = async (format: PublishedFormat): Promise<string> => {
+    try {
+      const saved = await onPublishVersion(format);
+      return saved ? `Saved as v${saved.version} in your Personal Folder.` : '';
+    } catch {
+      return '';
+    }
+  };
+
+  const handlePdf = async () => {
     setError(null);
     setFeedback(null);
     setExporting('pdf');
     try {
       exportResumeToPdf(resumeData, selectedTemplate, layout);
-      setFeedback('PDF generated with selectable vector text.');
+      const savedMsg = await saveVersionSafe('pdf');
+      setFeedback(
+        savedMsg
+          ? `PDF downloaded. ${savedMsg}`
+          : 'PDF generated with selectable vector text.'
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'PDF export failed.');
+    } finally {
+      setExporting(null);
+    }
+  };
+
+  const handlePrint = async () => {
+    setError(null);
+    setFeedback(null);
+    setExporting('print');
+    try {
+      const savedMsg = await saveVersionSafe('print');
+      if (savedMsg) {
+        setFeedback(`Print view opened. ${savedMsg}`);
+      }
+      window.print();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not open print view.');
     } finally {
       setExporting(null);
     }
@@ -67,7 +110,12 @@ export function Step6Export({
     setExporting('docx');
     try {
       await exportResumeToDocx(resumeData, selectedTemplate, layout);
-      setFeedback('DOCX document downloaded successfully.');
+      const savedMsg = await saveVersionSafe('docx');
+      setFeedback(
+        savedMsg
+          ? `DOCX downloaded. ${savedMsg}`
+          : 'DOCX document downloaded successfully.'
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'DOCX export failed.');
     } finally {
@@ -88,7 +136,12 @@ export function Step6Export({
         1 +
         (includeExpSlide && resumeData.experience.items.length > 0 ? 1 : 0) +
         resumeData.projects.items.length;
-      setFeedback(`PPTX deck downloaded (${slideCount} slides).`);
+      const savedMsg = await saveVersionSafe('pptx');
+      setFeedback(
+        savedMsg
+          ? `PPTX deck downloaded (${slideCount} slides). ${savedMsg}`
+          : `PPTX deck downloaded (${slideCount} slides).`
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'PPTX export failed.');
     } finally {
@@ -96,7 +149,9 @@ export function Step6Export({
     }
   };
 
-  const handleJsonBackup = () => {
+  const handleJsonBackup = async () => {
+    setError(null);
+    setFeedback(null);
     const blob = new Blob([JSON.stringify(resumeData, null, 2)], {
       type: 'application/json',
     });
@@ -111,7 +166,28 @@ export function Step6Export({
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    setFeedback('Structured JSON backup saved locally.');
+    const savedMsg = await saveVersionSafe('json');
+    setFeedback(
+      savedMsg
+        ? `Structured JSON saved. ${savedMsg}`
+        : 'Structured JSON backup saved locally.'
+    );
+  };
+
+  const handleManualSnapshot = async () => {
+    setError(null);
+    setFeedback(null);
+    setExporting('save');
+    try {
+      const saved = await onPublishVersion('pdf');
+      if (saved) {
+        setFeedback(`Saved as v${saved.version} in your Personal Folder.`);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save version.');
+    } finally {
+      setExporting(null);
+    }
   };
 
   const projectCount = resumeData.projects.items.length;
@@ -124,7 +200,7 @@ export function Step6Export({
             Reviewed resume &amp; export
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Template: {tplName} · {layout.pageSize.toUpperCase()} · All exports are built directly in your browser with zero external requests.
+            Template: {tplName} · {layout.pageSize.toUpperCase()} · Every export automatically saves a versioned copy in your Personal Folder on this device.
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
@@ -137,6 +213,14 @@ export function Step6Export({
               Review {openGapCount} open {openGapCount === 1 ? 'gap' : 'gaps'}
             </button>
           )}
+          <button
+            type="button"
+            onClick={onOpenFolder}
+            className="inline-flex items-center gap-1.5 rounded-md border border-white/80 bg-white/75 backdrop-blur-md px-3.5 py-2 text-xs font-medium text-slate-800 hover:bg-white shadow-sm tabular-nums"
+          >
+            <FolderArchive className="h-3.5 w-3.5" />
+            <span>Published Folder ({totalPublishedCount})</span>
+          </button>
           <button
             type="button"
             onClick={onBack}
@@ -175,10 +259,15 @@ export function Step6Export({
               </button>
               <button
                 type="button"
-                onClick={() => window.print()}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-md border border-slate-300 bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                onClick={handlePrint}
+                disabled={exporting !== null}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-md border border-slate-300 bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
               >
-                <Printer className="h-3.5 w-3.5" />
+                {exporting === 'print' ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Printer className="h-3.5 w-3.5" />
+                )}
                 <span>Print / Save Exact View</span>
               </button>
             </div>
@@ -243,6 +332,50 @@ export function Step6Export({
             </button>
           </div>
 
+          {/* Personal Folder Version Card */}
+          <div className="rounded-2xl border p-5 space-y-3 glass-panel">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-semibold text-slate-900">
+                  Personal Published Folder
+                </h2>
+                <p className="mt-1 text-xs leading-relaxed text-slate-500 tabular-nums">
+                  {latestPublishedVersion
+                    ? `Latest saved version for this resume: v${latestPublishedVersion}. Pull out any version later to edit or remodel.`
+                    : 'Exporting saves v1 automatically in your private local folder so you can edit or remodel anytime.'}
+                </p>
+              </div>
+              {latestPublishedVersion && (
+                <span className="shrink-0 rounded bg-slate-900 px-1.5 py-0.5 text-[10px] font-semibold text-white tabular-nums">
+                  v{latestPublishedVersion}
+                </span>
+              )}
+            </div>
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={handleManualSnapshot}
+                disabled={exporting !== null}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-md border border-slate-300 bg-white px-4 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50"
+              >
+                {exporting === 'save' ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <BookmarkPlus className="h-3.5 w-3.5" />
+                )}
+                <span>Save Version to Folder</span>
+              </button>
+              <button
+                type="button"
+                onClick={onOpenFolder}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-md border border-slate-200 bg-white/60 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-white tabular-nums"
+              >
+                <FolderArchive className="h-3.5 w-3.5" />
+                <span>Open Published Folder ({totalPublishedCount})</span>
+              </button>
+            </div>
+          </div>
+
           {/* JSON Backup */}
           <button
             type="button"
@@ -254,14 +387,14 @@ export function Step6Export({
           </button>
 
           {feedback && (
-            <div className="flex items-start gap-2 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-xs text-emerald-900">
+            <div className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50/90 px-3 py-2.5 text-xs text-emerald-900">
               <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
               <span>{feedback}</span>
             </div>
           )}
 
           {error && (
-            <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2.5 text-xs text-red-900">
+            <div className="rounded-xl border border-red-200 bg-red-50/90 px-3 py-2.5 text-xs text-red-900">
               {error}
             </div>
           )}
