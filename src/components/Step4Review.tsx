@@ -5,6 +5,7 @@ import {
   Loader2,
   Plus,
   RefreshCw,
+  ScanSearch,
   Trash2,
 } from 'lucide-react';
 import {
@@ -29,6 +30,7 @@ interface Step4ReviewProps {
   onSkipQuestion: (questionId: string) => void;
   onRestoreSkipped: () => void;
   onReprocessSection: (sectionKey: SectionKey) => void;
+  onScanProjects?: () => { found: number };
   onBack: () => void;
   onContinue: () => void;
 }
@@ -45,12 +47,14 @@ export function Step4Review({
   onSkipQuestion,
   onRestoreSkipped,
   onReprocessSection,
+  onScanProjects,
   onBack,
   onContinue,
 }: Step4ReviewProps) {
   const [tab, setTab] = useState<'review' | 'gaps'>(initialTab);
   const [activeSection, setActiveSection] = useState<SectionKey>('contact');
   const [draftAnswers, setDraftAnswers] = useState<Record<string, string>>({});
+  const [scanMsg, setScanMsg] = useState<string | null>(null);
 
   const skippedSet = new Set(skippedQuestionIds);
   const openQuestions = questions.filter((q) => !skippedSet.has(q.id));
@@ -568,6 +572,28 @@ export function Step4Review({
 
               {activeSection === 'projects' && (
                 <div className="space-y-4">
+                  {onScanProjects && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2">
+                      <span className="text-[11px] text-slate-600">
+                        {scanMsg || 'Scan your full uploaded resume for Project Summary or labeled project blocks.'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const res = onScanProjects();
+                          setScanMsg(
+                            res.found > 0
+                              ? `Found ${res.found} project ${res.found === 1 ? 'entry' : 'entries'} from your document — review and edit below.`
+                              : 'No labeled project blocks detected. Use "Add project" below or paste a list in Step 5.'
+                          );
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-800 hover:bg-slate-100 shrink-0"
+                      >
+                        <ScanSearch className="h-3.5 w-3.5 text-slate-600" />
+                        <span>Scan Document</span>
+                      </button>
+                    </div>
+                  )}
                   {resumeData.projects.items.map((proj, idx) => (
                     <div
                       key={idx}

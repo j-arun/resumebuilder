@@ -9,6 +9,7 @@ import {
   X,
 } from 'lucide-react';
 import type { ProjectItem } from '@/src/types/resume';
+import { parsePastedProjects } from '@/src/lib/projectParser';
 
 interface ProjectsManagerModalProps {
   open: boolean;
@@ -31,133 +32,6 @@ Role: Technical Lead
 Summary: Designed centralized mTLS gateway with automated token rotation across 80+ microservices.
 Outcomes: Passed SOC 2 Type II audit with zero high-severity findings.
 Tech: Envoy, OpenTelemetry, AWS KMS, TypeScript`;
-
-/**
- * Pure local browser-side parser for freeform pasted project lists.
- * Zero external or cloud LLM requests — keeps confidential project details strictly on device.
- */
-function parsePastedProjects(raw: string): ProjectItem[] {
-  const cleaned = raw.trim();
-  if (!cleaned) return [];
-
-  // Split by blank lines when blocks have labels, or by "Project:" headers
-  const hasExplicitProjectHeader = /(?:^|\n)\s*(?:project(?:\s+name)?|title)\s*[:\-]/i.test(
-    cleaned
-  );
-  const blocks = hasExplicitProjectHeader
-    ? cleaned
-        .split(/\n(?=\s*(?:project(?:\s+name)?|title)\s*[:\-])/i)
-        .map((b) => b.trim())
-        .filter(Boolean)
-    : cleaned
-        .split(/\n\s*\n+/)
-        .map((b) => b.trim())
-        .filter(Boolean);
-
-  const results: ProjectItem[] = [];
-
-  for (const block of blocks) {
-    const lines = block
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .filter(Boolean);
-    if (lines.length === 0) continue;
-
-    let name: string | null = null;
-    let domain: string | null = null;
-    let role: string | null = null;
-    const techStack: string[] = [];
-    const responsibilities: string[] = [];
-    const outcomes: string[] = [];
-    let currentField: 'resp' | 'out' | 'tech' | null = null;
-
-    for (const rawLine of lines) {
-      const line = rawLine.replace(/^[-*•]\s*/, '').trim();
-      if (!line) continue;
-
-      const labelMatch = line.match(/^([A-Za-z][A-Za-z\s/&]{1,28}):\s*(.*)$/);
-      if (labelMatch) {
-        const key = labelMatch[1].trim().toLowerCase();
-        const val = labelMatch[2].trim();
-
-        if (/^(project|project name|title|name)$/.test(key)) {
-          name = val || name;
-          currentField = null;
-          continue;
-        }
-        if (/^(domain|industry|sector|area|vertical|practice)$/.test(key)) {
-          domain = val || domain;
-          currentField = null;
-          continue;
-        }
-        if (/^(role|position|capacity)$/.test(key)) {
-          role = val || role;
-          currentField = null;
-          continue;
-        }
-        if (/^(tech|tech stack|stack|technologies|tools|skills)$/.test(key)) {
-          if (val) {
-            techStack.push(
-              ...val
-                .split(/[,;|]/)
-                .map((s) => s.trim())
-                .filter(Boolean)
-            );
-          }
-          currentField = 'tech';
-          continue;
-        }
-        if (/^(outcome|outcomes|impact|results?|achievements?)$/.test(key)) {
-          if (val) outcomes.push(val);
-          currentField = 'out';
-          continue;
-        }
-        if (/^(summary|description|overview|responsibilities|scope|details?)$/.test(key)) {
-          if (val) responsibilities.push(val);
-          currentField = 'resp';
-          continue;
-        }
-      }
-
-      if (currentField === 'out') {
-        outcomes.push(line);
-      } else if (currentField === 'tech') {
-        techStack.push(
-          ...line
-            .split(/[,;|]/)
-            .map((s) => s.trim())
-            .filter(Boolean)
-        );
-      } else if (!name) {
-        // First unlabeled line: support "Project Name | Domain | Role" or "Project Name — Domain"
-        const pipeParts = line.split('|').map((p) => p.trim()).filter(Boolean);
-        if (pipeParts.length >= 2) {
-          name = pipeParts[0];
-          domain = pipeParts[1] || null;
-          if (pipeParts[2]) role = pipeParts[2];
-        } else {
-          name = line;
-        }
-        currentField = 'resp';
-      } else {
-        responsibilities.push(line);
-      }
-    }
-
-    if (name || responsibilities.length > 0 || outcomes.length > 0) {
-      results.push({
-        name: name || 'Untitled Project',
-        domain,
-        role,
-        techStack: Array.from(new Set(techStack)),
-        responsibilities,
-        outcomes,
-      });
-    }
-  }
-
-  return results;
-}
 
 function emptyDraft(): ProjectItem {
   return {

@@ -657,7 +657,8 @@ export interface MissingFieldQuestion {
     | { kind: 'experience'; index: number; field: 'company' | 'role' | 'dates' | 'location' | 'bullets' }
     | { kind: 'projects'; index: number; field: 'name' | 'domain' | 'role' | 'techStack' | 'responsibilities' | 'outcomes' }
     | { kind: 'education'; index: number; field: 'institution' | 'degree' | 'dates' }
-    | { kind: 'skills_empty' };
+    | { kind: 'skills_empty' }
+    | { kind: 'projects_empty' };
 }
 
 export interface CachedResumeRecord {

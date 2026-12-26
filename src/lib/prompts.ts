@@ -56,7 +56,7 @@ Required JSON schema:
     }
   ]
 }`,
-  projects: `Extract each project with name, domain (if stated or clearly evident from the text, else null), role, techStack, responsibilities, and outcomes. Use null or [] when a detail is absent; never invent metrics or tools.
+  projects: `Extract EVERY project, project summary, client engagement, or key initiative from the text — including entries labeled "Project:", "Project Name:", "Project Summary:", "Client:", or listed as subheadings. Capture name, domain (or client sector if stated, else null), role, techStack (including Tools/Environment/Technologies), responsibilities (summaries/scope/descriptions), and outcomes (impact/achievements/deliverables). Use null or [] when a detail is absent; never invent metrics or tools.
 Required JSON schema:
 {
   "items": [

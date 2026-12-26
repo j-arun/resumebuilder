@@ -10,6 +10,7 @@ import {
   GripVertical,
   Plus,
   RotateCcw,
+  ScanSearch,
   Trash2,
 } from 'lucide-react';
 import {
@@ -44,6 +45,7 @@ interface Step5TemplateProps {
   onSelectTemplate: (templateId: TemplateId) => void;
   onChangeLayout: (next: TemplateLayout) => void;
   onUpdateResume: (next: ResumeData) => void;
+  onScanProjects?: () => { found: number };
   onResetLayout: () => void;
   onAnswerMissingClick: () => void;
   onBack: () => void;
@@ -58,6 +60,7 @@ export function Step5Template({
   onSelectTemplate,
   onChangeLayout,
   onUpdateResume,
+  onScanProjects,
   onResetLayout,
   onAnswerMissingClick,
   onBack,
@@ -73,6 +76,7 @@ export function Step5Template({
   const [newSkillPct, setNewSkillPct] = useState('');
   const [projectsModalOpen, setProjectsModalOpen] = useState(false);
   const [projectsModalTab, setProjectsModalTab] = useState<'manage' | 'paste'>('manage');
+  const [projectScanMsg, setProjectScanMsg] = useState<string | null>(null);
 
   const isTwoCol = selectedTemplate === 'modern';
   const activeTplDef = TEMPLATE_DEFINITIONS.find((t) => t.id === selectedTemplate);
@@ -697,14 +701,32 @@ export function Step5Template({
                 ))}
               </div>
             )}
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
+              {onScanProjects && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const res = onScanProjects();
+                    setProjectScanMsg(
+                      res.found > 0
+                        ? `Found ${res.found} project ${res.found === 1 ? 'entry' : 'entries'} in your document.`
+                        : 'No project summary blocks found — use Add / Edit or Paste List.'
+                    );
+                  }}
+                  title="Scan full uploaded resume for Project Summary or labeled project blocks"
+                  className="inline-flex flex-1 items-center justify-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-1.5 text-[11px] font-medium text-slate-800 hover:bg-slate-50"
+                >
+                  <ScanSearch className="h-3 w-3" />
+                  <span>Scan Doc</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => {
                   setProjectsModalTab('manage');
                   setProjectsModalOpen(true);
                 }}
-                className="inline-flex flex-1 items-center justify-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-800 hover:bg-slate-50"
+                className="inline-flex flex-1 items-center justify-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-1.5 text-[11px] font-medium text-slate-800 hover:bg-slate-50"
               >
                 <Plus className="h-3 w-3" />
                 <span>Add / Edit</span>
@@ -715,12 +737,17 @@ export function Step5Template({
                   setProjectsModalTab('paste');
                   setProjectsModalOpen(true);
                 }}
-                className="inline-flex flex-1 items-center justify-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-800 hover:bg-slate-50"
+                className="inline-flex flex-1 items-center justify-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-1.5 text-[11px] font-medium text-slate-800 hover:bg-slate-50"
               >
                 <ClipboardPaste className="h-3 w-3" />
-                <span>Paste List</span>
+                <span>Paste</span>
               </button>
             </div>
+            {projectScanMsg && (
+              <p className="text-[10.5px] leading-snug text-slate-600">
+                {projectScanMsg}
+              </p>
+            )}
             <label className="flex items-start gap-2 pt-0.5 text-[11px] leading-snug text-slate-600 cursor-pointer">
               <input
                 type="checkbox"

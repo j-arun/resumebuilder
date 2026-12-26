@@ -31,6 +31,7 @@ import {
   saveLLMSettings,
 } from '@/src/lib/db';
 import { combineBlocksForSection, splitIntoSectionBlocks } from '@/src/lib/parser';
+import { scanTextForProjects } from '@/src/lib/projectParser';
 import { processSectionWithLLM } from '@/src/lib/llm';
 import { applyQuestionAnswer, detectMissingFields } from '@/src/lib/gapCheck';
 import { MOCK_RESUME_DATA } from '@/src/lib/mockData';
@@ -231,8 +232,26 @@ export default function App() {
     setCurrentStep(targetStep);
   };
 
+  const getFullSourceText = () => {
+    const fromBlocks = blocks
+      .map((b) => `${b.heading ? b.heading + '\n' : ''}${b.text}`)
+      .join('\n\n')
+      .trim();
+    return [extractedText, fromBlocks].filter(Boolean).join('\n\n');
+  };
+
   const runSingleSection = async (key: SectionKey) => {
-    const text = combineBlocksForSection(blocks, key);
+    let text = combineBlocksForSection(blocks, key);
+    let fallbackProjects: ResumeData['projects']['items'] = [];
+
+    if (key === 'projects' && !settings.mockMode) {
+      const scanned = scanTextForProjects(getFullSourceText());
+      fallbackProjects = scanned.projects;
+      if (!text.trim() && scanned.rawSnippet) {
+        text = scanned.rawSnippet;
+      }
+    }
+
     const startedAt = Date.now();
     const startPerf = performance.now();
     setStatuses((prev) => ({
@@ -266,10 +285,19 @@ export default function App() {
         }
       );
 
+      let resolvedData = outcome.data;
+      if (
+        key === 'projects' &&
+        (resolvedData as ResumeData['projects']).items.length === 0 &&
+        fallbackProjects.length > 0
+      ) {
+        resolvedData = { items: fallbackProjects } as ResumeData[typeof key];
+      }
+
       const durationMs = Math.max(0, Math.round(performance.now() - startPerf));
       setResumeData((prev) => ({
         ...prev,
-        [key]: outcome.data,
+        [key]: resolvedData,
         ...(settings.mockMode && key === 'skills' && (!prev.skillYears || prev.skillYears.length === 0)
           ? { skillYears: structuredClone(MOCK_RESUME_DATA.skillYears || []) }
           : {}),
@@ -302,6 +330,35 @@ export default function App() {
         },
       }));
     }
+  };
+
+  const handleScanDocumentForProjects = (): { found: number } => {
+    const scanned = scanTextForProjects(getFullSourceText());
+    if (scanned.projects.length === 0) {
+      return { found: 0 };
+    }
+    setResumeData((prev) => {
+      const existingNames = new Set(
+        prev.projects.items
+          .map((p) => (p.name || '').trim().toLowerCase())
+          .filter(Boolean)
+      );
+      const uniqueNew = scanned.projects.filter((p) => {
+        const key = (p.name || '').trim().toLowerCase();
+        return !key || !existingNames.has(key);
+      });
+      if (uniqueNew.length === 0) return prev;
+      return {
+        ...prev,
+        projects: {
+          items: [...prev.projects.items, ...uniqueNew],
+        },
+      };
+    });
+    if (!editedSections.includes('projects')) {
+      setEditedSections((prev) => [...prev, 'projects']);
+    }
+    return { found: scanned.projects.length };
   };
 
   const runSectionsSequential = async (keys: SectionKey[]) => {
@@ -536,6 +593,7 @@ export default function App() {
             }
             onRestoreSkipped={() => setSkippedQuestionIds([])}
             onReprocessSection={handleReprocessFromReview}
+            onScanProjects={handleScanDocumentForProjects}
             onBack={() => goToStep(3)}
             onContinue={() => goToStep(5)}
           />
@@ -550,6 +608,7 @@ export default function App() {
             onSelectTemplate={handleSelectTemplate}
             onChangeLayout={setLayout}
             onUpdateResume={(next) => setResumeData(next)}
+            onScanProjects={handleScanDocumentForProjects}
             onResetLayout={() =>
               setLayout(getDefaultLayoutForTemplate(selectedTemplate))
             }

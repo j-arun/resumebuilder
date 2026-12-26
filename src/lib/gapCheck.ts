@@ -4,6 +4,7 @@ import type {
   SectionKey,
   TemplateLayout,
 } from '@/src/types/resume';
+import { parsePastedProjects } from '@/src/lib/projectParser';
 
 /**
  * Inspects the structured ResumeData relative to the sections visible
@@ -148,6 +149,19 @@ export function detectMissingFields(
   }
 
   if (!hidden.has('projects')) {
+    if (resume.projects.items.length === 0) {
+      questions.push({
+        id: 'projects.empty',
+        sectionKey: 'projects',
+        label: 'Projects / Project Summary',
+        prompt:
+          'No projects were extracted from your resume yet. Use "Scan Document for Projects" in Step 4/5, or paste any projects you want included below (supports "Project: Name / Domain: ... / Summary: ..." or "Name | Domain | Role").',
+        inputType: 'textarea',
+        placeholder:
+          'Project: Platform Migration\nDomain: Cloud / FinTech\nRole: Lead Architect\nSummary: Led zero-downtime migration...\nTech: AWS, Kubernetes, Go',
+        target: { kind: 'projects_empty' },
+      });
+    }
     resume.projects.items.forEach((proj, index) => {
       const refName = proj.name || `Project #${index + 1}`;
       if (!proj.domain) {
@@ -245,6 +259,14 @@ export function applyQuestionAnswer(
       .filter(Boolean);
     if (items.length > 0) {
       next.skills.groups.push({ category: 'Core Skills', items });
+    }
+    return next;
+  }
+
+  if (target.kind === 'projects_empty') {
+    const parsed = parsePastedProjects(answer);
+    if (parsed.length > 0) {
+      next.projects.items.push(...parsed);
     }
     return next;
   }

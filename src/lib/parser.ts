@@ -256,7 +256,7 @@ const HEADING_PATTERNS: Array<{ key: SectionKey; regex: RegExp }> = [
   {
     key: 'projects',
     regex:
-      /^(projects|selected projects|key projects|personal projects|notable projects|academic projects|portfolio|open source|case studies)$/i,
+      /^(?:selected\s+)?(?:project(?:\s+summary|\s+summaries|\s+experience|\s+overview|\s+highlights|\s+details|\s+portfolio|\s+history|\s+work|\s+list(?:ing)?|\s+profile|\s+accomplishments|\s+deliverables)?|projects(?:\s+summary|\s+experience|\s+overview|\s+highlights|\s+details|\s+portfolio|\s*&\s*initiatives|\s+and\s+initiatives)?|selected\s+projects|key\s+projects|major\s+projects|notable\s+projects|personal\s+projects|academic\s+projects|relevant\s+projects|professional\s+projects|client\s+projects|enterprise\s+projects|technical\s+projects|significant\s+projects|delivery\s+projects|featured\s+projects|recent\s+projects|selected\s+project\s+portfolio|portfolio|open\s+source|case\s+studies|key\s+initiatives|initiatives|key\s+assignments|assignments|key\s+engagements|client\s+engagements|engagements|implementations)$/i,
   },
   {
     key: 'education',
@@ -279,11 +279,12 @@ function matchHeading(line: string): SectionKey | null {
   const cleaned = line
     .trim()
     .replace(/^[\d.\-*•]+\s*/, '')
+    .replace(/\s*\([^)]{1,24}\)\s*$/, '')
     .replace(/[:\-–—_]+$/, '')
     .trim();
 
-  if (!cleaned || cleaned.length > 48) return null;
-  if (cleaned.split(/\s+/).length > 5) return null;
+  if (!cleaned || cleaned.length > 56) return null;
+  if (cleaned.split(/\s+/).length > 6) return null;
   // Avoid matching sentences ending in periods or containing emails/numbers
   if (cleaned.includes('@') || cleaned.includes('.com') || /,\s*\d{4}/.test(cleaned)) {
     return null;
