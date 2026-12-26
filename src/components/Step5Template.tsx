@@ -645,39 +645,58 @@ export function Step5Template({
             </div>
           )}
 
-          {/* Dedicated Project Portfolio (Page 3) controls */}
+          {/* Projects controls inside the resume builder */}
           <div className="border-t border-slate-100 pt-5 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <h2 className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-900">
                 <FolderKanban className="h-3.5 w-3.5 text-slate-600" />
-                <span>Project Portfolio (Page 3)</span>
+                <span>Projects</span>
               </h2>
-            </div>
-            <label className="flex items-start gap-2 text-[11px] leading-snug text-slate-700 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={useSeparateProjectsPage}
-                onChange={(e) =>
-                  onChangeLayout({
-                    ...layout,
-                    separateProjectsPage: e.target.checked,
-                  })
-                }
-                className="mt-0.5 rounded border-slate-300 text-slate-900 focus:ring-slate-900"
-              />
-              <span>
-                Place projects, domains &amp; summaries on a dedicated final page (Page 3).
+              <span className="text-[11px] text-slate-500 tabular-nums">
+                {resumeData.projects.items.length}
+                {detectedDomainsCount > 0 ? ` · ${detectedDomainsCount} ${detectedDomainsCount === 1 ? 'domain' : 'domains'}` : ''}
               </span>
-            </label>
-            <p className="text-[11px] text-slate-500 tabular-nums">
-              {resumeData.projects.items.length}{' '}
-              {resumeData.projects.items.length === 1 ? 'project' : 'projects'}
-              {detectedDomainsCount > 0
-                ? ` across ${detectedDomainsCount} ${
-                    detectedDomainsCount === 1 ? 'domain' : 'domains'
-                  }`
-                : ''}
-            </p>
+            </div>
+            {resumeData.projects.items.length > 0 && (
+              <div className="space-y-1 max-h-36 overflow-y-auto pr-0.5">
+                {resumeData.projects.items.map((proj, idx) => (
+                  <div
+                    key={`${proj.name ?? 'proj'}-${idx}`}
+                    className="flex items-center justify-between gap-1.5 rounded border border-slate-200 bg-white/80 px-2 py-1 text-[11px]"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProjectsModalTab('manage');
+                        setProjectsModalOpen(true);
+                      }}
+                      className="min-w-0 flex-1 truncate text-left text-slate-800 hover:text-slate-950"
+                      title={proj.name || `Project ${idx + 1}`}
+                    >
+                      <span className="font-medium">{proj.name || `Project ${idx + 1}`}</span>
+                      {proj.domain && (
+                        <span className="ml-1 text-[10px] text-slate-400">· {proj.domain}</span>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onUpdateResume({
+                          ...resumeData,
+                          projects: {
+                            items: resumeData.projects.items.filter((_, i) => i !== idx),
+                          },
+                        })
+                      }
+                      aria-label={`Remove ${proj.name || `project ${idx + 1}`}`}
+                      className="rounded p-0.5 text-slate-400 hover:text-red-700 shrink-0"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -702,6 +721,23 @@ export function Step5Template({
                 <span>Paste List</span>
               </button>
             </div>
+            <label className="flex items-start gap-2 pt-0.5 text-[11px] leading-snug text-slate-600 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={useSeparateProjectsPage}
+                onChange={(e) =>
+                  onChangeLayout({
+                    ...layout,
+                    separateProjectsPage: e.target.checked,
+                    layoutVersion: 2,
+                  })
+                }
+                className="mt-0.5 rounded border-slate-300 text-slate-900 focus:ring-slate-900"
+              />
+              <span>
+                Optional: put projects on a separate final page
+              </span>
+            </label>
           </div>
 
           <div className="border-t border-slate-100 pt-5 space-y-4">
@@ -729,6 +765,43 @@ export function Step5Template({
                 'sidebar',
                 'Left sidebar column'
               )}
+            {resumeData.other.items.length > 0 && (
+              <label className="flex items-center gap-2 pt-1 text-[11px] text-slate-600 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={
+                    !hiddenSet.has('other') &&
+                    (layout.mainOrder.includes('other') ||
+                      layout.sidebarOrder.includes('other'))
+                  }
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    const nextHidden = new Set(layout.hiddenSections);
+                    let nextMain = [...layout.mainOrder];
+                    let nextSide = [...layout.sidebarOrder];
+                    if (checked) {
+                      nextHidden.delete('other');
+                      if (!nextMain.includes('other') && !nextSide.includes('other')) {
+                        nextMain.push('other');
+                      }
+                    } else {
+                      nextHidden.add('other');
+                      nextMain = nextMain.filter((k) => k !== 'other');
+                      nextSide = nextSide.filter((k) => k !== 'other');
+                    }
+                    onChangeLayout({
+                      ...layout,
+                      mainOrder: nextMain,
+                      sidebarOrder: nextSide,
+                      hiddenSections: Array.from(nextHidden),
+                      layoutVersion: 2,
+                    });
+                  }}
+                  className="rounded border-slate-300 text-slate-900 focus:ring-slate-900"
+                />
+                <span>Include Other section (Languages / Speaking)</span>
+              </label>
+            )}
           </div>
 
           <div className="border-t border-slate-100 pt-5 space-y-4">

@@ -326,7 +326,6 @@ export const TEMPLATE_DEFINITIONS: TemplateDefinition[] = [
       'education',
       'skills',
       'certifications',
-      'other',
     ],
     defaultSidebarOrder: [],
   },
@@ -338,7 +337,7 @@ export const TEMPLATE_DEFINITIONS: TemplateDefinition[] = [
     twoColumn: true,
     supportsPhotoAndCharts: false,
     defaultAccent: '#1d4ed8',
-    defaultMainOrder: ['summary', 'experience', 'projects', 'other'],
+    defaultMainOrder: ['summary', 'experience', 'projects'],
     defaultSidebarOrder: ['skills', 'education', 'certifications'],
   },
   {
@@ -356,7 +355,6 @@ export const TEMPLATE_DEFINITIONS: TemplateDefinition[] = [
       'education',
       'certifications',
       'skills',
-      'other',
     ],
     defaultSidebarOrder: [],
   },
@@ -375,7 +373,6 @@ export const TEMPLATE_DEFINITIONS: TemplateDefinition[] = [
       'experience',
       'education',
       'certifications',
-      'other',
     ],
     defaultSidebarOrder: [],
   },
@@ -394,7 +391,6 @@ export const TEMPLATE_DEFINITIONS: TemplateDefinition[] = [
       'projects',
       'education',
       'certifications',
-      'other',
     ],
     defaultSidebarOrder: [],
   },
@@ -413,7 +409,6 @@ export const TEMPLATE_DEFINITIONS: TemplateDefinition[] = [
       'skills',
       'education',
       'certifications',
-      'other',
     ],
     defaultSidebarOrder: [],
   },
@@ -432,7 +427,6 @@ export const TEMPLATE_DEFINITIONS: TemplateDefinition[] = [
       'education',
       'certifications',
       'skills',
-      'other',
     ],
     defaultSidebarOrder: [],
   },
@@ -451,7 +445,6 @@ export const TEMPLATE_DEFINITIONS: TemplateDefinition[] = [
       'education',
       'certifications',
       'skills',
-      'other',
     ],
     defaultSidebarOrder: [],
   },
@@ -578,40 +571,62 @@ export interface TemplateLayout {
   hybridConfig?: ExecutiveHybridConfig;
   sectionStyles?: ExecutiveSectionStyles;
   separateProjectsPage?: boolean;
+  layoutVersion?: number;
 }
 
 export function shouldUseSeparateProjectsPage(
-  templateId: TemplateId,
+  _templateId: TemplateId,
   layout: TemplateLayout
 ): boolean {
-  if (typeof layout.separateProjectsPage === 'boolean') {
-    return layout.separateProjectsPage;
-  }
-  return (
-    templateId === 'executive-visual' ||
-    templateId === 'executive-boardroom' ||
-    templateId === 'executive-hybrid'
-  );
+  return layout.separateProjectsPage === true;
 }
 
 export function getDefaultLayoutForTemplate(templateId: TemplateId): TemplateLayout {
   const def =
     TEMPLATE_DEFINITIONS.find((t) => t.id === templateId) ||
     TEMPLATE_DEFINITIONS[0];
-  const isExec =
-    templateId === 'executive-visual' ||
-    templateId === 'executive-boardroom' ||
-    templateId === 'executive-hybrid';
   return {
     mainOrder: [...def.defaultMainOrder],
     sidebarOrder: [...def.defaultSidebarOrder],
-    hiddenSections: [],
+    hiddenSections: ['other'],
     accentColor: def.defaultAccent,
     pageSize: 'letter',
     density: 'normal',
     hybridConfig: getDefaultHybridConfigForTemplate(templateId),
     sectionStyles: getDefaultSectionStylesForTemplate(templateId),
-    separateProjectsPage: isExec,
+    separateProjectsPage: false,
+    layoutVersion: 2,
+  };
+}
+
+export function normalizeTemplateLayout(
+  templateId: TemplateId,
+  layout?: TemplateLayout | null
+): TemplateLayout {
+  if (!layout) return getDefaultLayoutForTemplate(templateId);
+  if ((layout.layoutVersion ?? 1) >= 2) {
+    return layout;
+  }
+  const mainOrder = layout.mainOrder.filter((k) => k !== 'other');
+  const sidebarOrder = layout.sidebarOrder.filter((k) => k !== 'other');
+  const hiddenSet = new Set<SectionKey>(layout.hiddenSections || []);
+  hiddenSet.add('other');
+  // Ensure projects is present in main flow when bringing it back inside the builder
+  if (!mainOrder.includes('projects') && !sidebarOrder.includes('projects')) {
+    const expIdx = mainOrder.indexOf('experience');
+    if (expIdx >= 0) {
+      mainOrder.splice(expIdx + 1, 0, 'projects');
+    } else {
+      mainOrder.push('projects');
+    }
+  }
+  return {
+    ...layout,
+    mainOrder,
+    sidebarOrder,
+    hiddenSections: Array.from(hiddenSet),
+    separateProjectsPage: false,
+    layoutVersion: 2,
   };
 }
 

@@ -1021,12 +1021,17 @@ export function ResumePreviewSheet({
 
   const renderSectionHeading = (key: SectionKey) => {
     const Icon = SECTION_ICONS[key];
+    const showInlineManageProjects =
+      key === 'projects' &&
+      !useSeparateProjectsPage &&
+      interactiveDrag &&
+      Boolean(onRequestManageProjects);
 
     if (isAnyExecVisual) {
       const headingStyle = styles.headingStyle;
       return (
-        <h3
-          className={`mb-2.5 flex items-center gap-2 text-[11px] font-bold tracking-[0.07em] uppercase ${
+        <div
+          className={`mb-2.5 flex items-center justify-between gap-2 ${
             headingStyle === 'underline'
               ? 'border-b pb-1.5'
               : headingStyle === 'rail'
@@ -1034,38 +1039,66 @@ export function ResumePreviewSheet({
                 : ''
           }`}
           style={{
-            color: accent,
             borderColor: headingStyle === 'underline' ? '#e2e8f0' : accent,
           }}
         >
-          {styles.showIcons && (
-            <Icon
-              className="h-3.5 w-3.5 shrink-0"
-              style={{ color: accent }}
-            />
+          <h3
+            className="flex items-center gap-2 text-[11px] font-bold tracking-[0.07em] uppercase"
+            style={{ color: accent }}
+          >
+            {styles.showIcons && (
+              <Icon
+                className="h-3.5 w-3.5 shrink-0"
+                style={{ color: accent }}
+              />
+            )}
+            <span>{SECTION_META[key].label}</span>
+          </h3>
+          {showInlineManageProjects && (
+            <button
+              type="button"
+              onClick={onRequestManageProjects}
+              className="no-print text-[10px] font-medium text-blue-700 hover:text-blue-800 normal-case tracking-normal"
+            >
+              Add / Edit
+            </button>
           )}
-          <span>{SECTION_META[key].label}</span>
-        </h3>
+        </div>
       );
     }
 
     return (
-      <h3
-        className={`mb-2 text-[11px] font-bold tracking-[0.08em] uppercase ${
-          isTechnical ? 'font-mono' : ''
-        } ${isMinimal ? 'text-slate-900' : 'border-b pb-1'}`}
+      <div
+        className={`mb-2 flex items-center justify-between gap-2 ${
+          isMinimal ? '' : 'border-b pb-1'
+        }`}
         style={
           isMinimal
             ? undefined
             : {
-                color: accent,
                 borderColor: isTechnical ? '#cbd5e1' : accent,
                 borderBottomWidth: isExecutive ? '1.5px' : '1px',
               }
         }
       >
-        {SECTION_META[key].label}
-      </h3>
+        <h3
+          className={`text-[11px] font-bold tracking-[0.08em] uppercase ${
+            isTechnical ? 'font-mono' : ''
+          } ${isMinimal ? 'text-slate-900' : ''}`}
+          style={isMinimal ? undefined : { color: accent }}
+        >
+          {SECTION_META[key].label}
+        </h3>
+        {showInlineManageProjects && (
+          <button
+            type="button"
+            onClick={onRequestManageProjects}
+            className="no-print text-[10px] font-medium text-blue-700 hover:text-blue-800 normal-case tracking-normal"
+          >
+            Add / Edit
+          </button>
+        )}
+      </div>
     );
   };
 

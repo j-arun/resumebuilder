@@ -281,7 +281,7 @@ export function ProjectsManagerModal({
             <FolderKanban className="h-5 w-5 text-slate-800" />
             <div>
               <h2 className="text-base font-semibold text-slate-900">
-                Project Portfolio (Page 3)
+                Projects
               </h2>
               <p className="text-xs text-slate-500">
                 Manage projects from your resume or paste a separate project list — everything stays local.
@@ -510,7 +510,7 @@ export function ProjectsManagerModal({
                     disabled={!(draft.name ?? '').trim() && !draftResp.trim()}
                     className="flex-1 rounded-md bg-slate-900 px-3 py-2 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-40"
                   >
-                    {editingIndex !== null ? 'Save Changes' : 'Add to Page 3 Portfolio'}
+                    {editingIndex !== null ? 'Save Changes' : 'Add Project'}
                   </button>
                   {editingIndex !== null && (
                     <button

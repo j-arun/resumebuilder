@@ -5,6 +5,7 @@ import {
   createEmptyResumeData,
   createInitialSectionStatuses,
   getDefaultLayoutForTemplate,
+  normalizeTemplateLayout,
   type CachedResumeRecord,
   type LLMSettings,
   type MissingFieldQuestion,
@@ -221,11 +222,9 @@ export default function App() {
     setResumeData(record.resumeData);
     setEditedSections(record.editedSections || []);
     setStatuses(record.sectionStatuses || createInitialSectionStatuses());
-    setSelectedTemplate(record.selectedTemplate || 'classic');
-    setLayout(
-      record.templateLayout ||
-        getDefaultLayoutForTemplate(record.selectedTemplate || 'classic')
-    );
+    const tpl = record.selectedTemplate || 'classic';
+    setSelectedTemplate(tpl);
+    setLayout(normalizeTemplateLayout(tpl, record.templateLayout));
     setSkippedQuestionIds(record.skippedQuestionIds || []);
     const targetStep = Math.max(2, Math.min(6, record.currentStep || 2));
     setMaxReachedStep(Math.max(targetStep, 4));
@@ -424,11 +423,7 @@ export default function App() {
       matchingDraft?.sectionStatuses || createInitialSectionStatuses()
     );
     setSelectedTemplate(record.templateId);
-    setLayout(
-      record.templateLayout
-        ? structuredClone(record.templateLayout)
-        : getDefaultLayoutForTemplate(record.templateId)
-    );
+    setLayout(normalizeTemplateLayout(record.templateId, record.templateLayout));
     setSkippedQuestionIds(matchingDraft?.skippedQuestionIds || []);
     setStep4InitialTab('review');
     setMaxReachedStep(6);
