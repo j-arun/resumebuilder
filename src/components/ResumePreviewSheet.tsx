@@ -242,10 +242,10 @@ export function ResumePreviewSheet({
 
   const densityCls =
     layout.density === 'compact'
-      ? { gap: 'space-y-3.5', pad: 'p-7', text: 'text-[11px] leading-[1.45]' }
+      ? { gap: 'space-y-3.5', pad: 'p-7', padX: 'px-7', padL: 'pl-7', padB: 'pb-7', text: 'text-[11px] leading-[1.45]' }
       : layout.density === 'spacious'
-        ? { gap: 'space-y-6', pad: 'p-11', text: 'text-[12.5px] leading-[1.6]' }
-        : { gap: 'space-y-4.5', pad: 'p-9', text: 'text-[11.5px] leading-[1.52]' };
+        ? { gap: 'space-y-6', pad: 'p-11', padX: 'px-11', padL: 'pl-11', padB: 'pb-11', text: 'text-[12.5px] leading-[1.6]' }
+        : { gap: 'space-y-4.5', pad: 'p-9', padX: 'px-9', padL: 'pl-9', padB: 'pb-9', text: 'text-[11.5px] leading-[1.52]' };
 
   const renderExecChart = (
     source: HybridChartSource,
@@ -1319,7 +1319,7 @@ export function ResumePreviewSheet({
             className="flex items-stretch justify-between text-white overflow-hidden"
             style={{ backgroundColor: accent }}
           >
-            <div className="min-w-0 flex-1 px-9 py-4 flex flex-col justify-center">
+            <div className="min-w-0 max-w-[66%] shrink-0 pl-9 pr-4 py-4 flex flex-col justify-center">
               <h1 className="text-[28px] font-bold leading-tight tracking-tight text-white">
                 {resumeData.contact.fullName || 'Your Name'}
               </h1>
@@ -1386,13 +1386,13 @@ export function ResumePreviewSheet({
           </div>
         </div>
       ) : isExecVisual ? (
-        <div className={`min-h-[960px] ${densityCls.pad} pt-0`}>
-          {/* Executive Brief masthead with flush borderless right-hand portrait */}
+        <div className="min-h-[960px]">
+          {/* Executive Brief masthead: text respects left margin, portrait runs flush to right edge */}
           <header
-            className="flex items-stretch justify-between gap-4 border-b mb-5"
+            className="flex items-stretch justify-between gap-4 border-b"
             style={{ borderColor: '#e2e8f0' }}
           >
-            <div className="min-w-0 flex-1 pt-5 pb-4 flex flex-col justify-center">
+            <div className={`min-w-0 max-w-[66%] shrink-0 ${densityCls.padL} pr-4 pt-5 pb-4 flex flex-col justify-center`}>
               <h1 className="text-3xl font-bold leading-tight tracking-tight text-slate-900">
                 {resumeData.contact.fullName || 'Your Name'}
               </h1>
@@ -1417,12 +1417,14 @@ export function ResumePreviewSheet({
             />
           </header>
 
-          <div className="mb-5">{renderExecChartsBox()}</div>
+          <div className={`${densityCls.padX} ${densityCls.padB} pt-5`}>
+            <div className="mb-5">{renderExecChartsBox()}</div>
 
-          <div className={densityCls.gap}>
-            {[...layout.mainOrder, ...layout.sidebarOrder].map((key) =>
-              renderSectionBlock(key, 'main')
-            )}
+            <div className={densityCls.gap}>
+              {[...layout.mainOrder, ...layout.sidebarOrder].map((key) =>
+                renderSectionBlock(key, 'main')
+              )}
+            </div>
           </div>
         </div>
       ) : (

@@ -1326,12 +1326,38 @@ export function exportResumeToPdf(
       return cy;
     };
 
+    const drawFlushRightPhoto = (topY: number, bandH: number, maxWidth: number) => {
+      if (!resume.photoDataUrl) return;
+      try {
+        const props = doc.getImageProperties(resume.photoDataUrl);
+        const aspect = props.width && props.height ? props.width / props.height : 1;
+        let drawH = bandH;
+        let drawW = drawH * aspect;
+        if (drawW > maxWidth) {
+          drawW = maxWidth;
+          drawH = drawW / aspect;
+        }
+        const drawY = topY + (bandH - drawH) / 2;
+        const imgFormat = resume.photoDataUrl.startsWith('data:image/png') ? 'PNG' : 'JPEG';
+        doc.addImage(
+          resume.photoDataUrl,
+          imgFormat,
+          pageWidth - drawW,
+          drawY,
+          drawW,
+          drawH
+        );
+      } catch {
+        // Ignore malformed image data gracefully
+      }
+    };
+
     if (isBoardroom) {
       const bannerH = 92;
       doc.setFillColor(ar, ag, ab);
       doc.rect(0, 0, pageWidth, bannerH, 'F');
 
-      const textMaxW = resume.photoDataUrl ? contentW - (bannerH - marginX) - 18 : contentW;
+      const textMaxW = resume.photoDataUrl ? Math.min(contentW * 0.64, pageWidth - marginX - 110) : contentW;
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(22 * fontScale);
       doc.setTextColor(255, 255, 255);
@@ -1346,20 +1372,7 @@ export function exportResumeToPdf(
 
       drawHeaderContacts(marginX, 62, textMaxW, true, false, 'helvetica');
 
-      if (resume.photoDataUrl) {
-        try {
-          doc.addImage(
-            resume.photoDataUrl,
-            'JPEG',
-            pageWidth - bannerH,
-            0,
-            bannerH,
-            bannerH
-          );
-        } catch {
-          // Ignore malformed image data gracefully
-        }
-      }
+      drawFlushRightPhoto(0, bannerH, pageWidth - marginX - textMaxW - 12);
 
       // Metric strip
       const stripY = bannerH;
@@ -1396,7 +1409,7 @@ export function exportResumeToPdf(
       doc.setFillColor(ar, ag, ab);
       doc.rect(0, 0, pageWidth, 5, 'F');
 
-      const textMaxW = resume.photoDataUrl ? contentW - 84 : contentW;
+      const textMaxW = resume.photoDataUrl ? Math.min(contentW * 0.64, pageWidth - marginX - 110) : contentW;
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(22 * fontScale);
       doc.setTextColor(15, 23, 42);
@@ -1419,25 +1432,11 @@ export function exportResumeToPdf(
       );
 
       const ruleY = Math.max(contactBottom + 2, 84);
-      if (resume.photoDataUrl) {
-        try {
-          const photoH = ruleY - 5;
-          doc.addImage(
-            resume.photoDataUrl,
-            'JPEG',
-            pageWidth - marginX - photoH,
-            5,
-            photoH,
-            photoH
-          );
-        } catch {
-          // Ignore malformed image data gracefully
-        }
-      }
+      drawFlushRightPhoto(5, ruleY - 5, pageWidth - marginX - textMaxW - 12);
 
       doc.setDrawColor(226, 232, 240);
       doc.setLineWidth(0.8);
-      doc.line(marginX, ruleY, pageWidth - marginX, ruleY);
+      doc.line(0, ruleY, pageWidth, ruleY);
       y = ruleY + 14;
     }
 

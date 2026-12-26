@@ -31,30 +31,40 @@ export function ProfilePhotoFrame({
       : 'h-24 w-24';
 
   if (photoDataUrl) {
+    if (flush) {
+      return (
+        <div
+          className={`relative flex-1 min-w-[112px] self-stretch flex items-stretch justify-end overflow-hidden rounded-none border-0 ring-0 ${
+            size === 'lg' ? 'min-h-[112px]' : 'min-h-[96px]'
+          }`}
+        >
+          <img
+            src={photoDataUrl}
+            alt={fullName ? `${fullName} portrait` : 'Candidate portrait'}
+            className="absolute inset-y-0 right-0 h-full w-auto max-w-full object-contain object-right block"
+          />
+          {interactiveUpload && onUploadClick && (
+            <button
+              type="button"
+              onClick={onUploadClick}
+              className="no-print absolute inset-y-0 right-0 w-full flex items-center justify-end pr-6 bg-slate-900/45 text-[11px] font-medium text-white opacity-0 hover:opacity-100 transition-opacity"
+            >
+              Change photo
+            </button>
+          )}
+        </div>
+      );
+    }
+
     return (
       <div
-        className={`relative shrink-0 overflow-hidden ${dim} ${
-          flush
-            ? 'rounded-none border-0 ring-0'
-            : darkSurface
-              ? 'rounded-md'
-              : 'rounded-md'
-        }`}
+        className={`relative shrink-0 overflow-hidden ${dim} rounded-md`}
       >
         <img
           src={photoDataUrl}
           alt={fullName ? `${fullName} portrait` : 'Candidate portrait'}
           className="h-full w-full object-cover object-top block"
         />
-        {flush && darkSurface && (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 left-0 w-7"
-            style={{
-              background: `linear-gradient(to right, ${accentColor}, transparent)`,
-            }}
-          />
-        )}
         {interactiveUpload && onUploadClick && (
           <button
             type="button"
