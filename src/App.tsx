@@ -372,10 +372,14 @@ export default function App() {
     }
   };
 
-  const handleRunAll = () => runSectionsSequential(SECTION_ORDER);
+  const processableSections = SECTION_ORDER.filter(
+    (k) => k !== 'other' && k !== 'certifications'
+  );
+
+  const handleRunAll = () => runSectionsSequential(processableSections);
 
   const handleRunFailed = () => {
-    const failed = SECTION_ORDER.filter((k) => statuses[k].status === 'error');
+    const failed = processableSections.filter((k) => statuses[k].status === 'error');
     if (failed.length > 0) {
       runSectionsSequential(failed);
     }

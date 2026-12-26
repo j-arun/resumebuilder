@@ -1107,6 +1107,7 @@ export function ResumePreviewSheet({
     zone: 'main' | 'sidebar'
   ) => {
     if (
+      key === 'other' ||
       hidden.has(key) ||
       (useSeparateProjectsPage && key === 'projects') ||
       !sectionHasData(resumeData, key)

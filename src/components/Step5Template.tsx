@@ -782,53 +782,16 @@ export function Step5Template({
               </button>
             </div>
             {renderDraggableList(
-              layout.mainOrder,
+              layout.mainOrder.filter((k) => k !== 'other'),
               'main',
               isTwoCol ? 'Main column' : 'Page flow (top to bottom)'
             )}
             {isTwoCol &&
               renderDraggableList(
-                layout.sidebarOrder,
+                layout.sidebarOrder.filter((k) => k !== 'other'),
                 'sidebar',
                 'Left sidebar column'
               )}
-            {resumeData.other.items.length > 0 && (
-              <label className="flex items-center gap-2 pt-1 text-[11px] text-slate-600 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={
-                    !hiddenSet.has('other') &&
-                    (layout.mainOrder.includes('other') ||
-                      layout.sidebarOrder.includes('other'))
-                  }
-                  onChange={(e) => {
-                    const checked = e.target.checked;
-                    const nextHidden = new Set(layout.hiddenSections);
-                    let nextMain = [...layout.mainOrder];
-                    let nextSide = [...layout.sidebarOrder];
-                    if (checked) {
-                      nextHidden.delete('other');
-                      if (!nextMain.includes('other') && !nextSide.includes('other')) {
-                        nextMain.push('other');
-                      }
-                    } else {
-                      nextHidden.add('other');
-                      nextMain = nextMain.filter((k) => k !== 'other');
-                      nextSide = nextSide.filter((k) => k !== 'other');
-                    }
-                    onChangeLayout({
-                      ...layout,
-                      mainOrder: nextMain,
-                      sidebarOrder: nextSide,
-                      hiddenSections: Array.from(nextHidden),
-                      layoutVersion: 2,
-                    });
-                  }}
-                  className="rounded border-slate-300 text-slate-900 focus:ring-slate-900"
-                />
-                <span>Include Other section (Languages / Speaking)</span>
-              </label>
-            )}
           </div>
 
           <div className="border-t border-slate-100 pt-5 space-y-4">

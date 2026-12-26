@@ -39,7 +39,10 @@ export function Step3Process({
 }: Step3ProcessProps) {
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
-  const hasActiveSection = SECTION_ORDER.some(
+  const processSections = SECTION_ORDER.filter(
+    (k) => k !== 'other' && k !== 'certifications'
+  );
+  const hasActiveSection = processSections.some(
     (k) => statuses[k].status === 'running' || statuses[k].status === 'retrying'
   );
 
@@ -68,18 +71,18 @@ export function Step3Process({
     return null;
   };
 
-  const totalElapsedMs = SECTION_ORDER.reduce((sum, key) => {
+  const totalElapsedMs = processSections.reduce((sum, key) => {
     const d = getSectionDurationMs(statuses[key]);
     return d !== null ? sum + d : sum;
   }, 0);
 
-  const doneCount = SECTION_ORDER.filter(
+  const doneCount = processSections.filter(
     (k) => statuses[k].status === 'done'
   ).length;
-  const errorCount = SECTION_ORDER.filter(
+  const errorCount = processSections.filter(
     (k) => statuses[k].status === 'error'
   ).length;
-  const progressPct = Math.round((doneCount / SECTION_ORDER.length) * 100);
+  const progressPct = Math.round((doneCount / processSections.length) * 100);
 
   return (
     <div className="mx-auto max-w-4xl px-6 py-8">
@@ -89,7 +92,7 @@ export function Step3Process({
             Process sections
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Prepare each section of your resume. Elapsed time is shown for every section.
+            Processed results stay saved on this device — editing, switching templates, or exporting again is instant and does not re-run the model.
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
@@ -120,7 +123,7 @@ export function Step3Process({
             <div>
               <span className="text-slate-500">Completed:</span>{' '}
               <span className="font-semibold text-slate-900 tabular-nums">
-                {doneCount} / {SECTION_ORDER.length}
+                {doneCount} / {processSections.length}
               </span>
             </div>
             {errorCount > 0 && (
@@ -178,7 +181,7 @@ export function Step3Process({
 
       {/* Per-section queue table */}
       <div className="mt-5 overflow-hidden rounded-lg border border-slate-200 bg-white divide-y divide-slate-100">
-        {SECTION_ORDER.map((key) => {
+        {processSections.map((key) => {
           const state = statuses[key];
           const sourceText = combineBlocksForSection(blocks, key);
           const charCount = sourceText.length;
@@ -248,6 +251,10 @@ export function Step3Process({
           );
         })}
       </div>
+
+      <p className="mt-3 text-xs text-slate-500">
+        Certifications and Other are skipped here to save processing time — add or edit them directly in Step 4 if needed.
+      </p>
     </div>
   );
 }
