@@ -215,6 +215,19 @@ export const MOCK_RESUME_DATA: ResumeData = {
       },
     ],
   },
+  photoDataUrl: null,
+  skillYears: [
+    { name: 'Go', years: 6 },
+    { name: 'Docker', years: 6 },
+    { name: 'PostgreSQL', years: 6 },
+    { name: 'React', years: 6 },
+    { name: 'TypeScript', years: 5 },
+    { name: 'Kubernetes', years: 5 },
+    { name: 'Python', years: 5 },
+    { name: 'Terraform', years: 4 },
+    { name: 'OpenTelemetry', years: 4 },
+    { name: 'Kafka', years: 3 },
+  ],
 };
 
 export function getMockSectionResult(sectionKey: SectionKey): unknown {

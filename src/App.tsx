@@ -26,6 +26,7 @@ import {
 import { combineBlocksForSection, splitIntoSectionBlocks } from '@/src/lib/parser';
 import { processSectionWithLLM } from '@/src/lib/llm';
 import { applyQuestionAnswer, detectMissingFields } from '@/src/lib/gapCheck';
+import { MOCK_RESUME_DATA } from '@/src/lib/mockData';
 import { TopHeader } from '@/src/components/TopHeader';
 import { WizardStepper } from '@/src/components/WizardStepper';
 import { SettingsModal } from '@/src/components/SettingsModal';
@@ -221,6 +222,8 @@ export default function App() {
 
   const runSingleSection = async (key: SectionKey) => {
     const text = combineBlocksForSection(blocks, key);
+    const startedAt = Date.now();
+    const startPerf = performance.now();
     setStatuses((prev) => ({
       ...prev,
       [key]: {
@@ -228,6 +231,8 @@ export default function App() {
         status: 'running',
         attempts: 1,
         error: null,
+        startedAt,
+        durationMs: null,
       },
     }));
 
@@ -244,14 +249,19 @@ export default function App() {
               status,
               attempts: attempt,
               error: null,
+              startedAt,
             },
           }));
         }
       );
 
+      const durationMs = Math.max(0, Math.round(performance.now() - startPerf));
       setResumeData((prev) => ({
         ...prev,
         [key]: outcome.data,
+        ...(settings.mockMode && key === 'skills' && (!prev.skillYears || prev.skillYears.length === 0)
+          ? { skillYears: structuredClone(MOCK_RESUME_DATA.skillYears || []) }
+          : {}),
       }));
       setStatuses((prev) => ({
         ...prev,
@@ -261,9 +271,12 @@ export default function App() {
           error: null,
           rawResponse: outcome.rawResponse,
           updatedAt: Date.now(),
+          startedAt,
+          durationMs,
         },
       }));
     } catch (err) {
+      const durationMs = Math.max(0, Math.round(performance.now() - startPerf));
       const msg = err instanceof Error ? err.message : String(err);
       setStatuses((prev) => ({
         ...prev,
@@ -273,6 +286,8 @@ export default function App() {
           attempts: Math.max(prev[key].attempts, 2),
           error: msg,
           updatedAt: Date.now(),
+          startedAt,
+          durationMs,
         },
       }));
     }
@@ -452,6 +467,7 @@ export default function App() {
             openQuestions={openQuestions}
             onSelectTemplate={handleSelectTemplate}
             onChangeLayout={setLayout}
+            onUpdateResume={(next) => setResumeData(next)}
             onResetLayout={() =>
               setLayout(getDefaultLayoutForTemplate(selectedTemplate))
             }

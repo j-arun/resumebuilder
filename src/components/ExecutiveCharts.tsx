@@ -1,0 +1,252 @@
+import { Camera } from 'lucide-react';
+import type { ExperienceBreakdown } from '@/src/lib/analytics';
+
+interface ProfilePhotoFrameProps {
+  photoDataUrl?: string | null;
+  fullName?: string | null;
+  accentColor: string;
+  size?: 'md' | 'lg';
+  darkSurface?: boolean;
+  interactiveUpload?: boolean;
+  onUploadClick?: () => void;
+}
+
+export function ProfilePhotoFrame({
+  photoDataUrl,
+  fullName,
+  accentColor,
+  size = 'md',
+  darkSurface = false,
+  interactiveUpload = false,
+  onUploadClick,
+}: ProfilePhotoFrameProps) {
+  const dim = size === 'lg' ? 'h-28 w-28' : 'h-24 w-24';
+
+  if (photoDataUrl) {
+    return (
+      <div
+        className={`relative shrink-0 overflow-hidden rounded-md ${dim} ${
+          darkSurface
+            ? 'ring-2 ring-white/25'
+            : 'border border-slate-200'
+        }`}
+      >
+        <img
+          src={photoDataUrl}
+          alt={fullName ? `${fullName} portrait` : 'Candidate portrait'}
+          className="h-full w-full object-cover object-top"
+        />
+        {interactiveUpload && onUploadClick && (
+          <button
+            type="button"
+            onClick={onUploadClick}
+            className="no-print absolute inset-0 flex items-center justify-center bg-slate-900/55 text-[10px] font-medium text-white opacity-0 hover:opacity-100 transition-opacity"
+          >
+            Change photo
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  if (!interactiveUpload) {
+    return null;
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={onUploadClick}
+      className={`no-print flex shrink-0 flex-col items-center justify-center gap-1 rounded-md border border-dashed text-[10px] font-medium transition-colors ${dim} ${
+        darkSurface
+          ? 'border-white/30 bg-white/5 text-white/75 hover:bg-white/10'
+          : 'border-slate-300 bg-slate-50 text-slate-500 hover:border-slate-400 hover:bg-slate-100'
+      }`}
+      style={!darkSurface ? { borderColor: `${accentColor}55` } : undefined}
+    >
+      <Camera className="h-4 w-4 opacity-75" />
+      <span>Add photo</span>
+    </button>
+  );
+}
+
+interface ExperienceDonutChartProps {
+  breakdown: ExperienceBreakdown;
+  accentColor: string;
+}
+
+export function ExperienceDonutChart({
+  breakdown,
+}: ExperienceDonutChartProps) {
+  const radius = 38;
+  const strokeWidth = 13;
+  const circumference = 2 * Math.PI * radius;
+  const total = breakdown.sumYears || 1;
+
+  let offsetAcc = 0;
+
+  return (
+    <div className="flex items-center gap-4">
+      <div className="relative h-24 w-24 shrink-0">
+        <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90">
+          <circle
+            cx="50"
+            cy="50"
+            r={radius}
+            fill="none"
+            stroke="#e2e8f0"
+            strokeWidth={strokeWidth}
+          />
+          {breakdown.segments.map((seg, i) => {
+            const frac = seg.years / total;
+            const dash = Math.max(0, frac * circumference);
+            const offset = -offsetAcc;
+            offsetAcc += dash;
+            return (
+              <circle
+                key={`${seg.company}-${i}`}
+                cx="50"
+                cy="50"
+                r={radius}
+                fill="none"
+                stroke={seg.color}
+                strokeWidth={strokeWidth}
+                strokeDasharray={`${dash} ${circumference}`}
+                strokeDashoffset={offset}
+              />
+            );
+          })}
+        </svg>
+        <div className="absolute inset-0 flex flex-col items-center justify-center text-center leading-none">
+          <span className="text-sm font-bold text-slate-900 tabular-nums">
+            {breakdown.spanYears}y
+          </span>
+          <span className="mt-0.5 text-[8.5px] font-medium text-slate-500 uppercase tracking-wide">
+            total
+          </span>
+        </div>
+      </div>
+
+      <ul className="min-w-0 flex-1 space-y-1.5">
+        {breakdown.segments.slice(0, 5).map((seg, i) => (
+          <li
+            key={`${seg.company}-legend-${i}`}
+            className="flex items-center justify-between gap-2 text-[10.5px]"
+          >
+            <span className="flex items-center gap-1.5 min-w-0">
+              <span
+                className="h-2.5 w-2.5 rounded-[2px] shrink-0"
+                style={{ backgroundColor: seg.color }}
+              />
+              <span className="truncate font-medium text-slate-800">
+                {seg.company}
+              </span>
+            </span>
+            <span className="font-mono text-[10px] text-slate-500 tabular-nums shrink-0">
+              {seg.years}y · {seg.pct}%
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+interface CareerTimelineChartProps {
+  breakdown: ExperienceBreakdown;
+}
+
+export function CareerTimelineChart({ breakdown }: CareerTimelineChartProps) {
+  const min = breakdown.minYear;
+  const max = Math.max(breakdown.maxYear + 1, min + 1);
+  const span = max - min;
+
+  return (
+    <div className="space-y-2">
+      {breakdown.segments.slice(0, 6).map((seg, i) => {
+        const leftPct = ((seg.startYear - min) / span) * 100;
+        const rawWidth = ((Math.max(seg.endYear + 1, seg.startYear + 0.5) - seg.startYear) / span) * 100;
+        const widthPct = Math.max(8, Math.min(100 - leftPct, rawWidth));
+
+        return (
+          <div key={`${seg.company}-tl-${i}`} className="space-y-0.5">
+            <div className="flex items-baseline justify-between gap-2 text-[10px]">
+              <span className="truncate font-medium text-slate-800">
+                {seg.company}
+                <span className="font-normal text-slate-500"> · {seg.role}</span>
+              </span>
+              <span className="font-mono text-[9.5px] text-slate-500 tabular-nums shrink-0">
+                {seg.years} yrs
+              </span>
+            </div>
+            <div className="relative h-2.5 w-full overflow-hidden rounded-sm bg-slate-100">
+              <div
+                className="h-full rounded-sm"
+                style={{
+                  marginLeft: `${leftPct}%`,
+                  width: `${widthPct}%`,
+                  backgroundColor: seg.color,
+                }}
+              />
+            </div>
+          </div>
+        );
+      })}
+      <div className="flex justify-between pt-0.5 font-mono text-[9px] text-slate-400 tabular-nums">
+        <span>{min}</span>
+        <span>{Math.round((min + max) / 2)}</span>
+        <span>{max}</span>
+      </div>
+    </div>
+  );
+}
+
+interface SkillsYearsBarChartProps {
+  skills: Array<{ name: string; years: number }>;
+  accentColor: string;
+}
+
+export function SkillsYearsBarChart({
+  skills,
+  accentColor,
+}: SkillsYearsBarChartProps) {
+  if (skills.length === 0) {
+    return (
+      <p className="text-[10.5px] italic text-slate-400">
+        Add years per skill in the template panel to render this chart.
+      </p>
+    );
+  }
+
+  const maxYears = Math.max(1, ...skills.map((s) => s.years));
+
+  return (
+    <div className="space-y-1.5">
+      {skills.slice(0, 8).map((skill) => {
+        const widthPct = Math.max(10, Math.round((skill.years / maxYears) * 100));
+        return (
+          <div
+            key={skill.name}
+            className="grid grid-cols-[100px_1fr_36px] items-center gap-2 text-[10.5px]"
+          >
+            <span className="truncate font-medium text-slate-800">
+              {skill.name}
+            </span>
+            <div className="h-2.5 overflow-hidden rounded-sm bg-slate-100">
+              <div
+                className="h-full rounded-sm transition-all duration-200"
+                style={{
+                  width: `${widthPct}%`,
+                  backgroundColor: accentColor,
+                }}
+              />
+            </div>
+            <span className="font-mono text-[10px] text-slate-600 tabular-nums text-right">
+              {skill.years}y
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}

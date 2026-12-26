@@ -1,11 +1,14 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowRight,
+  Camera,
   Eye,
   EyeOff,
   GripVertical,
+  Plus,
   RotateCcw,
+  Trash2,
 } from 'lucide-react';
 import {
   ACCENT_SWATCHES,
@@ -17,6 +20,10 @@ import {
   type TemplateId,
   type TemplateLayout,
 } from '@/src/types/resume';
+import {
+  getUniqueSkillsFromResume,
+  processProfilePhotoFile,
+} from '@/src/lib/analytics';
 import { ResumePreviewSheet } from '@/src/components/ResumePreviewSheet';
 
 interface Step5TemplateProps {
@@ -26,6 +33,7 @@ interface Step5TemplateProps {
   openQuestions: MissingFieldQuestion[];
   onSelectTemplate: (templateId: TemplateId) => void;
   onChangeLayout: (next: TemplateLayout) => void;
+  onUpdateResume: (next: ResumeData) => void;
   onResetLayout: () => void;
   onAnswerMissingClick: () => void;
   onBack: () => void;
@@ -39,15 +47,85 @@ export function Step5Template({
   openQuestions,
   onSelectTemplate,
   onChangeLayout,
+  onUpdateResume,
   onResetLayout,
   onAnswerMissingClick,
   onBack,
   onContinue,
 }: Step5TemplateProps) {
+  const photoInputRef = useRef<HTMLInputElement>(null);
   const [draggingKey, setDraggingKey] = useState<SectionKey | null>(null);
   const [overKey, setOverKey] = useState<SectionKey | null>(null);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const [newSkillName, setNewSkillName] = useState('');
+  const [newSkillYears, setNewSkillYears] = useState('4');
+
   const isTwoCol = selectedTemplate === 'modern';
+  const activeTplDef = TEMPLATE_DEFINITIONS.find((t) => t.id === selectedTemplate);
+  const supportsExecVisual = Boolean(activeTplDef?.supportsPhotoAndCharts);
+  const standardTemplates = TEMPLATE_DEFINITIONS.filter((t) => t.category === 'standard');
+  const executiveVisualTemplates = TEMPLATE_DEFINITIONS.filter(
+    (t) => t.category === 'executive-visual'
+  );
   const hiddenSet = new Set(layout.hiddenSections);
+  const skillYears = resumeData.skillYears ?? [];
+
+  const handlePhotoSelect = async (file: File) => {
+    setPhotoError(null);
+    try {
+      const dataUrl = await processProfilePhotoFile(file);
+      onUpdateResume({ ...resumeData, photoDataUrl: dataUrl });
+    } catch (err) {
+      setPhotoError(
+        err instanceof Error ? err.message : 'Unable to process image.'
+      );
+    }
+  };
+
+  const addSkillYear = () => {
+    const clean = newSkillName.trim();
+    const yrs = parseFloat(newSkillYears);
+    if (!clean || Number.isNaN(yrs) || yrs <= 0) return;
+    const filtered = skillYears.filter(
+      (s) => s.name.toLowerCase() !== clean.toLowerCase()
+    );
+    onUpdateResume({
+      ...resumeData,
+      skillYears: [...filtered, { name: clean, years: yrs }],
+    });
+    setNewSkillName('');
+  };
+
+  const updateSkillYearValue = (idx: number, raw: string) => {
+    const yrs = parseFloat(raw);
+    const next = [...skillYears];
+    if (!Number.isNaN(yrs) && yrs >= 0) {
+      next[idx] = { ...next[idx], years: yrs };
+      onUpdateResume({ ...resumeData, skillYears: next });
+    }
+  };
+
+  const removeSkillYear = (idx: number) => {
+    onUpdateResume({
+      ...resumeData,
+      skillYears: skillYears.filter((_, i) => i !== idx),
+    });
+  };
+
+  const seedSkillsFromResume = () => {
+    const existingNames = new Set(skillYears.map((s) => s.name.toLowerCase()));
+    const candidates = getUniqueSkillsFromResume(resumeData)
+      .filter((name) => !existingNames.has(name.toLowerCase()))
+      .slice(0, Math.max(0, 8 - skillYears.length));
+    if (candidates.length === 0) return;
+    onUpdateResume({
+      ...resumeData,
+      skillYears: [
+        ...skillYears,
+        ...candidates.map((name) => ({ name, years: 3 })),
+      ],
+    });
+  };
 
   const moveSection = (
     sourceKey: SectionKey,
@@ -245,37 +323,206 @@ export function Step5Template({
       <div className="mt-6 grid gap-6 lg:grid-cols-[310px_1fr] items-start">
         {/* Controls sidebar */}
         <aside className="no-print space-y-6 rounded-lg border border-slate-200 bg-white p-5">
-          <div>
-            <h2 className="text-xs font-semibold text-slate-900">
-              Templates (5)
-            </h2>
-            <div className="mt-2.5 space-y-1.5">
-              {TEMPLATE_DEFINITIONS.map((tpl) => {
-                const active = tpl.id === selectedTemplate;
-                return (
-                  <button
-                    key={tpl.id}
-                    type="button"
-                    onClick={() => onSelectTemplate(tpl.id)}
-                    className={`w-full rounded-md border px-3 py-2.5 text-left transition-colors ${
-                      active
-                        ? 'border-slate-900 bg-slate-900 text-white'
-                        : 'border-slate-200 bg-white text-slate-800 hover:border-slate-300 hover:bg-slate-50'
-                    }`}
-                  >
-                    <p className="text-xs font-semibold">{tpl.name}</p>
-                    <p
-                      className={`mt-0.5 text-[11px] leading-snug ${
-                        active ? 'text-slate-300' : 'text-slate-500'
+          <input
+            ref={photoInputRef}
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) handlePhotoSelect(file);
+              e.target.value = '';
+            }}
+          />
+
+          <div className="space-y-4">
+            <div>
+              <h2 className="text-xs font-semibold text-slate-900">
+                Executive Visual ({executiveVisualTemplates.length})
+              </h2>
+              <p className="mt-0.5 text-[11px] text-slate-500">
+                Customer-interview dossiers with photo &amp; charts
+              </p>
+              <div className="mt-2 space-y-1.5">
+                {executiveVisualTemplates.map((tpl) => {
+                  const active = tpl.id === selectedTemplate;
+                  return (
+                    <button
+                      key={tpl.id}
+                      type="button"
+                      onClick={() => onSelectTemplate(tpl.id)}
+                      className={`w-full rounded-md border px-3 py-2.5 text-left transition-colors ${
+                        active
+                          ? 'border-slate-900 bg-slate-900 text-white'
+                          : 'border-slate-200 bg-white text-slate-800 hover:border-slate-300 hover:bg-slate-50'
                       }`}
                     >
-                      {tpl.subtitle}
-                    </p>
-                  </button>
-                );
-              })}
+                      <p className="text-xs font-semibold">{tpl.name}</p>
+                      <p
+                        className={`mt-0.5 text-[11px] leading-snug ${
+                          active ? 'text-slate-300' : 'text-slate-500'
+                        }`}
+                      >
+                        {tpl.subtitle}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="border-t border-slate-100 pt-4">
+              <h2 className="text-xs font-semibold text-slate-900">
+                Standard Templates ({standardTemplates.length})
+              </h2>
+              <div className="mt-2 space-y-1.5">
+                {standardTemplates.map((tpl) => {
+                  const active = tpl.id === selectedTemplate;
+                  return (
+                    <button
+                      key={tpl.id}
+                      type="button"
+                      onClick={() => onSelectTemplate(tpl.id)}
+                      className={`w-full rounded-md border px-3 py-2 text-left transition-colors ${
+                        active
+                          ? 'border-slate-900 bg-slate-900 text-white'
+                          : 'border-slate-200 bg-white text-slate-800 hover:border-slate-300 hover:bg-slate-50'
+                      }`}
+                    >
+                      <p className="text-xs font-semibold">{tpl.name}</p>
+                      <p
+                        className={`mt-0.5 text-[11px] leading-snug ${
+                          active ? 'text-slate-300' : 'text-slate-500'
+                        }`}
+                      >
+                        {tpl.subtitle}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
+
+          {supportsExecVisual && (
+            <div className="border-t border-slate-100 pt-5 space-y-4">
+              <div>
+                <h2 className="text-xs font-semibold text-slate-900">
+                  Executive Portrait (Right Side)
+                </h2>
+                <div className="mt-2 flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => photoInputRef.current?.click()}
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-50"
+                  >
+                    <Camera className="h-3.5 w-3.5 text-slate-500" />
+                    <span>{resumeData.photoDataUrl ? 'Replace Photo' : 'Attach Photo'}</span>
+                  </button>
+                  {resumeData.photoDataUrl && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onUpdateResume({ ...resumeData, photoDataUrl: null })
+                      }
+                      className="rounded-md border border-slate-200 px-2.5 py-1.5 text-xs text-slate-600 hover:bg-red-50 hover:text-red-700"
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
+                {photoError && (
+                  <p className="mt-1.5 text-[11px] text-red-700">{photoError}</p>
+                )}
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between">
+                  <h2 className="text-xs font-semibold text-slate-900">
+                    Skills Chart (Years)
+                  </h2>
+                  {skillYears.length < 8 && (
+                    <button
+                      type="button"
+                      onClick={seedSkillsFromResume}
+                      className="text-[11px] font-medium text-blue-700 hover:text-blue-800"
+                    >
+                      Import skills
+                    </button>
+                  )}
+                </div>
+                <p className="mt-0.5 text-[11px] text-slate-500">
+                  Enter real years per skill for the executive bar chart.
+                </p>
+
+                <div className="mt-2 space-y-1.5 max-h-48 overflow-y-auto pr-0.5">
+                  {skillYears.map((entry, idx) => (
+                    <div
+                      key={`${entry.name}-${idx}`}
+                      className="flex items-center gap-1.5 text-xs"
+                    >
+                      <span className="min-w-0 flex-1 truncate text-slate-800">
+                        {entry.name}
+                      </span>
+                      <input
+                        type="number"
+                        min={0.5}
+                        max={40}
+                        step={0.5}
+                        value={entry.years}
+                        onChange={(e) =>
+                          updateSkillYearValue(idx, e.target.value)
+                        }
+                        className="w-14 rounded border border-slate-200 px-1.5 py-0.5 font-mono text-[11px] text-right tabular-nums focus:border-slate-900 focus:outline-none"
+                      />
+                      <span className="text-[10px] text-slate-500">y</span>
+                      <button
+                        type="button"
+                        onClick={() => removeSkillYear(idx)}
+                        aria-label={`Remove ${entry.name}`}
+                        className="rounded p-0.5 text-slate-400 hover:text-red-700"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="mt-2 flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    value={newSkillName}
+                    onChange={(e) => setNewSkillName(e.target.value)}
+                    placeholder="Skill name"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        addSkillYear();
+                      }
+                    }}
+                    className="min-w-0 flex-1 rounded border border-slate-200 px-2 py-1 text-xs focus:border-slate-900 focus:outline-none"
+                  />
+                  <input
+                    type="number"
+                    min={0.5}
+                    max={40}
+                    step={0.5}
+                    value={newSkillYears}
+                    onChange={(e) => setNewSkillYears(e.target.value)}
+                    className="w-12 rounded border border-slate-200 px-1.5 py-1 font-mono text-xs text-right tabular-nums focus:border-slate-900 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={addSkillYear}
+                    aria-label="Add skill years"
+                    className="rounded border border-slate-300 bg-white p-1.5 text-slate-700 hover:bg-slate-50"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
 
           <div className="border-t border-slate-100 pt-5 space-y-4">
             <div className="flex items-center justify-between">
@@ -385,6 +632,9 @@ export function Step5Template({
             templateId={selectedTemplate}
             layout={layout}
             interactiveDrag
+            onRequestPhotoUpload={
+              supportsExecVisual ? () => photoInputRef.current?.click() : undefined
+            }
             onMoveSection={moveSection}
           />
         </div>

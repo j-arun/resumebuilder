@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   AlertCircle,
   ArrowRight,
@@ -45,6 +45,41 @@ export function Step3Process({
   onContinue,
 }: Step3ProcessProps) {
   const [expandedJson, setExpandedJson] = useState<SectionKey | null>(null);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  const hasActiveSection = SECTION_ORDER.some(
+    (k) => statuses[k].status === 'running' || statuses[k].status === 'retrying'
+  );
+
+  useEffect(() => {
+    if (!hasActiveSection) return;
+    setNowMs(Date.now());
+    const id = window.setInterval(() => setNowMs(Date.now()), 100);
+    return () => window.clearInterval(id);
+  }, [hasActiveSection]);
+
+  const formatSeconds = (ms: number): string => {
+    const secs = Math.max(0, ms) / 1000;
+    return `${secs.toFixed(1)}s`;
+  };
+
+  const getSectionDurationMs = (state: SectionProcessState): number | null => {
+    if (
+      (state.status === 'running' || state.status === 'retrying') &&
+      state.startedAt
+    ) {
+      return Math.max(0, nowMs - state.startedAt);
+    }
+    if (typeof state.durationMs === 'number') {
+      return state.durationMs;
+    }
+    return null;
+  };
+
+  const totalElapsedMs = SECTION_ORDER.reduce((sum, key) => {
+    const d = getSectionDurationMs(statuses[key]);
+    return d !== null ? sum + d : sum;
+  }, 0);
 
   const doneCount = SECTION_ORDER.filter(
     (k) => statuses[k].status === 'done'
@@ -107,6 +142,14 @@ export function Step3Process({
               </div>
             )}
             <div className="text-slate-500 tabular-nums">{progressPct}%</div>
+            {totalElapsedMs > 0 && (
+              <div>
+                <span className="text-slate-500">Total time:</span>{' '}
+                <span className="font-mono font-medium text-slate-900 tabular-nums">
+                  {formatSeconds(totalElapsedMs)}
+                </span>
+              </div>
+            )}
           </div>
 
           <div className="flex items-center gap-2">
@@ -160,6 +203,7 @@ export function Step3Process({
           const sourceText = combineBlocksForSection(blocks, key);
           const charCount = sourceText.length;
           const isOpen = expandedJson === key;
+          const elapsedMs = getSectionDurationMs(state);
 
           return (
             <div key={key}>
@@ -194,7 +238,20 @@ export function Step3Process({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-3 shrink-0">
+                  {elapsedMs !== null && (
+                    <span
+                      className={`font-mono text-xs tabular-nums min-w-[52px] text-right ${
+                        state.status === 'running' || state.status === 'retrying'
+                          ? 'text-blue-700 font-medium'
+                          : state.status === 'error'
+                            ? 'text-red-700'
+                            : 'text-slate-600'
+                      }`}
+                    >
+                      {formatSeconds(elapsedMs)}
+                    </span>
+                  )}
                   {state.rawResponse && (
                     <button
                       type="button"

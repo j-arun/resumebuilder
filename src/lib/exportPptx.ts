@@ -1,5 +1,9 @@
 import PptxGenJS from 'pptxgenjs';
 import type { ResumeData, TemplateLayout } from '@/src/types/resume';
+import {
+  computeExperienceBreakdown,
+  getRankedSkillYears,
+} from '@/src/lib/analytics';
 
 function cleanHex(hex: string): string {
   const c = hex.replace('#', '').trim();
@@ -43,10 +47,11 @@ export async function exportResumeToPptx(
     line: { color: accent, width: 0 },
   });
 
+  const headerW = resume.photoDataUrl ? 7.2 : 8.8;
   profileSlide.addText(name, {
     x: 0.65,
     y: 0.55,
-    w: 8.8,
+    w: headerW,
     h: 0.65,
     fontFace: 'Calibri',
     fontSize: 32,
@@ -58,7 +63,7 @@ export async function exportResumeToPptx(
     profileSlide.addText(headline, {
       x: 0.65,
       y: 1.15,
-      w: 8.8,
+      w: headerW,
       h: 0.38,
       fontFace: 'Calibri',
       fontSize: 16,
@@ -81,12 +86,26 @@ export async function exportResumeToPptx(
     profileSlide.addText(contactLine, {
       x: 0.65,
       y: 1.56,
-      w: 8.8,
+      w: headerW,
       h: 0.3,
       fontFace: 'Calibri',
       fontSize: 10.5,
       color: '64748B',
     });
+  }
+
+  if (resume.photoDataUrl) {
+    try {
+      profileSlide.addImage({
+        data: resume.photoDataUrl,
+        x: 8.15,
+        y: 0.45,
+        w: 1.2,
+        h: 1.2,
+      });
+    } catch {
+      // Ignore malformed image data gracefully
+    }
   }
 
   // Divider line
@@ -97,6 +116,105 @@ export async function exportResumeToPptx(
     h: 0,
     line: { color: 'CBD5E1', width: 1 },
   });
+
+  // Optional Executive Visual Charts slide when skills-by-years or experience dates exist
+  const expBreakdown = computeExperienceBreakdown(
+    resume.experience.items,
+    layout.accentColor
+  );
+  const rankedSkills = getRankedSkillYears(resume, 8);
+  if (expBreakdown || rankedSkills.length > 0) {
+    const chartSlide = pptx.addSlide();
+    chartSlide.background = { color: 'FFFFFF' };
+    chartSlide.addShape(pptx.ShapeType.rect, {
+      x: 0,
+      y: 0,
+      w: 10,
+      h: 0.1,
+      fill: { color: accent },
+      line: { color: accent, width: 0 },
+    });
+    chartSlide.addText('Executive Snapshot — Experience & Skills', {
+      x: 0.65,
+      y: 0.35,
+      w: 8.7,
+      h: 0.45,
+      fontFace: 'Calibri',
+      fontSize: 22,
+      bold: true,
+      color: '0F172A',
+    });
+
+    if (expBreakdown) {
+      chartSlide.addText(`EXPERIENCE ALLOCATION (${expBreakdown.spanYears} YRS TOTAL)`, {
+        x: 0.65,
+        y: 0.95,
+        w: 4.1,
+        h: 0.25,
+        fontFace: 'Calibri',
+        fontSize: 9.5,
+        bold: true,
+        color: accent,
+      });
+      chartSlide.addChart(
+        pptx.ChartType.doughnut,
+        [
+          {
+            name: 'Years',
+            labels: expBreakdown.segments.slice(0, 6).map((s) => s.company),
+            values: expBreakdown.segments.slice(0, 6).map((s) => s.years),
+          },
+        ],
+        {
+          x: 0.55,
+          y: 1.25,
+          w: 4.2,
+          h: 3.7,
+          showLegend: true,
+          legendPos: 'b',
+          showPercent: true,
+          chartColors: expBreakdown.segments
+            .slice(0, 6)
+            .map((s) => cleanHex(s.color)),
+        }
+      );
+    }
+
+    if (rankedSkills.length > 0) {
+      chartSlide.addText('TECHNICAL SKILLS (YEARS OF EXPERIENCE)', {
+        x: 5.15,
+        y: 0.95,
+        w: 4.2,
+        h: 0.25,
+        fontFace: 'Calibri',
+        fontSize: 9.5,
+        bold: true,
+        color: accent,
+      });
+      chartSlide.addChart(
+        pptx.ChartType.bar,
+        [
+          {
+            name: 'Years',
+            labels: rankedSkills.map((s) => s.name),
+            values: rankedSkills.map((s) => s.years),
+          },
+        ],
+        {
+          x: 5.05,
+          y: 1.25,
+          w: 4.35,
+          h: 3.7,
+          barDir: 'bar',
+          showLegend: false,
+          showValue: true,
+          chartColors: [accent],
+          valAxisTitle: 'Years',
+          showValAxisTitle: false,
+        }
+      );
+    }
+  }
 
   // Summary block
   if (resume.summary.text) {

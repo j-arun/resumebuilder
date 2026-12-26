@@ -205,6 +205,13 @@ export interface ResumeData {
   education: EducationData;
   certifications: CertificationsData;
   other: OtherData;
+  photoDataUrl?: string | null;
+  skillYears?: SkillExperienceEntry[];
+}
+
+export interface SkillExperienceEntry {
+  name: string;
+  years: number;
 }
 
 export function createEmptyResumeData(): ResumeData {
@@ -246,6 +253,8 @@ export interface SectionProcessState {
   error: string | null;
   rawResponse: string | null;
   updatedAt: number | null;
+  startedAt?: number | null;
+  durationMs?: number | null;
 }
 
 export function createInitialSectionStatuses(): Record<SectionKey, SectionProcessState> {
@@ -257,6 +266,8 @@ export function createInitialSectionStatuses(): Record<SectionKey, SectionProces
         error: null,
         rawResponse: null,
         updatedAt: null,
+        startedAt: null,
+        durationMs: null,
       };
       return acc;
     },
@@ -269,13 +280,19 @@ export type TemplateId =
   | 'modern'
   | 'executive'
   | 'technical'
-  | 'minimal';
+  | 'minimal'
+  | 'executive-visual'
+  | 'executive-boardroom';
+
+export type TemplateCategory = 'standard' | 'executive-visual';
 
 export interface TemplateDefinition {
   id: TemplateId;
+  category: TemplateCategory;
   name: string;
   subtitle: string;
   twoColumn: boolean;
+  supportsPhotoAndCharts: boolean;
   defaultAccent: string;
   defaultMainOrder: SectionKey[];
   defaultSidebarOrder: SectionKey[];
@@ -294,9 +311,11 @@ export const BODY_SECTIONS: SectionKey[] = [
 export const TEMPLATE_DEFINITIONS: TemplateDefinition[] = [
   {
     id: 'classic',
+    category: 'standard',
     name: 'Classic',
     subtitle: 'ATS-friendly single column with editorial serif typography',
     twoColumn: false,
+    supportsPhotoAndCharts: false,
     defaultAccent: '#1e293b',
     defaultMainOrder: [
       'summary',
@@ -311,18 +330,22 @@ export const TEMPLATE_DEFINITIONS: TemplateDefinition[] = [
   },
   {
     id: 'modern',
+    category: 'standard',
     name: 'Modern',
     subtitle: 'Two-column layout with tinted sidebar for skills and details',
     twoColumn: true,
+    supportsPhotoAndCharts: false,
     defaultAccent: '#1d4ed8',
     defaultMainOrder: ['summary', 'experience', 'projects', 'other'],
     defaultSidebarOrder: ['skills', 'education', 'certifications'],
   },
   {
     id: 'executive',
+    category: 'standard',
     name: 'Executive',
     subtitle: 'Commanding serif masthead with balanced rules and wide measure',
     twoColumn: false,
+    supportsPhotoAndCharts: false,
     defaultAccent: '#0f4c5c',
     defaultMainOrder: [
       'summary',
@@ -337,9 +360,11 @@ export const TEMPLATE_DEFINITIONS: TemplateDefinition[] = [
   },
   {
     id: 'technical',
+    category: 'standard',
     name: 'Technical',
     subtitle: 'Skills-first layout with crisp monospace metadata and stack lines',
     twoColumn: false,
+    supportsPhotoAndCharts: false,
     defaultAccent: '#0f766e',
     defaultMainOrder: [
       'summary',
@@ -354,9 +379,11 @@ export const TEMPLATE_DEFINITIONS: TemplateDefinition[] = [
   },
   {
     id: 'minimal',
+    category: 'standard',
     name: 'Minimal',
     subtitle: 'Clean Swiss spacing with restrained hairline hierarchy',
     twoColumn: false,
+    supportsPhotoAndCharts: false,
     defaultAccent: '#334155',
     defaultMainOrder: [
       'summary',
@@ -365,6 +392,44 @@ export const TEMPLATE_DEFINITIONS: TemplateDefinition[] = [
       'projects',
       'education',
       'certifications',
+      'other',
+    ],
+    defaultSidebarOrder: [],
+  },
+  {
+    id: 'executive-visual',
+    category: 'executive-visual',
+    name: 'Executive Brief',
+    subtitle: 'Right-hand portrait, experience donut chart & skills-by-years bars',
+    twoColumn: false,
+    supportsPhotoAndCharts: true,
+    defaultAccent: '#0f4c5c',
+    defaultMainOrder: [
+      'summary',
+      'experience',
+      'projects',
+      'skills',
+      'education',
+      'certifications',
+      'other',
+    ],
+    defaultSidebarOrder: [],
+  },
+  {
+    id: 'executive-boardroom',
+    category: 'executive-visual',
+    name: 'Executive Boardroom',
+    subtitle: 'Navy customer-interview dossier with photo, career timeline & charts',
+    twoColumn: false,
+    supportsPhotoAndCharts: true,
+    defaultAccent: '#0f172a',
+    defaultMainOrder: [
+      'summary',
+      'experience',
+      'projects',
+      'education',
+      'certifications',
+      'skills',
       'other',
     ],
     defaultSidebarOrder: [],

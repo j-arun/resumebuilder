@@ -7,12 +7,23 @@ import {
   type TemplateId,
   type TemplateLayout,
 } from '@/src/types/resume';
+import {
+  computeExperienceBreakdown,
+  getRankedSkillYears,
+} from '@/src/lib/analytics';
+import {
+  CareerTimelineChart,
+  ExperienceDonutChart,
+  ProfilePhotoFrame,
+  SkillsYearsBarChart,
+} from '@/src/components/ExecutiveCharts';
 
 interface ResumePreviewSheetProps {
   resumeData: ResumeData;
   templateId: TemplateId;
   layout: TemplateLayout;
   interactiveDrag?: boolean;
+  onRequestPhotoUpload?: () => void;
   onMoveSection?: (
     sourceKey: SectionKey,
     targetZone: 'main' | 'sidebar',
@@ -59,6 +70,7 @@ export function ResumePreviewSheet({
   templateId,
   layout,
   interactiveDrag = false,
+  onRequestPhotoUpload,
   onMoveSection,
 }: ResumePreviewSheetProps) {
   const [draggingKey, setDraggingKey] = useState<SectionKey | null>(null);
@@ -74,6 +86,15 @@ export function ResumePreviewSheet({
   const isMinimal = templateId === 'minimal';
   const isExecutive = templateId === 'executive';
   const isModern = templateId === 'modern';
+  const isExecVisual = templateId === 'executive-visual';
+  const isExecBoardroom = templateId === 'executive-boardroom';
+
+  const expBreakdown =
+    isExecVisual || isExecBoardroom
+      ? computeExperienceBreakdown(resumeData.experience.items, accent)
+      : null;
+  const rankedSkillYears =
+    isExecVisual || isExecBoardroom ? getRankedSkillYears(resumeData, 8) : [];
 
   const densityCls =
     layout.density === 'compact'
@@ -389,9 +410,15 @@ export function ResumePreviewSheet({
       } overflow-hidden`}
     >
       {/* Top accent strip for Executive / Modern / Technical */}
-      {(isExecutive || isModern || isTechnical) && (
+      {(isExecutive || isModern || isTechnical || isExecVisual) && (
         <div
-          className={isExecutive ? 'h-2' : isModern ? 'h-1.5' : 'h-1'}
+          className={
+            isExecutive || isExecVisual
+              ? 'h-2'
+              : isModern
+                ? 'h-1.5'
+                : 'h-1'
+          }
           style={{ backgroundColor: accent }}
         />
       )}
@@ -482,6 +509,185 @@ export function ResumePreviewSheet({
           >
             {layout.mainOrder.map((key) => renderSectionBlock(key, 'main'))}
           </main>
+        </div>
+      ) : isExecBoardroom ? (
+        <div className="min-h-[960px]">
+          {/* Deep executive banner with right-hand portrait */}
+          <header
+            className="flex items-center justify-between gap-6 px-9 py-7 text-white"
+            style={{ backgroundColor: accent }}
+          >
+            <div className="min-w-0 flex-1">
+              <h1 className="text-3xl font-bold tracking-tight text-white">
+                {resumeData.contact.fullName || 'Your Name'}
+              </h1>
+              {resumeData.contact.headline && (
+                <p className="mt-1 text-sm font-medium text-white/85">
+                  {resumeData.contact.headline}
+                </p>
+              )}
+              {contactItems.length > 0 && (
+                <p className="mt-3 text-[11px] leading-relaxed text-white/75">
+                  {contactItems.join('  ·  ')}
+                </p>
+              )}
+            </div>
+            <ProfilePhotoFrame
+              photoDataUrl={resumeData.photoDataUrl}
+              fullName={resumeData.contact.fullName}
+              accentColor={accent}
+              size="lg"
+              darkSurface
+              interactiveUpload={Boolean(onRequestPhotoUpload)}
+              onUploadClick={onRequestPhotoUpload}
+            />
+          </header>
+
+          {/* Fact-derived at-a-glance interview strip */}
+          <div className="grid grid-cols-4 border-b border-slate-200 bg-slate-50/90 divide-x divide-slate-200">
+            <div className="px-5 py-3">
+              <p className="text-[9.5px] font-medium uppercase tracking-wider text-slate-500">
+                Career Span
+              </p>
+              <p className="mt-0.5 text-base font-bold text-slate-900 tabular-nums">
+                {expBreakdown ? `${expBreakdown.spanYears} yrs` : '—'}
+              </p>
+            </div>
+            <div className="px-5 py-3">
+              <p className="text-[9.5px] font-medium uppercase tracking-wider text-slate-500">
+                Roles Held
+              </p>
+              <p className="mt-0.5 text-base font-bold text-slate-900 tabular-nums">
+                {resumeData.experience.items.length}
+              </p>
+            </div>
+            <div className="px-5 py-3">
+              <p className="text-[9.5px] font-medium uppercase tracking-wider text-slate-500">
+                Key Projects
+              </p>
+              <p className="mt-0.5 text-base font-bold text-slate-900 tabular-nums">
+                {resumeData.projects.items.length}
+              </p>
+            </div>
+            <div className="px-5 py-3">
+              <p className="text-[9.5px] font-medium uppercase tracking-wider text-slate-500">
+                Certifications
+              </p>
+              <p className="mt-0.5 text-base font-bold text-slate-900 tabular-nums">
+                {resumeData.certifications.items.length}
+              </p>
+            </div>
+          </div>
+
+          <div className={`${densityCls.pad} ${densityCls.gap}`}>
+            {/* Visual Executive Snapshot: Career Timeline + Skills by Years */}
+            {(expBreakdown || rankedSkillYears.length > 0) && (
+              <div className="grid gap-5 rounded-md border border-slate-200 bg-slate-50/60 p-4 sm:grid-cols-2">
+                <div>
+                  <h3 className="mb-2.5 text-[10px] font-bold uppercase tracking-[0.08em] text-slate-600">
+                    Career Tenure Timeline
+                  </h3>
+                  {expBreakdown ? (
+                    <CareerTimelineChart breakdown={expBreakdown} />
+                  ) : (
+                    <p className="text-[10.5px] italic text-slate-400">
+                      Add start/end dates to experience entries to display timeline.
+                    </p>
+                  )}
+                </div>
+                <div className="sm:border-l sm:border-slate-200 sm:pl-5">
+                  <h3 className="mb-2.5 text-[10px] font-bold uppercase tracking-[0.08em] text-slate-600">
+                    Technical Skills (Years)
+                  </h3>
+                  <SkillsYearsBarChart
+                    skills={rankedSkillYears}
+                    accentColor={accent}
+                  />
+                </div>
+              </div>
+            )}
+
+            {[...layout.mainOrder, ...layout.sidebarOrder].map((key) =>
+              renderSectionBlock(key, 'main')
+            )}
+          </div>
+        </div>
+      ) : isExecVisual ? (
+        <div className={`min-h-[960px] ${densityCls.pad}`}>
+          {/* Executive Brief masthead with right-hand portrait */}
+          <header
+            className="flex items-center justify-between gap-6 border-b-2 pb-5 mb-5"
+            style={{ borderColor: accent }}
+          >
+            <div className="min-w-0 flex-1">
+              <h1 className="text-3xl font-bold tracking-tight text-slate-900">
+                {resumeData.contact.fullName || 'Your Name'}
+              </h1>
+              {resumeData.contact.headline && (
+                <p
+                  className="mt-1 text-sm font-semibold"
+                  style={{ color: accent }}
+                >
+                  {resumeData.contact.headline}
+                </p>
+              )}
+              {contactItems.length > 0 && (
+                <p className="mt-2 text-[11px] leading-relaxed text-slate-600">
+                  {contactItems.join('  ·  ')}
+                </p>
+              )}
+            </div>
+            <ProfilePhotoFrame
+              photoDataUrl={resumeData.photoDataUrl}
+              fullName={resumeData.contact.fullName}
+              accentColor={accent}
+              size="lg"
+              interactiveUpload={Boolean(onRequestPhotoUpload)}
+              onUploadClick={onRequestPhotoUpload}
+            />
+          </header>
+
+          {/* Visual charts row: Experience Pie/Donut + Skills by Years */}
+          {(expBreakdown || rankedSkillYears.length > 0) && (
+            <div className="mb-5 grid gap-5 rounded-md border border-slate-200 bg-slate-50/70 p-4 sm:grid-cols-2">
+              <div>
+                <h3
+                  className="mb-2.5 text-[10px] font-bold uppercase tracking-[0.08em]"
+                  style={{ color: accent }}
+                >
+                  Relevant Experience Breakdown
+                </h3>
+                {expBreakdown ? (
+                  <ExperienceDonutChart
+                    breakdown={expBreakdown}
+                    accentColor={accent}
+                  />
+                ) : (
+                  <p className="text-[10.5px] italic text-slate-400">
+                    Add dates to experience entries to chart tenure share.
+                  </p>
+                )}
+              </div>
+              <div className="sm:border-l sm:border-slate-200 sm:pl-5">
+                <h3
+                  className="mb-2.5 text-[10px] font-bold uppercase tracking-[0.08em]"
+                  style={{ color: accent }}
+                >
+                  Core Technical Skills (Years)
+                </h3>
+                <SkillsYearsBarChart
+                  skills={rankedSkillYears}
+                  accentColor={accent}
+                />
+              </div>
+            </div>
+          )}
+
+          <div className={densityCls.gap}>
+            {[...layout.mainOrder, ...layout.sidebarOrder].map((key) =>
+              renderSectionBlock(key, 'main')
+            )}
+          </div>
         </div>
       ) : (
         <div className={`min-h-[960px] ${densityCls.pad}`}>
