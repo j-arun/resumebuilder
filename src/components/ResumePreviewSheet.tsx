@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { GripVertical } from 'lucide-react';
 import {
+  DEFAULT_HYBRID_CONFIG,
   SECTION_META,
   type ResumeData,
   type SectionKey,
@@ -8,12 +9,15 @@ import {
   type TemplateLayout,
 } from '@/src/types/resume';
 import {
+  buildHybridChartData,
   computeExperienceBreakdown,
   getRankedSkillYears,
 } from '@/src/lib/analytics';
 import {
   CareerTimelineChart,
   ExperienceDonutChart,
+  GenericBarChart,
+  GenericPieChart,
   ProfilePhotoFrame,
   SkillsYearsBarChart,
 } from '@/src/components/ExecutiveCharts';
@@ -88,13 +92,23 @@ export function ResumePreviewSheet({
   const isModern = templateId === 'modern';
   const isExecVisual = templateId === 'executive-visual';
   const isExecBoardroom = templateId === 'executive-boardroom';
+  const isExecHybrid = templateId === 'executive-hybrid';
+  const hybridCfg = layout.hybridConfig ?? DEFAULT_HYBRID_CONFIG;
 
   const expBreakdown =
-    isExecVisual || isExecBoardroom
+    isExecVisual || isExecBoardroom || isExecHybrid
       ? computeExperienceBreakdown(resumeData.experience.items, accent)
       : null;
   const rankedSkillYears =
-    isExecVisual || isExecBoardroom ? getRankedSkillYears(resumeData, 8) : [];
+    isExecVisual || isExecBoardroom || isExecHybrid
+      ? getRankedSkillYears(resumeData, 8)
+      : [];
+  const hybridLeftData = isExecHybrid
+    ? buildHybridChartData(hybridCfg.leftSource, resumeData, accent)
+    : null;
+  const hybridRightData = isExecHybrid
+    ? buildHybridChartData(hybridCfg.rightSource, resumeData, accent)
+    : null;
 
   const densityCls =
     layout.density === 'compact'
@@ -509,6 +523,132 @@ export function ResumePreviewSheet({
           >
             {layout.mainOrder.map((key) => renderSectionBlock(key, 'main'))}
           </main>
+        </div>
+      ) : isExecHybrid && hybridLeftData && hybridRightData ? (
+        <div className="min-h-[960px]">
+          {/* Executive Hybrid: Boardroom dark banner + right-hand portrait */}
+          <header
+            className="flex items-center justify-between gap-6 px-9 py-7 text-white"
+            style={{ backgroundColor: accent }}
+          >
+            <div className="min-w-0 flex-1">
+              <h1 className="text-3xl font-bold tracking-tight text-white">
+                {resumeData.contact.fullName || 'Your Name'}
+              </h1>
+              {resumeData.contact.headline && (
+                <p className="mt-1 text-sm font-medium text-white/85">
+                  {resumeData.contact.headline}
+                </p>
+              )}
+              {contactItems.length > 0 && (
+                <p className="mt-3 text-[11px] leading-relaxed text-white/75">
+                  {contactItems.join('  ·  ')}
+                </p>
+              )}
+            </div>
+            <ProfilePhotoFrame
+              photoDataUrl={resumeData.photoDataUrl}
+              fullName={resumeData.contact.fullName}
+              accentColor={accent}
+              size="lg"
+              darkSurface
+              interactiveUpload={Boolean(onRequestPhotoUpload)}
+              onUploadClick={onRequestPhotoUpload}
+            />
+          </header>
+
+          {/* Fact-derived at-a-glance strip */}
+          <div className="grid grid-cols-4 border-b border-slate-200 bg-slate-50/90 divide-x divide-slate-200">
+            <div className="px-5 py-3">
+              <p className="text-[9.5px] font-medium uppercase tracking-wider text-slate-500">
+                Career Span
+              </p>
+              <p className="mt-0.5 text-base font-bold text-slate-900 tabular-nums">
+                {expBreakdown ? `${expBreakdown.spanYears} yrs` : '—'}
+              </p>
+            </div>
+            <div className="px-5 py-3">
+              <p className="text-[9.5px] font-medium uppercase tracking-wider text-slate-500">
+                Roles Held
+              </p>
+              <p className="mt-0.5 text-base font-bold text-slate-900 tabular-nums">
+                {resumeData.experience.items.length}
+              </p>
+            </div>
+            <div className="px-5 py-3">
+              <p className="text-[9.5px] font-medium uppercase tracking-wider text-slate-500">
+                Key Projects
+              </p>
+              <p className="mt-0.5 text-base font-bold text-slate-900 tabular-nums">
+                {resumeData.projects.items.length}
+              </p>
+            </div>
+            <div className="px-5 py-3">
+              <p className="text-[9.5px] font-medium uppercase tracking-wider text-slate-500">
+                Certifications
+              </p>
+              <p className="mt-0.5 text-base font-bold text-slate-900 tabular-nums">
+                {resumeData.certifications.items.length}
+              </p>
+            </div>
+          </div>
+
+          <div className={`${densityCls.pad} ${densityCls.gap}`}>
+            {/* Customizable Hybrid Charts: Left = Skills/Domains, Right = Experience Pie/Timeline */}
+            <div className="grid gap-5 rounded-md border border-slate-200 bg-slate-50/60 p-4 sm:grid-cols-2">
+              <div>
+                <h3
+                  className="mb-2.5 text-[10px] font-bold uppercase tracking-[0.08em]"
+                  style={{ color: accent }}
+                >
+                  {hybridLeftData.title}
+                </h3>
+                {hybridCfg.leftChartType === 'pie' ? (
+                  <GenericPieChart
+                    items={hybridLeftData.items}
+                    totalLabel={hybridLeftData.totalLabel}
+                    totalValue={hybridLeftData.totalValue}
+                    emptyText="Add skill years/weight or project domains in the template panel."
+                  />
+                ) : (
+                  <GenericBarChart
+                    items={hybridLeftData.items}
+                    emptyText="Add skill years/weight or project domains in the template panel."
+                  />
+                )}
+              </div>
+
+              <div className="sm:border-l sm:border-slate-200 sm:pl-5">
+                <h3
+                  className="mb-2.5 text-[10px] font-bold uppercase tracking-[0.08em]"
+                  style={{ color: accent }}
+                >
+                  {hybridRightData.title}
+                </h3>
+                {hybridCfg.rightSource === 'experience-timeline' &&
+                hybridCfg.rightChartType === 'bar' &&
+                expBreakdown ? (
+                  <CareerTimelineChart breakdown={expBreakdown} />
+                ) : hybridCfg.rightChartType === 'pie' ? (
+                  <GenericPieChart
+                    items={hybridRightData.items}
+                    totalLabel={hybridRightData.totalLabel}
+                    totalValue={hybridRightData.totalValue}
+                    emptyText="Add dates to experience entries to chart tenure share."
+                  />
+                ) : (
+                  <GenericBarChart
+                    items={hybridRightData.items}
+                    emptyText="Add dates to experience entries to chart tenure."
+                  />
+                )}
+              </div>
+            </div>
+
+            {[...layout.mainOrder, ...layout.sidebarOrder].map((key) =>
+              renderSectionBlock(key, 'main')
+            )}
+          </div>
         </div>
       ) : isExecBoardroom ? (
         <div className="min-h-[960px]">

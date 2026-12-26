@@ -212,6 +212,7 @@ export interface ResumeData {
 export interface SkillExperienceEntry {
   name: string;
   years: number;
+  pct?: number;
 }
 
 export function createEmptyResumeData(): ResumeData {
@@ -282,7 +283,8 @@ export type TemplateId =
   | 'technical'
   | 'minimal'
   | 'executive-visual'
-  | 'executive-boardroom';
+  | 'executive-boardroom'
+  | 'executive-hybrid';
 
 export type TemplateCategory = 'standard' | 'executive-visual';
 
@@ -434,7 +436,44 @@ export const TEMPLATE_DEFINITIONS: TemplateDefinition[] = [
     ],
     defaultSidebarOrder: [],
   },
+  {
+    id: 'executive-hybrid',
+    category: 'executive-visual',
+    name: 'Executive Hybrid',
+    subtitle: 'Boardroom banner with photo & custom pie/bar charts for skills and experience',
+    twoColumn: false,
+    supportsPhotoAndCharts: true,
+    defaultAccent: '#0f4c5c',
+    defaultMainOrder: [
+      'summary',
+      'experience',
+      'projects',
+      'education',
+      'certifications',
+      'skills',
+      'other',
+    ],
+    defaultSidebarOrder: [],
+  },
 ];
+
+export type HybridLeftSource = 'skills-years' | 'skills-pct' | 'project-domains';
+export type HybridRightSource = 'experience-company' | 'experience-timeline' | 'skills-share';
+export type HybridChartType = 'pie' | 'bar';
+
+export interface ExecutiveHybridConfig {
+  leftSource: HybridLeftSource;
+  leftChartType: HybridChartType;
+  rightSource: HybridRightSource;
+  rightChartType: HybridChartType;
+}
+
+export const DEFAULT_HYBRID_CONFIG: ExecutiveHybridConfig = {
+  leftSource: 'skills-pct',
+  leftChartType: 'bar',
+  rightSource: 'experience-company',
+  rightChartType: 'pie',
+};
 
 export interface TemplateLayout {
   mainOrder: SectionKey[];
@@ -443,6 +482,7 @@ export interface TemplateLayout {
   accentColor: string;
   pageSize: 'letter' | 'a4';
   density: 'compact' | 'normal' | 'spacious';
+  hybridConfig?: ExecutiveHybridConfig;
 }
 
 export function getDefaultLayoutForTemplate(templateId: TemplateId): TemplateLayout {
@@ -456,6 +496,7 @@ export function getDefaultLayoutForTemplate(templateId: TemplateId): TemplateLay
     accentColor: def.defaultAccent,
     pageSize: 'letter',
     density: 'normal',
+    hybridConfig: { ...DEFAULT_HYBRID_CONFIG },
   };
 }
 

@@ -250,3 +250,140 @@ export function SkillsYearsBarChart({
     </div>
   );
 }
+
+interface GenericChartProps {
+  items: Array<{
+    label: string;
+    value: number;
+    displayValue: string;
+    color: string;
+  }>;
+  totalLabel?: string;
+  totalValue?: string;
+  emptyText: string;
+}
+
+export function GenericPieChart({
+  items,
+  totalLabel,
+  totalValue,
+  emptyText,
+}: GenericChartProps) {
+  if (items.length === 0) {
+    return <p className="text-[10.5px] italic text-slate-400">{emptyText}</p>;
+  }
+
+  const radius = 38;
+  const strokeWidth = 14;
+  const circumference = 2 * Math.PI * radius;
+  const total = items.reduce((acc, i) => acc + Math.max(0, i.value), 0) || 1;
+  let offsetAcc = 0;
+
+  return (
+    <div className="flex items-center gap-4">
+      <div className="relative h-24 w-24 shrink-0">
+        <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90">
+          <circle
+            cx="50"
+            cy="50"
+            r={radius}
+            fill="none"
+            stroke="#e2e8f0"
+            strokeWidth={strokeWidth}
+          />
+          {items.map((item, i) => {
+            const frac = Math.max(0, item.value) / total;
+            const dash = Math.max(0, frac * circumference);
+            const offset = -offsetAcc;
+            offsetAcc += dash;
+            return (
+              <circle
+                key={`${item.label}-${i}`}
+                cx="50"
+                cy="50"
+                r={radius}
+                fill="none"
+                stroke={item.color}
+                strokeWidth={strokeWidth}
+                strokeDasharray={`${dash} ${circumference}`}
+                strokeDashoffset={offset}
+              />
+            );
+          })}
+        </svg>
+        {totalValue && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center text-center leading-none">
+            <span className="text-sm font-bold text-slate-900 tabular-nums">
+              {totalValue}
+            </span>
+            {totalLabel && (
+              <span className="mt-0.5 text-[8.5px] font-medium text-slate-500 uppercase tracking-wide">
+                {totalLabel}
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+
+      <ul className="min-w-0 flex-1 space-y-1.5">
+        {items.slice(0, 6).map((item, i) => (
+          <li
+            key={`${item.label}-leg-${i}`}
+            className="flex items-center justify-between gap-2 text-[10px]"
+          >
+            <span className="flex items-center gap-1.5 min-w-0">
+              <span
+                className="h-2.5 w-2.5 rounded-[2px] shrink-0"
+                style={{ backgroundColor: item.color }}
+              />
+              <span className="truncate font-medium text-slate-800">
+                {item.label}
+              </span>
+            </span>
+            <span className="font-mono text-[9.5px] text-slate-500 tabular-nums shrink-0">
+              {item.displayValue}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+export function GenericBarChart({ items, emptyText }: GenericChartProps) {
+  if (items.length === 0) {
+    return <p className="text-[10.5px] italic text-slate-400">{emptyText}</p>;
+  }
+
+  const maxVal = Math.max(1, ...items.map((i) => i.value));
+
+  return (
+    <div className="space-y-1.5">
+      {items.slice(0, 6).map((item, idx) => {
+        const widthPct = Math.max(8, Math.round((item.value / maxVal) * 100));
+        return (
+          <div
+            key={`${item.label}-${idx}`}
+            className="grid grid-cols-[92px_1fr_64px] items-center gap-2 text-[10.5px]"
+          >
+            <span className="truncate font-medium text-slate-800">
+              {item.label}
+            </span>
+            <div className="h-2.5 overflow-hidden rounded-sm bg-slate-100">
+              <div
+                className="h-full rounded-sm transition-all duration-200"
+                style={{
+                  width: `${widthPct}%`,
+                  backgroundColor: item.color,
+                }}
+              />
+            </div>
+            <span className="font-mono text-[9.5px] text-slate-600 tabular-nums text-right">
+              {item.displayValue}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}

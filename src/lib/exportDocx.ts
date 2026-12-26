@@ -13,6 +13,7 @@ import {
   WidthType,
 } from 'docx';
 import {
+  buildHybridChartData,
   computeExperienceBreakdown,
   getRankedSkillYears,
 } from '@/src/lib/analytics';
@@ -22,7 +23,7 @@ import type {
   TemplateId,
   TemplateLayout,
 } from '@/src/types/resume';
-import { SECTION_META } from '@/src/types/resume';
+import { DEFAULT_HYBRID_CONFIG, SECTION_META } from '@/src/types/resume';
 
 function cleanHex(hex: string): string {
   const c = hex.replace('#', '').trim();
@@ -486,9 +487,12 @@ export async function exportResumeToDocx(
     ];
   } else if (
     templateId === 'executive-visual' ||
-    templateId === 'executive-boardroom'
+    templateId === 'executive-boardroom' ||
+    templateId === 'executive-hybrid'
   ) {
-    const isBoardroom = templateId === 'executive-boardroom';
+    const isHybrid = templateId === 'executive-hybrid';
+    const isBoardroom = templateId === 'executive-boardroom' || isHybrid;
+    const hybridCfg = layout.hybridConfig ?? DEFAULT_HYBRID_CONFIG;
     const noBorders = {
       top: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
       bottom: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
@@ -614,94 +618,158 @@ export async function exportResumeToDocx(
       layout.accentColor
     );
     const rankedSkills = getRankedSkillYears(resume, 8);
-    if (expBreakdown || rankedSkills.length > 0) {
-      const expSummaryParas: Paragraph[] = [
-        new Paragraph({
-          spacing: { after: 60 },
-          children: [
-            new TextRun({
-              text: 'EXPERIENCE TENURE SUMMARY',
-              bold: true,
-              font,
-              size: 16,
-              color: accent,
-            }),
-          ],
-        }),
-        ...(expBreakdown
-          ? expBreakdown.segments.slice(0, 5).map(
-              (seg) =>
+    if (isHybrid || expBreakdown || rankedSkills.length > 0) {
+      const buildHybridParas = (
+        source:
+          | 'skills-years'
+          | 'skills-pct'
+          | 'project-domains'
+          | 'experience-company'
+          | 'experience-timeline'
+          | 'skills-share'
+      ): Paragraph[] => {
+        const data = buildHybridChartData(source, resume, layout.accentColor);
+        return [
+          new Paragraph({
+            spacing: { after: 60 },
+            children: [
+              new TextRun({
+                text: data.title.toUpperCase(),
+                bold: true,
+                font,
+                size: 16,
+                color: accent,
+              }),
+            ],
+          }),
+          ...(data.items.length > 0
+            ? data.items.slice(0, 6).map(
+                (it) =>
+                  new Paragraph({
+                    spacing: { after: 30 },
+                    children: [
+                      new TextRun({
+                        text: `${it.label}: `,
+                        bold: true,
+                        font,
+                        size: 17,
+                        color: '0F172A',
+                      }),
+                      new TextRun({
+                        text: it.displayValue,
+                        font,
+                        size: 17,
+                        color: '475569',
+                      }),
+                    ],
+                  })
+              )
+            : [
                 new Paragraph({
-                  spacing: { after: 30 },
                   children: [
                     new TextRun({
-                      text: `${seg.company}: `,
-                      bold: true,
+                      text: 'Add details in Step 5.',
                       font,
-                      size: 17,
-                      color: '0F172A',
-                    }),
-                    new TextRun({
-                      text: `${seg.years} yrs (${seg.pct}%)`,
-                      font,
-                      size: 17,
-                      color: '475569',
+                      size: 16,
+                      color: '94A3B8',
                     }),
                   ],
-                })
-            )
-          : [
-              new Paragraph({
-                children: [
-                  new TextRun({ text: 'Add dates to roles.', font, size: 16, color: '94A3B8' }),
-                ],
-              }),
-            ]),
-      ];
+                }),
+              ]),
+        ];
+      };
 
-      const skillParas: Paragraph[] = [
-        new Paragraph({
-          spacing: { after: 60 },
-          children: [
-            new TextRun({
-              text: 'TECHNICAL SKILLS (YEARS)',
-              bold: true,
-              font,
-              size: 16,
-              color: accent,
+      const leftParas: Paragraph[] = isHybrid
+        ? buildHybridParas(hybridCfg.leftSource)
+        : [
+            new Paragraph({
+              spacing: { after: 60 },
+              children: [
+                new TextRun({
+                  text: 'EXPERIENCE TENURE SUMMARY',
+                  bold: true,
+                  font,
+                  size: 16,
+                  color: accent,
+                }),
+              ],
             }),
-          ],
-        }),
-        ...(rankedSkills.length > 0
-          ? rankedSkills.slice(0, 6).map(
-              (sk) =>
-                new Paragraph({
-                  spacing: { after: 30 },
-                  children: [
-                    new TextRun({
-                      text: `${sk.name}: `,
-                      bold: true,
-                      font,
-                      size: 17,
-                      color: '0F172A',
-                    }),
-                    new TextRun({
-                      text: `${sk.years} yrs`,
-                      font,
-                      size: 17,
-                      color: accent,
-                    }),
-                  ],
-                })
-            )
-          : [
-              new Paragraph({
-                children: [
-                  new TextRun({ text: 'Add skill years in Step 5.', font, size: 16, color: '94A3B8' }),
-                ],
-              }),
-            ]),
-      ];
+            ...(expBreakdown
+              ? expBreakdown.segments.slice(0, 5).map(
+                  (seg) =>
+                    new Paragraph({
+                      spacing: { after: 30 },
+                      children: [
+                        new TextRun({
+                          text: `${seg.company}: `,
+                          bold: true,
+                          font,
+                          size: 17,
+                          color: '0F172A',
+                        }),
+                        new TextRun({
+                          text: `${seg.years} yrs (${seg.pct}%)`,
+                          font,
+                          size: 17,
+                          color: '475569',
+                        }),
+                      ],
+                    })
+                )
+              : [
+                  new Paragraph({
+                    children: [
+                      new TextRun({ text: 'Add dates to roles.', font, size: 16, color: '94A3B8' }),
+                    ],
+                  }),
+                ]),
+          ];
+
+      const rightParas: Paragraph[] = isHybrid
+        ? buildHybridParas(hybridCfg.rightSource)
+        : [
+            new Paragraph({
+              spacing: { after: 60 },
+              children: [
+                new TextRun({
+                  text: 'TECHNICAL SKILLS (YEARS)',
+                  bold: true,
+                  font,
+                  size: 16,
+                  color: accent,
+                }),
+              ],
+            }),
+            ...(rankedSkills.length > 0
+              ? rankedSkills.slice(0, 6).map(
+                  (sk) =>
+                    new Paragraph({
+                      spacing: { after: 30 },
+                      children: [
+                        new TextRun({
+                          text: `${sk.name}: `,
+                          bold: true,
+                          font,
+                          size: 17,
+                          color: '0F172A',
+                        }),
+                        new TextRun({
+                          text: `${sk.years} yrs`,
+                          font,
+                          size: 17,
+                          color: accent,
+                        }),
+                      ],
+                    })
+                )
+              : [
+                  new Paragraph({
+                    children: [
+                      new TextRun({ text: 'Add skill years in Step 5.', font, size: 16, color: '94A3B8' }),
+                    ],
+                  }),
+                ]),
+          ];
 
       children.push(
         new Paragraph({ text: '', spacing: { before: 100 } }),
@@ -722,13 +790,13 @@ export async function exportResumeToDocx(
                   width: { size: 50, type: WidthType.PERCENTAGE },
                   shading: { type: ShadingType.CLEAR, color: 'auto', fill: 'F8FAFC' },
                   margins: { top: 120, bottom: 120, left: 160, right: 160 },
-                  children: expSummaryParas,
+                  children: leftParas,
                 }),
                 new TableCell({
                   width: { size: 50, type: WidthType.PERCENTAGE },
                   shading: { type: ShadingType.CLEAR, color: 'auto', fill: 'F8FAFC' },
                   margins: { top: 120, bottom: 120, left: 160, right: 160 },
-                  children: skillParas,
+                  children: rightParas,
                 }),
               ],
             }),

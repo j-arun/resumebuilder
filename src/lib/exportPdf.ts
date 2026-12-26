@@ -5,8 +5,9 @@ import type {
   TemplateId,
   TemplateLayout,
 } from '@/src/types/resume';
-import { SECTION_META } from '@/src/types/resume';
+import { DEFAULT_HYBRID_CONFIG, SECTION_META } from '@/src/types/resume';
 import {
+  buildHybridChartData,
   computeExperienceBreakdown,
   getRankedSkillYears,
 } from '@/src/lib/analytics';
@@ -568,9 +569,12 @@ export function exportResumeToPdf(
     }
   } else if (
     templateId === 'executive-visual' ||
-    templateId === 'executive-boardroom'
+    templateId === 'executive-boardroom' ||
+    templateId === 'executive-hybrid'
   ) {
-    const isBoardroom = templateId === 'executive-boardroom';
+    const isHybrid = templateId === 'executive-hybrid';
+    const isBoardroom = templateId === 'executive-boardroom' || isHybrid;
+    const hybridCfg = layout.hybridConfig ?? DEFAULT_HYBRID_CONFIG;
     const marginX = 40;
     const contentW = pageWidth - marginX * 2;
     const bottomMargin = 38;
@@ -709,9 +713,142 @@ export function exportResumeToPdf(
       y = 112;
     }
 
-    // Visual Snapshot Box (Experience Chart + Skills by Years Bars)
-    if (expBreakdown || rankedSkills.length > 0) {
-      const boxH = 118;
+    // Visual Snapshot Box
+    const drawHybridColumn = (
+      x: number,
+      colW: number,
+      boxY: number,
+      source:
+        | 'skills-years'
+        | 'skills-pct'
+        | 'project-domains'
+        | 'experience-company'
+        | 'experience-timeline'
+        | 'skills-share',
+      chartType: 'pie' | 'bar'
+    ) => {
+      const data = buildHybridChartData(source, resume, layout.accentColor);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.4);
+      doc.setTextColor(ar, ag, ab);
+      doc.text(data.title.toUpperCase(), x, boxY + 16);
+
+      if (source === 'experience-timeline' && expBreakdown) {
+        const segs = expBreakdown.segments.slice(0, 5);
+        const min = expBreakdown.minYear;
+        const max = Math.max(expBreakdown.maxYear + 1, min + 1);
+        const span = max - min;
+        let by = boxY + 29;
+        for (const seg of segs) {
+          const [sr, sg, sb] = hexToRgb(seg.color);
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(7.2);
+          doc.setTextColor(15, 23, 42);
+          const lbl =
+            seg.company.length > 22 ? `${seg.company.slice(0, 20)}…` : seg.company;
+          doc.text(lbl, x, by);
+          doc.setTextColor(100, 116, 139);
+          doc.text(`${seg.years} yrs`, x + colW, by, { align: 'right' });
+          doc.setFillColor(226, 232, 240);
+          doc.rect(x, by + 2.5, colW, 5.5, 'F');
+          doc.setFillColor(sr, sg, sb);
+          const lx = x + ((seg.startYear - min) / span) * colW;
+          const bw = Math.max(
+            10,
+            ((Math.max(seg.endYear + 1, seg.startYear + 0.5) - seg.startYear) /
+              span) *
+              colW
+          );
+          doc.rect(lx, by + 2.5, Math.min(colW - (lx - x), bw), 5.5, 'F');
+          by += 17;
+        }
+        return;
+      }
+
+      if (data.items.length === 0) {
+        doc.setFont('helvetica', 'italic');
+        doc.setFontSize(7.4);
+        doc.setTextColor(148, 163, 184);
+        doc.text('Add details in Step 5 to render this chart.', x, boxY + 38);
+        return;
+      }
+
+      const items = data.items.slice(0, 6);
+      if (chartType === 'pie') {
+        // Vector proportional pie/donut legend bar (fully selectable text, zero rasterization)
+        const total = items.reduce((acc, it) => acc + Math.max(0, it.value), 0) || 1;
+        const barY = boxY + 25;
+        let curX = x;
+        for (const it of items) {
+          const [sr, sg, sb] = hexToRgb(it.color);
+          const segW = Math.max(3, (Math.max(0, it.value) / total) * colW);
+          const drawW = Math.min(segW, x + colW - curX);
+          if (drawW > 0.5) {
+            doc.setFillColor(sr, sg, sb);
+            doc.rect(curX, barY, drawW, 10, 'F');
+          }
+          curX += drawW;
+        }
+        // White inner hairline separators between segments
+        doc.setDrawColor(248, 250, 252);
+        doc.setLineWidth(0.8);
+        let sepX = x;
+        for (let i = 0; i < items.length - 1; i++) {
+          sepX += Math.max(3, (Math.max(0, items[i].value) / total) * colW);
+          if (sepX < x + colW) doc.line(sepX, barY, sepX, barY + 10);
+        }
+
+        let ly = boxY + 48;
+        for (const it of items) {
+          const [sr, sg, sb] = hexToRgb(it.color);
+          doc.setFillColor(sr, sg, sb);
+          doc.rect(x, ly - 5, 6, 6, 'F');
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(7.2);
+          doc.setTextColor(15, 23, 42);
+          const lbl =
+            it.label.length > 21 ? `${it.label.slice(0, 19)}…` : it.label;
+          doc.text(lbl, x + 9, ly);
+          doc.setTextColor(100, 116, 139);
+          doc.text(it.displayValue, x + colW, ly, { align: 'right' });
+          ly += 12.5;
+        }
+      } else {
+        const isPct = source === 'skills-pct' || source === 'skills-share';
+        const maxVal = isPct
+          ? 100
+          : Math.max(1, ...items.map((it) => it.value));
+        let sy = boxY + 29;
+        for (const it of items) {
+          const barX = x + 68;
+          const valW = isPct ? 44 : 30;
+          const maxBarW = Math.max(30, colW - 68 - valW);
+          const [sr, sg, sb] = hexToRgb(it.color);
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(7.2);
+          doc.setTextColor(15, 23, 42);
+          const lbl =
+            it.label.length > 13 ? `${it.label.slice(0, 11)}…` : it.label;
+          doc.text(lbl, x, sy);
+          doc.setFillColor(226, 232, 240);
+          doc.rect(barX, sy - 5, maxBarW, 6, 'F');
+          doc.setFillColor(sr, sg, sb);
+          doc.rect(
+            barX,
+            sy - 5,
+            Math.max(4, Math.min(1, it.value / maxVal) * maxBarW),
+            6,
+            'F'
+          );
+          doc.setTextColor(71, 85, 105);
+          doc.text(it.displayValue, x + colW, sy, { align: 'right' });
+          sy += 14.5;
+        }
+      }
+    };
+
+    if (isHybrid || expBreakdown || rankedSkills.length > 0) {
+      const boxH = isHybrid ? 128 : 118;
       doc.setFillColor(248, 250, 252);
       doc.setDrawColor(226, 232, 240);
       doc.setLineWidth(0.7);
@@ -724,98 +861,103 @@ export function exportResumeToPdf(
       doc.setDrawColor(226, 232, 240);
       doc.line(leftX + colW + 9, y + 10, leftX + colW + 9, y + boxH - 10);
 
-      // Left chart: Experience tenure share or career timeline
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(7.5);
-      doc.setTextColor(ar, ag, ab);
-      doc.text(
-        isBoardroom
-          ? 'CAREER TENURE TIMELINE'
-          : 'RELEVANT EXPERIENCE BREAKDOWN',
-        leftX,
-        y + 16
-      );
+      if (isHybrid) {
+        drawHybridColumn(leftX, colW, y, hybridCfg.leftSource, hybridCfg.leftChartType);
+        drawHybridColumn(rightX, colW, y, hybridCfg.rightSource, hybridCfg.rightChartType);
+      } else {
+        // Left chart: Experience tenure share or career timeline
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(7.5);
+        doc.setTextColor(ar, ag, ab);
+        doc.text(
+          isBoardroom
+            ? 'CAREER TENURE TIMELINE'
+            : 'RELEVANT EXPERIENCE BREAKDOWN',
+          leftX,
+          y + 16
+        );
 
-      if (expBreakdown) {
-        const segs = expBreakdown.segments.slice(0, 5);
-        const min = expBreakdown.minYear;
-        const max = Math.max(expBreakdown.maxYear + 1, min + 1);
-        const span = max - min;
-        let by = y + 29;
-        for (const seg of segs) {
-          const [sr, sg, sb] = hexToRgb(seg.color);
-          doc.setFont('helvetica', 'normal');
-          doc.setFontSize(7.3);
-          doc.setTextColor(15, 23, 42);
-          const lbl =
-            seg.company.length > 24
-              ? `${seg.company.slice(0, 22)}…`
-              : seg.company;
-          doc.text(lbl, leftX, by);
-          doc.setTextColor(100, 116, 139);
-          doc.text(
-            isBoardroom ? `${seg.years} yrs` : `${seg.years}y · ${seg.pct}%`,
-            leftX + colW,
-            by,
-            { align: 'right' }
-          );
-
-          doc.setFillColor(226, 232, 240);
-          doc.rect(leftX, by + 2.5, colW, 5.5, 'F');
-          doc.setFillColor(sr, sg, sb);
-          if (isBoardroom) {
-            const lx = leftX + ((seg.startYear - min) / span) * colW;
-            const bw = Math.max(
-              10,
-              ((Math.max(seg.endYear + 1, seg.startYear + 0.5) - seg.startYear) /
-                span) *
-                colW
+        if (expBreakdown) {
+          const segs = expBreakdown.segments.slice(0, 5);
+          const min = expBreakdown.minYear;
+          const max = Math.max(expBreakdown.maxYear + 1, min + 1);
+          const span = max - min;
+          let by = y + 29;
+          for (const seg of segs) {
+            const [sr, sg, sb] = hexToRgb(seg.color);
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(7.3);
+            doc.setTextColor(15, 23, 42);
+            const lbl =
+              seg.company.length > 24
+                ? `${seg.company.slice(0, 22)}…`
+                : seg.company;
+            doc.text(lbl, leftX, by);
+            doc.setTextColor(100, 116, 139);
+            doc.text(
+              isBoardroom ? `${seg.years} yrs` : `${seg.years}y · ${seg.pct}%`,
+              leftX + colW,
+              by,
+              { align: 'right' }
             );
-            doc.rect(lx, by + 2.5, Math.min(colW - (lx - leftX), bw), 5.5, 'F');
-          } else {
-            const bw = Math.max(8, (seg.pct / 100) * colW);
-            doc.rect(leftX, by + 2.5, bw, 5.5, 'F');
+
+            doc.setFillColor(226, 232, 240);
+            doc.rect(leftX, by + 2.5, colW, 5.5, 'F');
+            doc.setFillColor(sr, sg, sb);
+            if (isBoardroom) {
+              const lx = leftX + ((seg.startYear - min) / span) * colW;
+              const bw = Math.max(
+                10,
+                ((Math.max(seg.endYear + 1, seg.startYear + 0.5) - seg.startYear) /
+                  span) *
+                  colW
+              );
+              doc.rect(lx, by + 2.5, Math.min(colW - (lx - leftX), bw), 5.5, 'F');
+            } else {
+              const bw = Math.max(8, (seg.pct / 100) * colW);
+              doc.rect(leftX, by + 2.5, bw, 5.5, 'F');
+            }
+            by += 17;
           }
-          by += 17;
+        } else {
+          doc.setFont('helvetica', 'italic');
+          doc.setFontSize(7.5);
+          doc.setTextColor(148, 163, 184);
+          doc.text('Add role dates to render tenure chart.', leftX, y + 36);
         }
-      } else {
-        doc.setFont('helvetica', 'italic');
+
+        // Right chart: Skills by Years horizontal bars
+        doc.setFont('helvetica', 'bold');
         doc.setFontSize(7.5);
-        doc.setTextColor(148, 163, 184);
-        doc.text('Add role dates to render tenure chart.', leftX, y + 36);
-      }
+        doc.setTextColor(ar, ag, ab);
+        doc.text('TECHNICAL SKILLS (YEARS)', rightX, y + 16);
 
-      // Right chart: Skills by Years horizontal bars
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(7.5);
-      doc.setTextColor(ar, ag, ab);
-      doc.text('TECHNICAL SKILLS (YEARS)', rightX, y + 16);
-
-      if (rankedSkills.length > 0) {
-        const topSkills = rankedSkills.slice(0, 6);
-        const maxYrs = Math.max(1, ...topSkills.map((s) => s.years));
-        let sy = y + 29;
-        for (const sk of topSkills) {
-          const barX = rightX + 74;
-          const maxBarW = colW - 98;
-          doc.setFont('helvetica', 'normal');
-          doc.setFontSize(7.4);
-          doc.setTextColor(15, 23, 42);
-          const lbl = sk.name.length > 14 ? `${sk.name.slice(0, 12)}…` : sk.name;
-          doc.text(lbl, rightX, sy);
-          doc.setFillColor(226, 232, 240);
-          doc.rect(barX, sy - 5, maxBarW, 6, 'F');
-          doc.setFillColor(ar, ag, ab);
-          doc.rect(barX, sy - 5, Math.max(6, (sk.years / maxYrs) * maxBarW), 6, 'F');
-          doc.setTextColor(71, 85, 105);
-          doc.text(`${sk.years}y`, rightX + colW, sy, { align: 'right' });
-          sy += 14;
+        if (rankedSkills.length > 0) {
+          const topSkills = rankedSkills.slice(0, 6);
+          const maxYrs = Math.max(1, ...topSkills.map((s) => s.years));
+          let sy = y + 29;
+          for (const sk of topSkills) {
+            const barX = rightX + 74;
+            const maxBarW = colW - 98;
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(7.4);
+            doc.setTextColor(15, 23, 42);
+            const lbl = sk.name.length > 14 ? `${sk.name.slice(0, 12)}…` : sk.name;
+            doc.text(lbl, rightX, sy);
+            doc.setFillColor(226, 232, 240);
+            doc.rect(barX, sy - 5, maxBarW, 6, 'F');
+            doc.setFillColor(ar, ag, ab);
+            doc.rect(barX, sy - 5, Math.max(6, (sk.years / maxYrs) * maxBarW), 6, 'F');
+            doc.setTextColor(71, 85, 105);
+            doc.text(`${sk.years}y`, rightX + colW, sy, { align: 'right' });
+            sy += 14;
+          }
+        } else {
+          doc.setFont('helvetica', 'italic');
+          doc.setFontSize(7.5);
+          doc.setTextColor(148, 163, 184);
+          doc.text('Add skill years in Step 5 to render bars.', rightX, y + 36);
         }
-      } else {
-        doc.setFont('helvetica', 'italic');
-        doc.setFontSize(7.5);
-        doc.setTextColor(148, 163, 184);
-        doc.text('Add skill years in Step 5 to render bars.', rightX, y + 36);
       }
 
       y += boxH + 18;

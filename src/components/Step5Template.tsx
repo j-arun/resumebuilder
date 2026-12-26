@@ -12,8 +12,13 @@ import {
 } from 'lucide-react';
 import {
   ACCENT_SWATCHES,
+  DEFAULT_HYBRID_CONFIG,
   SECTION_META,
   TEMPLATE_DEFINITIONS,
+  type ExecutiveHybridConfig,
+  type HybridChartType,
+  type HybridLeftSource,
+  type HybridRightSource,
   type MissingFieldQuestion,
   type ResumeData,
   type SectionKey,
@@ -21,6 +26,7 @@ import {
   type TemplateLayout,
 } from '@/src/types/resume';
 import {
+  computeExperienceBreakdown,
   getUniqueSkillsFromResume,
   processProfilePhotoFile,
 } from '@/src/lib/analytics';
@@ -59,8 +65,10 @@ export function Step5Template({
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [newSkillName, setNewSkillName] = useState('');
   const [newSkillYears, setNewSkillYears] = useState('4');
+  const [newSkillPct, setNewSkillPct] = useState('');
 
   const isTwoCol = selectedTemplate === 'modern';
+  const isExecHybrid = selectedTemplate === 'executive-hybrid';
   const activeTplDef = TEMPLATE_DEFINITIONS.find((t) => t.id === selectedTemplate);
   const supportsExecVisual = Boolean(activeTplDef?.supportsPhotoAndCharts);
   const standardTemplates = TEMPLATE_DEFINITIONS.filter((t) => t.category === 'standard');
@@ -69,6 +77,24 @@ export function Step5Template({
   );
   const hiddenSet = new Set(layout.hiddenSections);
   const skillYears = resumeData.skillYears ?? [];
+  const hybridCfg: ExecutiveHybridConfig = layout.hybridConfig ?? DEFAULT_HYBRID_CONFIG;
+
+  const detectedExp = computeExperienceBreakdown(
+    resumeData.experience.items,
+    layout.accentColor
+  );
+  const detectedDomainsCount = new Set(
+    resumeData.projects.items
+      .map((p) => (p.domain || '').trim())
+      .filter(Boolean)
+  ).size;
+
+  const updateHybridConfig = (patch: Partial<ExecutiveHybridConfig>) => {
+    onChangeLayout({
+      ...layout,
+      hybridConfig: { ...hybridCfg, ...patch },
+    });
+  };
 
   const handlePhotoSelect = async (file: File) => {
     setPhotoError(null);
@@ -86,14 +112,23 @@ export function Step5Template({
     const clean = newSkillName.trim();
     const yrs = parseFloat(newSkillYears);
     if (!clean || Number.isNaN(yrs) || yrs <= 0) return;
+    const rawPct = newSkillPct.trim() ? parseFloat(newSkillPct) : undefined;
+    const pct =
+      rawPct !== undefined && !Number.isNaN(rawPct)
+        ? Math.max(0, Math.min(100, Math.round(rawPct)))
+        : undefined;
     const filtered = skillYears.filter(
       (s) => s.name.toLowerCase() !== clean.toLowerCase()
     );
     onUpdateResume({
       ...resumeData,
-      skillYears: [...filtered, { name: clean, years: yrs }],
+      skillYears: [
+        ...filtered,
+        pct !== undefined ? { name: clean, years: yrs, pct } : { name: clean, years: yrs },
+      ],
     });
     setNewSkillName('');
+    setNewSkillPct('');
   };
 
   const updateSkillYearValue = (idx: number, raw: string) => {
@@ -103,6 +138,37 @@ export function Step5Template({
       next[idx] = { ...next[idx], years: yrs };
       onUpdateResume({ ...resumeData, skillYears: next });
     }
+  };
+
+  const updateSkillPctValue = (idx: number, raw: string) => {
+    const next = [...skillYears];
+    if (!raw.trim()) {
+      const rest = { ...next[idx] };
+      delete rest.pct;
+      next[idx] = rest;
+      onUpdateResume({ ...resumeData, skillYears: next });
+      return;
+    }
+    const pct = parseFloat(raw);
+    if (!Number.isNaN(pct)) {
+      next[idx] = {
+        ...next[idx],
+        pct: Math.max(0, Math.min(100, Math.round(pct))),
+      };
+      onUpdateResume({ ...resumeData, skillYears: next });
+    }
+  };
+
+  const autoCalcSkillPcts = () => {
+    if (skillYears.length === 0) return;
+    const maxYrs = Math.max(1, ...skillYears.map((s) => s.years));
+    onUpdateResume({
+      ...resumeData,
+      skillYears: skillYears.map((s) => ({
+        ...s,
+        pct: Math.round((s.years / maxYrs) * 100),
+      })),
+    });
   };
 
   const removeSkillYear = (idx: number) => {
@@ -436,30 +502,139 @@ export function Step5Template({
                 )}
               </div>
 
-              <div>
-                <div className="flex items-center justify-between">
-                  <h2 className="text-xs font-semibold text-slate-900">
-                    Skills Chart (Years)
-                  </h2>
-                  {skillYears.length < 8 && (
-                    <button
-                      type="button"
-                      onClick={seedSkillsFromResume}
-                      className="text-[11px] font-medium text-blue-700 hover:text-blue-800"
+              {isExecHybrid && (
+                <div className="rounded-md border border-slate-200 bg-slate-50/70 p-3 space-y-3">
+                  <div>
+                    <h2 className="text-xs font-semibold text-slate-900">
+                      Hybrid Chart Setup
+                    </h2>
+                    <p className="mt-0.5 text-[11px] leading-snug text-slate-500 tabular-nums">
+                      Found {detectedExp?.segments.length ?? 0} dated roles ·{' '}
+                      {skillYears.length} tracked skills ·{' '}
+                      {detectedDomainsCount} project domains.
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="block text-[11px] font-medium text-slate-700">
+                      1. Left chart — what should it show?
+                    </label>
+                    <select
+                      value={hybridCfg.leftSource}
+                      onChange={(e) =>
+                        updateHybridConfig({
+                          leftSource: e.target.value as HybridLeftSource,
+                        })
+                      }
+                      className="w-full rounded-md border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-medium text-slate-800 focus:border-slate-900 focus:outline-none"
                     >
-                      Import skills
-                    </button>
-                  )}
+                      <option value="skills-pct">
+                        Core Technical Skills (% Weight)
+                      </option>
+                      <option value="skills-years">
+                        Core Technical Skills (Years)
+                      </option>
+                      <option value="project-domains">Project Domains</option>
+                    </select>
+                    <div className="flex rounded-md bg-slate-200/70 p-0.5">
+                      {(['bar', 'pie'] as HybridChartType[]).map((ct) => (
+                        <button
+                          key={ct}
+                          type="button"
+                          onClick={() => updateHybridConfig({ leftChartType: ct })}
+                          className={`flex-1 rounded py-1 text-[11px] font-medium capitalize transition-colors ${
+                            hybridCfg.leftChartType === ct
+                              ? 'bg-white text-slate-900 shadow-sm'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          {ct}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="block text-[11px] font-medium text-slate-700">
+                      2. Right chart — what should it show?
+                    </label>
+                    <select
+                      value={hybridCfg.rightSource}
+                      onChange={(e) =>
+                        updateHybridConfig({
+                          rightSource: e.target.value as HybridRightSource,
+                        })
+                      }
+                      className="w-full rounded-md border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-medium text-slate-800 focus:border-slate-900 focus:outline-none"
+                    >
+                      <option value="experience-company">
+                        Relevant Experience (by Company)
+                      </option>
+                      <option value="experience-timeline">
+                        Career Tenure Timeline
+                      </option>
+                      <option value="skills-share">
+                        Technical Skills Share (%)
+                      </option>
+                    </select>
+                    <div className="flex rounded-md bg-slate-200/70 p-0.5">
+                      {(['pie', 'bar'] as HybridChartType[]).map((ct) => (
+                        <button
+                          key={ct}
+                          type="button"
+                          onClick={() => updateHybridConfig({ rightChartType: ct })}
+                          className={`flex-1 rounded py-1 text-[11px] font-medium capitalize transition-colors ${
+                            hybridCfg.rightChartType === ct
+                              ? 'bg-white text-slate-900 shadow-sm'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          {ct}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-xs font-semibold text-slate-900">
+                    {isExecHybrid ? 'Skills Chart (Years & %)' : 'Skills Chart (Years)'}
+                  </h2>
+                  <div className="flex items-center gap-2">
+                    {isExecHybrid && skillYears.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={autoCalcSkillPcts}
+                        className="text-[11px] font-medium text-slate-600 hover:text-slate-900"
+                        title="Fill % weights proportionally from years"
+                      >
+                        Auto %
+                      </button>
+                    )}
+                    {skillYears.length < 8 && (
+                      <button
+                        type="button"
+                        onClick={seedSkillsFromResume}
+                        className="text-[11px] font-medium text-blue-700 hover:text-blue-800"
+                      >
+                        Import skills
+                      </button>
+                    )}
+                  </div>
                 </div>
                 <p className="mt-0.5 text-[11px] text-slate-500">
-                  Enter real years per skill for the executive bar chart.
+                  {isExecHybrid
+                    ? 'Set years and optional subjective % weight per skill (e.g. AWS · 5y · 42%).'
+                    : 'Enter real years per skill for the executive bar chart.'}
                 </p>
 
                 <div className="mt-2 space-y-1.5 max-h-48 overflow-y-auto pr-0.5">
                   {skillYears.map((entry, idx) => (
                     <div
                       key={`${entry.name}-${idx}`}
-                      className="flex items-center gap-1.5 text-xs"
+                      className="flex items-center gap-1 text-xs"
                     >
                       <span className="min-w-0 flex-1 truncate text-slate-800">
                         {entry.name}
@@ -473,9 +648,28 @@ export function Step5Template({
                         onChange={(e) =>
                           updateSkillYearValue(idx, e.target.value)
                         }
-                        className="w-14 rounded border border-slate-200 px-1.5 py-0.5 font-mono text-[11px] text-right tabular-nums focus:border-slate-900 focus:outline-none"
+                        aria-label={`${entry.name} years`}
+                        className="w-11 rounded border border-slate-200 px-1 py-0.5 font-mono text-[11px] text-right tabular-nums focus:border-slate-900 focus:outline-none"
                       />
                       <span className="text-[10px] text-slate-500">y</span>
+                      {isExecHybrid && (
+                        <>
+                          <input
+                            type="number"
+                            min={0}
+                            max={100}
+                            step={1}
+                            value={entry.pct ?? ''}
+                            placeholder="—"
+                            onChange={(e) =>
+                              updateSkillPctValue(idx, e.target.value)
+                            }
+                            aria-label={`${entry.name} weight percent`}
+                            className="w-11 rounded border border-slate-200 px-1 py-0.5 font-mono text-[11px] text-right tabular-nums focus:border-slate-900 focus:outline-none"
+                          />
+                          <span className="text-[10px] text-slate-500">%</span>
+                        </>
+                      )}
                       <button
                         type="button"
                         onClick={() => removeSkillYear(idx)}
@@ -488,7 +682,7 @@ export function Step5Template({
                   ))}
                 </div>
 
-                <div className="mt-2 flex items-center gap-1.5">
+                <div className="mt-2 flex items-center gap-1">
                   <input
                     type="text"
                     value={newSkillName}
@@ -509,12 +703,28 @@ export function Step5Template({
                     step={0.5}
                     value={newSkillYears}
                     onChange={(e) => setNewSkillYears(e.target.value)}
-                    className="w-12 rounded border border-slate-200 px-1.5 py-1 font-mono text-xs text-right tabular-nums focus:border-slate-900 focus:outline-none"
+                    aria-label="New skill years"
+                    title="Years"
+                    className="w-11 rounded border border-slate-200 px-1 py-1 font-mono text-xs text-right tabular-nums focus:border-slate-900 focus:outline-none"
                   />
+                  {isExecHybrid && (
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      step={1}
+                      value={newSkillPct}
+                      placeholder="%"
+                      onChange={(e) => setNewSkillPct(e.target.value)}
+                      aria-label="New skill percentage"
+                      title="Weight %"
+                      className="w-11 rounded border border-slate-200 px-1 py-1 font-mono text-xs text-right tabular-nums focus:border-slate-900 focus:outline-none"
+                    />
+                  )}
                   <button
                     type="button"
                     onClick={addSkillYear}
-                    aria-label="Add skill years"
+                    aria-label="Add skill"
                     className="rounded border border-slate-300 bg-white p-1.5 text-slate-700 hover:bg-slate-50"
                   >
                     <Plus className="h-3.5 w-3.5" />

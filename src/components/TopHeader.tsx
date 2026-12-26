@@ -1,8 +1,6 @@
 import { FolderOpen, Settings2 } from 'lucide-react';
-import type { LLMSettings } from '@/src/types/resume';
 
 interface TopHeaderProps {
-  settings: LLMSettings;
   savedCount: number;
   onOpenSettings: () => void;
   onOpenSaved: () => void;
@@ -10,7 +8,6 @@ interface TopHeaderProps {
 }
 
 export function TopHeader({
-  settings,
   savedCount,
   onOpenSettings,
   onOpenSaved,
@@ -26,16 +23,6 @@ export function TopHeader({
         >
           Local Resume Studio
         </button>
-
-        <nav className="hidden md:flex items-center gap-6 text-xs text-slate-500 whitespace-nowrap shrink-0">
-          <span>
-            {settings.mockMode
-              ? 'Mock LLM mode'
-              : `Local endpoint · ${settings.model || 'unset'}`}
-          </span>
-          <span aria-hidden="true">·</span>
-          <span>Browser-only storage</span>
-        </nav>
 
         <div className="flex items-center gap-2 shrink-0">
           <button

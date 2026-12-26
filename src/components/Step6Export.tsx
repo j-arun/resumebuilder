@@ -82,6 +82,7 @@ export function Step6Export({
     try {
       await exportResumeToPptx(resumeData, layout, {
         includeExperienceSlide: includeExpSlide,
+        templateId: selectedTemplate,
       });
       const slideCount =
         1 +

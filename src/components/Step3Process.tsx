@@ -3,8 +3,6 @@ import {
   AlertCircle,
   ArrowRight,
   CheckCircle2,
-  ChevronDown,
-  ChevronRight,
   Loader2,
   Play,
   RotateCcw,
@@ -12,7 +10,6 @@ import {
 import {
   SECTION_META,
   SECTION_ORDER,
-  type LLMSettings,
   type RawSectionBlock,
   type SectionKey,
   type SectionProcessState,
@@ -21,30 +18,25 @@ import { combineBlocksForSection } from '@/src/lib/parser';
 
 interface Step3ProcessProps {
   blocks: RawSectionBlock[];
-  settings: LLMSettings;
   statuses: Record<SectionKey, SectionProcessState>;
   isProcessing: boolean;
   onRunAll: () => void;
   onRunFailed: () => void;
   onRunSection: (key: SectionKey) => void;
-  onOpenSettings: () => void;
   onBack: () => void;
   onContinue: () => void;
 }
 
 export function Step3Process({
   blocks,
-  settings,
   statuses,
   isProcessing,
   onRunAll,
   onRunFailed,
   onRunSection,
-  onOpenSettings,
   onBack,
   onContinue,
 }: Step3ProcessProps) {
-  const [expandedJson, setExpandedJson] = useState<SectionKey | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   const hasActiveSection = SECTION_ORDER.some(
@@ -90,18 +82,14 @@ export function Step3Process({
   const progressPct = Math.round((doneCount / SECTION_ORDER.length) * 100);
 
   return (
-    <div className="mx-auto max-w-5xl px-6 py-8">
+    <div className="mx-auto max-w-4xl px-6 py-8">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-200 pb-5">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-            Process sections with local LLM
+            Process sections
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Each of the 8 sections runs as its own JSON-validated call (with 1 automatic retry on invalid JSON) using{' '}
-            <span className="font-mono text-slate-800">
-              {settings.mockMode ? 'Mock LLM mode' : `${settings.baseUrl} (${settings.model})`}
-            </span>
-            .
+            Prepare each section of your resume. Elapsed time is shown for every section.
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
@@ -137,7 +125,7 @@ export function Step3Process({
             </div>
             {errorCount > 0 && (
               <div className="text-red-700">
-                <span>Errors:</span>{' '}
+                <span>Needs retry:</span>{' '}
                 <span className="font-semibold tabular-nums">{errorCount}</span>
               </div>
             )}
@@ -153,14 +141,6 @@ export function Step3Process({
           </div>
 
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={onOpenSettings}
-              disabled={isProcessing}
-              className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-            >
-              Endpoint Settings
-            </button>
             {errorCount > 0 && (
               <button
                 type="button"
@@ -183,7 +163,7 @@ export function Step3Process({
               ) : (
                 <Play className="h-3.5 w-3.5" />
               )}
-              <span>{doneCount > 0 ? 'Re-run All Sections' : 'Start Processing'}</span>
+              <span>{doneCount > 0 ? 'Re-run All' : 'Start Processing'}</span>
             </button>
           </div>
         </div>
@@ -202,13 +182,12 @@ export function Step3Process({
           const state = statuses[key];
           const sourceText = combineBlocksForSection(blocks, key);
           const charCount = sourceText.length;
-          const isOpen = expandedJson === key;
           const elapsedMs = getSectionDurationMs(state);
 
           return (
             <div key={key}>
               <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-3.5 hover:bg-slate-50/50 transition-colors">
-                <div className="flex items-center gap-3 min-w-[220px] flex-1">
+                <div className="flex items-center gap-3 min-w-[200px] flex-1">
                   {state.status === 'done' ? (
                     <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
                   ) : state.status === 'error' ? (
@@ -223,17 +202,14 @@ export function Step3Process({
                     <p className="text-sm font-medium text-slate-900">
                       {SECTION_META[key].label}
                     </p>
-                    <p className="text-xs text-slate-500 tabular-nums">
-                      {charCount === 0
-                        ? 'Empty source section'
-                        : `${charCount.toLocaleString()} chars`}
-                      {' · '}
-                      {state.status === 'idle' && 'Waiting'}
-                      {state.status === 'running' && `Running call (attempt ${state.attempts})`}
-                      {state.status === 'retrying' && `Retrying invalid JSON (attempt ${state.attempts})`}
-                      {state.status === 'done' &&
-                        `Validated (${state.attempts} ${state.attempts === 1 ? 'attempt' : 'attempts'})`}
-                      {state.status === 'error' && `Failed (${state.attempts} attempts)`}
+                    <p className="text-xs text-slate-500">
+                      {charCount === 0 ? 'No content in this section' : null}
+                      {charCount === 0 ? ' · ' : ''}
+                      {state.status === 'idle' && 'Ready'}
+                      {state.status === 'running' && 'Preparing...'}
+                      {state.status === 'retrying' && 'Retrying...'}
+                      {state.status === 'done' && 'Done'}
+                      {state.status === 'error' && 'Could not complete'}
                     </p>
                   </div>
                 </div>
@@ -252,20 +228,6 @@ export function Step3Process({
                       {formatSeconds(elapsedMs)}
                     </span>
                   )}
-                  {state.rawResponse && (
-                    <button
-                      type="button"
-                      onClick={() => setExpandedJson(isOpen ? null : key)}
-                      className="inline-flex items-center gap-1 rounded px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100"
-                    >
-                      {isOpen ? (
-                        <ChevronDown className="h-3.5 w-3.5" />
-                      ) : (
-                        <ChevronRight className="h-3.5 w-3.5" />
-                      )}
-                      <span>JSON</span>
-                    </button>
-                  )}
                   <button
                     type="button"
                     onClick={() => onRunSection(key)}
@@ -280,14 +242,6 @@ export function Step3Process({
               {state.error && (
                 <div className="border-t border-red-100 bg-red-50 px-5 py-2.5 text-xs text-red-900">
                   {state.error}
-                </div>
-              )}
-
-              {isOpen && state.rawResponse && (
-                <div className="border-t border-slate-100 bg-slate-50 px-5 py-3">
-                  <pre className="max-h-64 overflow-auto font-mono text-[11px] leading-relaxed text-slate-800 whitespace-pre-wrap">
-                    {state.rawResponse}
-                  </pre>
                 </div>
               )}
             </div>

@@ -208,12 +208,121 @@ export function computeExperienceBreakdown(
 export function getRankedSkillYears(
   resume: ResumeData,
   limit = 10
-): Array<{ name: string; years: number }> {
+): Array<{ name: string; years: number; pct?: number }> {
   const entries = resume.skillYears ?? [];
   return [...entries]
     .filter((e) => e.name.trim().length > 0 && Number.isFinite(e.years) && e.years > 0)
     .sort((a, b) => b.years - a.years)
     .slice(0, limit);
+}
+
+export interface ChartDatum {
+  label: string;
+  value: number;
+  displayValue: string;
+  color: string;
+}
+
+export function buildHybridChartData(
+  source:
+    | 'skills-years'
+    | 'skills-pct'
+    | 'project-domains'
+    | 'experience-company'
+    | 'experience-timeline'
+    | 'skills-share',
+  resume: ResumeData,
+  accentColor: string
+): { title: string; items: ChartDatum[]; totalLabel?: string; totalValue?: string } {
+  const palette = tintPalette(accentColor);
+  const exp = computeExperienceBreakdown(resume.experience.items, accentColor);
+  const ranked = getRankedSkillYears(resume, 6);
+
+  if (source === 'skills-years') {
+    const sum = ranked.reduce((acc, s) => acc + s.years, 0);
+    return {
+      title: 'Core Technical Skills (Years)',
+      items: ranked.map((s, i) => ({
+        label: s.name,
+        value: s.years,
+        displayValue: `${s.years}y`,
+        color: palette[i % palette.length],
+      })),
+      totalLabel: 'skills',
+      totalValue: `${ranked.length}`,
+    };
+  }
+
+  if (source === 'skills-pct' || source === 'skills-share') {
+    const sumYears = ranked.reduce((acc, s) => acc + s.years, 0) || 1;
+    const items = ranked.map((s, i) => {
+      const pct =
+        typeof s.pct === 'number' && s.pct > 0
+          ? Math.round(s.pct)
+          : Math.round((s.years / sumYears) * 100);
+      return {
+        label: s.name,
+        value: pct,
+        displayValue: `${pct}% · ${s.years}y`,
+        color: palette[i % palette.length],
+      };
+    });
+    return {
+      title:
+        source === 'skills-share'
+          ? 'Technical Skills Share (%)'
+          : 'Core Technical Skills (% Weight)',
+      items,
+      totalLabel: 'top',
+      totalValue: items[0] ? `${items[0].value}%` : '—',
+    };
+  }
+
+  if (source === 'project-domains') {
+    const counts = new Map<string, number>();
+    for (const p of resume.projects.items) {
+      const d = (p.domain || 'General').trim();
+      counts.set(d, (counts.get(d) ?? 0) + 1);
+    }
+    const items = Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 6)
+      .map(([domain, count], i) => ({
+        label: domain,
+        value: count,
+        displayValue: `${count} ${count === 1 ? 'proj' : 'projs'}`,
+        color: palette[i % palette.length],
+      }));
+    return {
+      title: 'Project Domains',
+      items,
+      totalLabel: 'projects',
+      totalValue: `${resume.projects.items.length}`,
+    };
+  }
+
+  // experience-company or experience-timeline
+  if (!exp) {
+    return {
+      title: 'Relevant Experience Breakdown',
+      items: [],
+    };
+  }
+
+  return {
+    title:
+      source === 'experience-timeline'
+        ? 'Career Tenure Timeline'
+        : 'Relevant Experience Breakdown',
+    items: exp.segments.slice(0, 6).map((seg) => ({
+      label: seg.company,
+      value: seg.years,
+      displayValue: `${seg.years}y · ${seg.pct}%`,
+      color: seg.color,
+    })),
+    totalLabel: 'total',
+    totalValue: `${exp.spanYears}y`,
+  };
 }
 
 export function getUniqueSkillsFromResume(resume: ResumeData): string[] {

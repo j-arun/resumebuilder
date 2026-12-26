@@ -1,6 +1,12 @@
 import PptxGenJS from 'pptxgenjs';
-import type { ResumeData, TemplateLayout } from '@/src/types/resume';
 import {
+  DEFAULT_HYBRID_CONFIG,
+  type ResumeData,
+  type TemplateId,
+  type TemplateLayout,
+} from '@/src/types/resume';
+import {
+  buildHybridChartData,
   computeExperienceBreakdown,
   getRankedSkillYears,
 } from '@/src/lib/analytics';
@@ -22,7 +28,9 @@ function sanitizeFilename(name: string): string {
 export async function exportResumeToPptx(
   resume: ResumeData,
   layout: TemplateLayout,
-  options: { includeExperienceSlide: boolean } = { includeExperienceSlide: true }
+  options: { includeExperienceSlide: boolean; templateId?: TemplateId } = {
+    includeExperienceSlide: true,
+  }
 ): Promise<void> {
   const pptx = new PptxGenJS();
   pptx.layout = 'LAYOUT_16x9';
@@ -118,12 +126,25 @@ export async function exportResumeToPptx(
   });
 
   // Optional Executive Visual Charts slide when skills-by-years or experience dates exist
+  const isHybrid = options.templateId === 'executive-hybrid';
+  const hybridCfg = layout.hybridConfig ?? DEFAULT_HYBRID_CONFIG;
   const expBreakdown = computeExperienceBreakdown(
     resume.experience.items,
     layout.accentColor
   );
   const rankedSkills = getRankedSkillYears(resume, 8);
-  if (expBreakdown || rankedSkills.length > 0) {
+  const leftHybrid = isHybrid
+    ? buildHybridChartData(hybridCfg.leftSource, resume, layout.accentColor)
+    : null;
+  const rightHybrid = isHybrid
+    ? buildHybridChartData(hybridCfg.rightSource, resume, layout.accentColor)
+    : null;
+
+  const hasChartSlide = isHybrid
+    ? (leftHybrid?.items.length ?? 0) > 0 || (rightHybrid?.items.length ?? 0) > 0
+    : Boolean(expBreakdown) || rankedSkills.length > 0;
+
+  if (hasChartSlide) {
     const chartSlide = pptx.addSlide();
     chartSlide.background = { color: 'FFFFFF' };
     chartSlide.addShape(pptx.ShapeType.rect, {
@@ -134,85 +155,151 @@ export async function exportResumeToPptx(
       fill: { color: accent },
       line: { color: accent, width: 0 },
     });
-    chartSlide.addText('Executive Snapshot — Experience & Skills', {
-      x: 0.65,
-      y: 0.35,
-      w: 8.7,
-      h: 0.45,
-      fontFace: 'Calibri',
-      fontSize: 22,
-      bold: true,
-      color: '0F172A',
-    });
-
-    if (expBreakdown) {
-      chartSlide.addText(`EXPERIENCE ALLOCATION (${expBreakdown.spanYears} YRS TOTAL)`, {
+    chartSlide.addText(
+      isHybrid
+        ? 'Executive Hybrid — Custom Snapshot'
+        : 'Executive Snapshot — Experience & Skills',
+      {
         x: 0.65,
-        y: 0.95,
-        w: 4.1,
-        h: 0.25,
+        y: 0.35,
+        w: 8.7,
+        h: 0.45,
         fontFace: 'Calibri',
-        fontSize: 9.5,
+        fontSize: 22,
         bold: true,
-        color: accent,
-      });
-      chartSlide.addChart(
-        pptx.ChartType.doughnut,
-        [
-          {
-            name: 'Years',
-            labels: expBreakdown.segments.slice(0, 6).map((s) => s.company),
-            values: expBreakdown.segments.slice(0, 6).map((s) => s.years),
-          },
-        ],
-        {
-          x: 0.55,
-          y: 1.25,
-          w: 4.2,
-          h: 3.7,
-          showLegend: true,
-          legendPos: 'b',
-          showPercent: true,
-          chartColors: expBreakdown.segments
-            .slice(0, 6)
-            .map((s) => cleanHex(s.color)),
-        }
-      );
-    }
+        color: '0F172A',
+      }
+    );
 
-    if (rankedSkills.length > 0) {
-      chartSlide.addText('TECHNICAL SKILLS (YEARS OF EXPERIENCE)', {
-        x: 5.15,
+    const drawHybridPptxChart = (
+      data: NonNullable<typeof leftHybrid>,
+      chartType: 'pie' | 'bar',
+      x: number,
+      titleX: number,
+      w: number
+    ) => {
+      if (data.items.length === 0) return;
+      chartSlide.addText(data.title.toUpperCase(), {
+        x: titleX,
         y: 0.95,
-        w: 4.2,
+        w,
         h: 0.25,
         fontFace: 'Calibri',
         fontSize: 9.5,
         bold: true,
         color: accent,
       });
-      chartSlide.addChart(
-        pptx.ChartType.bar,
-        [
+      const labels = data.items.map((d) => d.label);
+      const values = data.items.map((d) => d.value);
+      const colors = data.items.map((d) => cleanHex(d.color));
+
+      if (chartType === 'pie') {
+        chartSlide.addChart(
+          pptx.ChartType.doughnut,
+          [{ name: data.title, labels, values }],
           {
-            name: 'Years',
-            labels: rankedSkills.map((s) => s.name),
-            values: rankedSkills.map((s) => s.years),
-          },
-        ],
-        {
-          x: 5.05,
-          y: 1.25,
-          w: 4.35,
-          h: 3.7,
-          barDir: 'bar',
-          showLegend: false,
-          showValue: true,
-          chartColors: [accent],
-          valAxisTitle: 'Years',
-          showValAxisTitle: false,
-        }
-      );
+            x,
+            y: 1.25,
+            w,
+            h: 3.7,
+            showLegend: true,
+            legendPos: 'b',
+            showPercent: true,
+            chartColors: colors,
+          }
+        );
+      } else {
+        chartSlide.addChart(
+          pptx.ChartType.bar,
+          [{ name: data.title, labels, values }],
+          {
+            x,
+            y: 1.25,
+            w,
+            h: 3.7,
+            barDir: 'bar',
+            showLegend: false,
+            showValue: true,
+            chartColors: [accent],
+            showValAxisTitle: false,
+          }
+        );
+      }
+    };
+
+    if (isHybrid && leftHybrid && rightHybrid) {
+      drawHybridPptxChart(leftHybrid, hybridCfg.leftChartType, 0.55, 0.65, 4.2);
+      drawHybridPptxChart(rightHybrid, hybridCfg.rightChartType, 5.05, 5.15, 4.35);
+    } else {
+      if (expBreakdown) {
+        chartSlide.addText(`EXPERIENCE ALLOCATION (${expBreakdown.spanYears} YRS TOTAL)`, {
+          x: 0.65,
+          y: 0.95,
+          w: 4.1,
+          h: 0.25,
+          fontFace: 'Calibri',
+          fontSize: 9.5,
+          bold: true,
+          color: accent,
+        });
+        chartSlide.addChart(
+          pptx.ChartType.doughnut,
+          [
+            {
+              name: 'Years',
+              labels: expBreakdown.segments.slice(0, 6).map((s) => s.company),
+              values: expBreakdown.segments.slice(0, 6).map((s) => s.years),
+            },
+          ],
+          {
+            x: 0.55,
+            y: 1.25,
+            w: 4.2,
+            h: 3.7,
+            showLegend: true,
+            legendPos: 'b',
+            showPercent: true,
+            chartColors: expBreakdown.segments
+              .slice(0, 6)
+              .map((s) => cleanHex(s.color)),
+          }
+        );
+      }
+
+      if (rankedSkills.length > 0) {
+        chartSlide.addText('TECHNICAL SKILLS (YEARS OF EXPERIENCE)', {
+          x: 5.15,
+          y: 0.95,
+          w: 4.2,
+          h: 0.25,
+          fontFace: 'Calibri',
+          fontSize: 9.5,
+          bold: true,
+          color: accent,
+        });
+        chartSlide.addChart(
+          pptx.ChartType.bar,
+          [
+            {
+              name: 'Years',
+              labels: rankedSkills.map((s) => s.name),
+              values: rankedSkills.map((s) => s.years),
+            },
+          ],
+          {
+            x: 5.05,
+            y: 1.25,
+            w: 4.35,
+            h: 3.7,
+            barDir: 'bar',
+            showLegend: false,
+            showValue: true,
+            chartColors: [accent],
+            valAxisTitle: 'Years',
+            showValAxisTitle: false,
+          }
+        );
+      }
     }
   }
 

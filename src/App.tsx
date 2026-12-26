@@ -373,7 +373,6 @@ export default function App() {
   return (
     <div className="min-h-screen bg-[#f6f7f9] text-slate-900">
       <TopHeader
-        settings={settings}
         savedCount={savedRecords.length}
         onOpenSettings={() => setSettingsOpen(true)}
         onOpenSaved={() => setSavedOpen(true)}
@@ -395,11 +394,6 @@ export default function App() {
       <main className="pb-16">
         {currentStep === 1 && (
           <Step1Upload
-            settings={settings}
-            onToggleMockMode={(mockMode) =>
-              handleSaveSettings({ ...settings, mockMode })
-            }
-            onOpenSettings={() => setSettingsOpen(true)}
             onFreshUpload={handleFreshUpload}
             onLoadCached={handleLoadCached}
           />
@@ -420,7 +414,6 @@ export default function App() {
         {currentStep === 3 && (
           <Step3Process
             blocks={blocks}
-            settings={settings}
             statuses={statuses}
             isProcessing={isProcessing}
             onRunAll={handleRunAll}
@@ -428,7 +421,6 @@ export default function App() {
             onRunSection={(key) => {
               if (!isProcessing) runSectionsSequential([key]);
             }}
-            onOpenSettings={() => setSettingsOpen(true)}
             onBack={() => goToStep(2)}
             onContinue={() => {
               setStep4InitialTab('review');

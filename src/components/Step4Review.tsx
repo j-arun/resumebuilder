@@ -70,7 +70,7 @@ export function Step4Review({
             Review &amp; answer missing details
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Compare original text beside the structured JSON. Every field is editable, and missing values stay blank unless you supply them.
+            Compare your original text beside the structured result. Every field is editable, and missing values stay blank unless you supply them.
           </p>
         </div>
 
@@ -282,7 +282,7 @@ export function Step4Review({
                 ) : (
                   <RefreshCw className="h-3 w-3" />
                 )}
-                <span>Re-run LLM</span>
+                <span>Re-process</span>
               </button>
             </div>
             <div className="flex-1 p-4 bg-slate-50/40 max-h-[640px] overflow-y-auto">
