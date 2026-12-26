@@ -1,0 +1,575 @@
+import {
+  AlignmentType,
+  BorderStyle,
+  Document,
+  Packer,
+  Paragraph,
+  ShadingType,
+  Table,
+  TableCell,
+  TableRow,
+  TextRun,
+  WidthType,
+} from 'docx';
+import type {
+  ResumeData,
+  SectionKey,
+  TemplateId,
+  TemplateLayout,
+} from '@/src/types/resume';
+import { SECTION_META } from '@/src/types/resume';
+
+function cleanHex(hex: string): string {
+  const c = hex.replace('#', '').trim();
+  return c.length === 6 ? c.toUpperCase() : '1E293B';
+}
+
+function sanitizeFilename(name: string): string {
+  return (
+    name
+      .trim()
+      .replace(/[^a-zA-Z0-9_\- ]+/g, '')
+      .replace(/\s+/g, '_') || 'Resume'
+  );
+}
+
+function hasContent(resume: ResumeData, key: SectionKey): boolean {
+  switch (key) {
+    case 'summary':
+      return Boolean(resume.summary.text?.trim());
+    case 'skills':
+      return resume.skills.groups.length > 0;
+    case 'experience':
+      return resume.experience.items.length > 0;
+    case 'projects':
+      return resume.projects.items.length > 0;
+    case 'education':
+      return resume.education.items.length > 0;
+    case 'certifications':
+      return resume.certifications.items.length > 0;
+    case 'other':
+      return resume.other.items.length > 0;
+    default:
+      return false;
+  }
+}
+
+function buildSectionParagraphs(
+  resume: ResumeData,
+  key: SectionKey,
+  accent: string,
+  font: string,
+  compact: boolean
+): Paragraph[] {
+  const paras: Paragraph[] = [];
+  const headingText = SECTION_META[key].label.toUpperCase();
+
+  paras.push(
+    new Paragraph({
+      spacing: { before: compact ? 180 : 240, after: 80 },
+      border: {
+        bottom: {
+          color: accent,
+          size: 6,
+          style: BorderStyle.SINGLE,
+        },
+      },
+      children: [
+        new TextRun({
+          text: headingText,
+          bold: true,
+          font,
+          size: 20,
+          color: accent,
+        }),
+      ],
+    })
+  );
+
+  if (key === 'summary' && resume.summary.text) {
+    paras.push(
+      new Paragraph({
+        spacing: { after: 100 },
+        children: [
+          new TextRun({
+            text: resume.summary.text,
+            font,
+            size: 20,
+            color: '334155',
+          }),
+        ],
+      })
+    );
+  }
+
+  if (key === 'skills') {
+    for (const group of resume.skills.groups) {
+      paras.push(
+        new Paragraph({
+          spacing: { after: 60 },
+          children: [
+            new TextRun({
+              text: `${group.category}: `,
+              bold: true,
+              font,
+              size: 19,
+              color: '0F172A',
+            }),
+            new TextRun({
+              text: group.items.join(' · '),
+              font,
+              size: 19,
+              color: '334155',
+            }),
+          ],
+        })
+      );
+    }
+  }
+
+  if (key === 'experience') {
+    for (const item of resume.experience.items) {
+      const header = [item.role, item.company].filter(Boolean).join(' — ');
+      const meta = [item.location, item.dates].filter(Boolean).join(' · ');
+      paras.push(
+        new Paragraph({
+          spacing: { before: 110, after: 20 },
+          children: [
+            new TextRun({
+              text: header || 'Experience',
+              bold: true,
+              font,
+              size: 21,
+              color: '0F172A',
+            }),
+            ...(meta
+              ? [
+                  new TextRun({
+                    text: `   ${meta}`,
+                    font,
+                    size: 18,
+                    color: '64748B',
+                    italics: true,
+                  }),
+                ]
+              : []),
+          ],
+        })
+      );
+      for (const bullet of item.bullets) {
+        paras.push(
+          new Paragraph({
+            bullet: { level: 0 },
+            spacing: { after: 40 },
+            children: [
+              new TextRun({
+                text: bullet,
+                font,
+                size: 19,
+                color: '334155',
+              }),
+            ],
+          })
+        );
+      }
+    }
+  }
+
+  if (key === 'projects') {
+    for (const proj of resume.projects.items) {
+      const title = [proj.name || 'Project', proj.domain ? `(${proj.domain})` : null]
+        .filter(Boolean)
+        .join(' ');
+      paras.push(
+        new Paragraph({
+          spacing: { before: 100, after: 20 },
+          children: [
+            new TextRun({
+              text: title,
+              bold: true,
+              font,
+              size: 20,
+              color: '0F172A',
+            }),
+            ...(proj.role
+              ? [
+                  new TextRun({
+                    text: `   · ${proj.role}`,
+                    font,
+                    size: 18,
+                    color: '64748B',
+                  }),
+                ]
+              : []),
+          ],
+        })
+      );
+      if (proj.techStack.length > 0) {
+        paras.push(
+          new Paragraph({
+            spacing: { after: 35 },
+            children: [
+              new TextRun({
+                text: `Stack: ${proj.techStack.join(', ')}`,
+                font,
+                size: 18,
+                color: accent,
+                italics: true,
+              }),
+            ],
+          })
+        );
+      }
+      for (const r of proj.responsibilities) {
+        paras.push(
+          new Paragraph({
+            bullet: { level: 0 },
+            spacing: { after: 35 },
+            children: [
+              new TextRun({ text: r, font, size: 19, color: '334155' }),
+            ],
+          })
+        );
+      }
+      for (const o of proj.outcomes) {
+        paras.push(
+          new Paragraph({
+            bullet: { level: 0 },
+            spacing: { after: 35 },
+            children: [
+              new TextRun({
+                text: 'Outcome: ',
+                bold: true,
+                font,
+                size: 19,
+                color: '0F172A',
+              }),
+              new TextRun({ text: o, font, size: 19, color: '334155' }),
+            ],
+          })
+        );
+      }
+    }
+  }
+
+  if (key === 'education') {
+    for (const edu of resume.education.items) {
+      paras.push(
+        new Paragraph({
+          spacing: { before: 90, after: 20 },
+          children: [
+            new TextRun({
+              text: edu.degree || edu.institution || 'Education',
+              bold: true,
+              font,
+              size: 20,
+              color: '0F172A',
+            }),
+          ],
+        })
+      );
+      const meta = [edu.institution, edu.location, edu.dates]
+        .filter(Boolean)
+        .join(' · ');
+      if (meta) {
+        paras.push(
+          new Paragraph({
+            spacing: { after: 30 },
+            children: [
+              new TextRun({
+                text: meta,
+                font,
+                size: 18,
+                color: '64748B',
+              }),
+            ],
+          })
+        );
+      }
+      if (edu.details.length > 0) {
+        paras.push(
+          new Paragraph({
+            spacing: { after: 40 },
+            children: [
+              new TextRun({
+                text: edu.details.join(' · '),
+                font,
+                size: 18,
+                color: '334155',
+                italics: true,
+              }),
+            ],
+          })
+        );
+      }
+    }
+  }
+
+  if (key === 'certifications') {
+    for (const cert of resume.certifications.items) {
+      const line = [cert.name, cert.issuer, cert.date].filter(Boolean).join(' — ');
+      paras.push(
+        new Paragraph({
+          bullet: { level: 0 },
+          spacing: { after: 40 },
+          children: [
+            new TextRun({
+              text: cert.credentialId ? `${line} (ID: ${cert.credentialId})` : line,
+              font,
+              size: 19,
+              color: '334155',
+            }),
+          ],
+        })
+      );
+    }
+  }
+
+  if (key === 'other') {
+    for (const group of resume.other.items) {
+      paras.push(
+        new Paragraph({
+          spacing: { before: 70, after: 30 },
+          children: [
+            ...(group.title
+              ? [
+                  new TextRun({
+                    text: `${group.title}: `,
+                    bold: true,
+                    font,
+                    size: 19,
+                    color: '0F172A',
+                  }),
+                ]
+              : []),
+            new TextRun({
+              text: group.items.join(' · '),
+              font,
+              size: 19,
+              color: '334155',
+            }),
+          ],
+        })
+      );
+    }
+  }
+
+  return paras;
+}
+
+export async function exportResumeToDocx(
+  resume: ResumeData,
+  templateId: TemplateId,
+  layout: TemplateLayout
+): Promise<void> {
+  const accent = cleanHex(layout.accentColor);
+  const font =
+    templateId === 'classic' || templateId === 'executive'
+      ? 'Georgia'
+      : 'Calibri';
+  const compact = layout.density === 'compact';
+  const hidden = new Set(layout.hiddenSections);
+
+  const contactItems = [
+    resume.contact.email,
+    resume.contact.phone,
+    resume.contact.location,
+    resume.contact.linkedin,
+    resume.contact.github,
+    resume.contact.website,
+    ...resume.contact.otherLinks,
+  ].filter((v): v is string => Boolean(v && v.trim()));
+
+  const pageSize =
+    layout.pageSize === 'a4'
+      ? { width: 11906, height: 16838 }
+      : { width: 12240, height: 15840 };
+
+  let children: Array<Paragraph | Table> = [];
+
+  if (templateId === 'modern') {
+    const noBorders = {
+      top: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
+      bottom: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
+      left: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
+      right: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
+    };
+
+    const sideParas: Paragraph[] = [
+      new Paragraph({
+        spacing: { after: 60 },
+        children: [
+          new TextRun({
+            text: resume.contact.fullName || 'Your Name',
+            bold: true,
+            font,
+            size: 30,
+            color: '0F172A',
+          }),
+        ],
+      }),
+      ...(resume.contact.headline
+        ? [
+            new Paragraph({
+              spacing: { after: 120 },
+              children: [
+                new TextRun({
+                  text: resume.contact.headline,
+                  font,
+                  size: 19,
+                  color: accent,
+                }),
+              ],
+            }),
+          ]
+        : []),
+      ...contactItems.map(
+        (line) =>
+          new Paragraph({
+            spacing: { after: 35 },
+            children: [
+              new TextRun({ text: line, font, size: 17, color: '475569' }),
+            ],
+          })
+      ),
+    ];
+
+    for (const key of layout.sidebarOrder) {
+      if (hidden.has(key) || !hasContent(resume, key)) continue;
+      sideParas.push(...buildSectionParagraphs(resume, key, accent, font, true));
+    }
+
+    const mainParas: Paragraph[] = [];
+    for (const key of layout.mainOrder) {
+      if (hidden.has(key) || !hasContent(resume, key)) continue;
+      mainParas.push(
+        ...buildSectionParagraphs(resume, key, accent, font, compact)
+      );
+    }
+
+    children = [
+      new Table({
+        width: { size: 100, type: WidthType.PERCENTAGE },
+        borders: {
+          ...noBorders,
+          insideHorizontal: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
+          insideVertical: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
+        },
+        rows: [
+          new TableRow({
+            children: [
+              new TableCell({
+                width: { size: 33, type: WidthType.PERCENTAGE },
+                shading: { type: ShadingType.CLEAR, color: 'auto', fill: 'F1F5F9' },
+                margins: { top: 240, bottom: 240, left: 220, right: 200 },
+                borders: noBorders,
+                children: sideParas,
+              }),
+              new TableCell({
+                width: { size: 67, type: WidthType.PERCENTAGE },
+                margins: { top: 240, bottom: 240, left: 280, right: 180 },
+                borders: noBorders,
+                children:
+                  mainParas.length > 0
+                    ? mainParas
+                    : [new Paragraph({ text: '' })],
+              }),
+            ],
+          }),
+        ],
+      }),
+    ];
+  } else {
+    const align =
+      templateId === 'classic' || templateId === 'executive'
+        ? AlignmentType.CENTER
+        : AlignmentType.LEFT;
+
+    children.push(
+      new Paragraph({
+        alignment: align,
+        spacing: { after: 60 },
+        children: [
+          new TextRun({
+            text: resume.contact.fullName || 'Your Name',
+            bold: true,
+            font,
+            size: templateId === 'executive' ? 40 : 34,
+            color: '0F172A',
+          }),
+        ],
+      })
+    );
+
+    if (resume.contact.headline) {
+      children.push(
+        new Paragraph({
+          alignment: align,
+          spacing: { after: 60 },
+          children: [
+            new TextRun({
+              text: resume.contact.headline,
+              font,
+              size: 21,
+              color: accent,
+            }),
+          ],
+        })
+      );
+    }
+
+    if (contactItems.length > 0) {
+      children.push(
+        new Paragraph({
+          alignment: align,
+          spacing: { after: 120 },
+          border: {
+            bottom: { color: accent, size: 8, style: BorderStyle.SINGLE },
+          },
+          children: [
+            new TextRun({
+              text: contactItems.join('  ·  '),
+              font,
+              size: 18,
+              color: '475569',
+            }),
+          ],
+        })
+      );
+    }
+
+    for (const key of [...layout.mainOrder, ...layout.sidebarOrder]) {
+      if (hidden.has(key) || !hasContent(resume, key)) continue;
+      children.push(
+        ...buildSectionParagraphs(resume, key, accent, font, compact)
+      );
+    }
+  }
+
+  const doc = new Document({
+    sections: [
+      {
+        properties: {
+          page: {
+            size: pageSize,
+            margin:
+              templateId === 'modern'
+                ? { top: 400, bottom: 400, left: 400, right: 400 }
+                : { top: 720, bottom: 720, left: 760, right: 760 },
+          },
+        },
+        children,
+      },
+    ],
+  });
+
+  const blob = await Packer.toBlob(doc);
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${sanitizeFilename(resume.contact.fullName || 'Resume')}_${templateId}.docx`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}

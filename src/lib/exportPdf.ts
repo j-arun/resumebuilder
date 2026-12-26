@@ -1,0 +1,655 @@
+import { jsPDF } from 'jspdf';
+import type {
+  ResumeData,
+  SectionKey,
+  TemplateId,
+  TemplateLayout,
+} from '@/src/types/resume';
+import { SECTION_META } from '@/src/types/resume';
+
+function hexToRgb(hex: string): [number, number, number] {
+  const clean = hex.replace('#', '').trim();
+  if (clean.length === 6) {
+    const r = parseInt(clean.slice(0, 2), 16);
+    const g = parseInt(clean.slice(2, 4), 16);
+    const b = parseInt(clean.slice(4, 6), 16);
+    if (!Number.isNaN(r) && !Number.isNaN(g) && !Number.isNaN(b)) {
+      return [r, g, b];
+    }
+  }
+  return [30, 41, 59];
+}
+
+function getContactLines(resume: ResumeData): string[] {
+  const c = resume.contact;
+  return [c.email, c.phone, c.location, c.linkedin, c.github, c.website, ...c.otherLinks]
+    .filter((v): v is string => Boolean(v && v.trim()));
+}
+
+function sanitizeFilename(name: string): string {
+  return (
+    name
+      .trim()
+      .replace(/[^a-zA-Z0-9_\- ]+/g, '')
+      .replace(/\s+/g, '_') || 'Resume'
+  );
+}
+
+function hasSectionContent(resume: ResumeData, key: SectionKey): boolean {
+  switch (key) {
+    case 'summary':
+      return Boolean(resume.summary.text?.trim());
+    case 'skills':
+      return resume.skills.groups.length > 0;
+    case 'experience':
+      return resume.experience.items.length > 0;
+    case 'projects':
+      return resume.projects.items.length > 0;
+    case 'education':
+      return resume.education.items.length > 0;
+    case 'certifications':
+      return resume.certifications.items.length > 0;
+    case 'other':
+      return resume.other.items.length > 0;
+    default:
+      return false;
+  }
+}
+
+/**
+ * Generates a true vector, selectable-text PDF directly in the browser using jsPDF
+ * with built-in PDF standard fonts (zero network fetches, zero rasterized images).
+ */
+export function exportResumeToPdf(
+  resume: ResumeData,
+  templateId: TemplateId,
+  layout: TemplateLayout
+): void {
+  const format = layout.pageSize === 'a4' ? 'a4' : 'letter';
+  const doc = new jsPDF({
+    orientation: 'portrait',
+    unit: 'pt',
+    format,
+  });
+
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const [ar, ag, ab] = hexToRgb(layout.accentColor);
+
+  const fontScale =
+    layout.density === 'compact' ? 0.92 : layout.density === 'spacious' ? 1.04 : 1;
+  const lineGap =
+    layout.density === 'compact' ? 12 : layout.density === 'spacious' ? 15 : 13.5;
+  const sectionGap =
+    layout.density === 'compact' ? 13 : layout.density === 'spacious' ? 20 : 16;
+
+  const isSerif = templateId === 'classic' || templateId === 'executive';
+  const baseFont = isSerif ? 'times' : 'helvetica';
+  const hidden = new Set(layout.hiddenSections);
+
+  const drawWrapped = (
+    text: string,
+    x: number,
+    y: number,
+    maxWidth: number,
+    fontSize: number,
+    color: [number, number, number],
+    fontName: 'times' | 'helvetica' | 'courier',
+    fontStyle: 'normal' | 'bold' | 'italic' | 'bolditalic',
+    lineHeight: number,
+    ensureSpace: (needed: number) => number
+  ): number => {
+    doc.setFont(fontName, fontStyle);
+    doc.setFontSize(fontSize);
+    doc.setTextColor(color[0], color[1], color[2]);
+    const lines = doc.splitTextToSize(text, maxWidth) as string[];
+    let cursor = y;
+    for (const line of lines) {
+      cursor = ensureSpace(lineHeight);
+      doc.text(line, x, cursor);
+      cursor += lineHeight;
+    }
+    return cursor;
+  };
+
+  const renderSectionContent = (
+    key: SectionKey,
+    x: number,
+    width: number,
+    startY: number,
+    ensureSpace: (needed: number) => number,
+    headingStyle: 'rule' | 'plain' | 'mono' | 'sidebar'
+  ): number => {
+    let y = ensureSpace(30);
+    const titleText =
+      templateId === 'technical'
+        ? SECTION_META[key].label.toUpperCase()
+        : SECTION_META[key].label;
+
+    if (headingStyle === 'rule') {
+      doc.setFont(baseFont, 'bold');
+      doc.setFontSize(10.5 * fontScale);
+      doc.setTextColor(ar, ag, ab);
+      doc.text(titleText.toUpperCase(), x, y);
+      y += 4;
+      doc.setDrawColor(ar, ag, ab);
+      doc.setLineWidth(templateId === 'executive' ? 1.2 : 0.7);
+      doc.line(x, y, x + width, y);
+      y += 12;
+    } else if (headingStyle === 'mono') {
+      doc.setFont('courier', 'bold');
+      doc.setFontSize(9.5 * fontScale);
+      doc.setTextColor(ar, ag, ab);
+      doc.text(titleText, x, y);
+      y += 4;
+      doc.setDrawColor(203, 213, 225);
+      doc.setLineWidth(0.7);
+      doc.line(x, y, x + width, y);
+      y += 12;
+    } else if (headingStyle === 'sidebar') {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9.2 * fontScale);
+      doc.setTextColor(ar, ag, ab);
+      doc.text(titleText.toUpperCase(), x, y);
+      y += 4;
+      doc.setDrawColor(ar, ag, ab);
+      doc.setLineWidth(0.6);
+      doc.line(x, y, x + width, y);
+      y += 11;
+    } else {
+      doc.setFont(baseFont, 'bold');
+      doc.setFontSize(9.8 * fontScale);
+      doc.setTextColor(15, 23, 42);
+      doc.text(titleText.toUpperCase(), x, y);
+      y += 11;
+    }
+
+    if (key === 'summary' && resume.summary.text) {
+      y = drawWrapped(
+        resume.summary.text,
+        x,
+        y,
+        width,
+        9.6 * fontScale,
+        [51, 65, 85],
+        baseFont,
+        'normal',
+        lineGap,
+        ensureSpace
+      );
+      return y + sectionGap * 0.65;
+    }
+
+    if (key === 'skills') {
+      for (const group of resume.skills.groups) {
+        y = ensureSpace(lineGap * 1.5);
+        if (headingStyle === 'sidebar') {
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(8.7 * fontScale);
+          doc.setTextColor(15, 23, 42);
+          doc.text(group.category, x, y);
+          y += lineGap * 0.9;
+          y = drawWrapped(
+            group.items.join(', '),
+            x,
+            y,
+            width,
+            8.4 * fontScale,
+            [51, 65, 85],
+            'helvetica',
+            'normal',
+            lineGap * 0.9,
+            ensureSpace
+          );
+          y += 5;
+        } else {
+          const prefix = `${group.category}: `;
+          doc.setFont(baseFont, 'bold');
+          doc.setFontSize(9.2 * fontScale);
+          const prefixWidth = doc.getTextWidth(prefix);
+          doc.setTextColor(15, 23, 42);
+          doc.text(prefix, x, y);
+          const remainder = group.items.join(' · ');
+          doc.setFont(templateId === 'technical' ? 'courier' : baseFont, 'normal');
+          doc.setFontSize((templateId === 'technical' ? 8.3 : 9.1) * fontScale);
+          doc.setTextColor(51, 65, 85);
+          const wrapped = doc.splitTextToSize(
+            remainder,
+            Math.max(40, width - prefixWidth)
+          ) as string[];
+          if (wrapped.length > 0) {
+            doc.text(wrapped[0], x + prefixWidth, y);
+            y += lineGap * 0.95;
+            for (let i = 1; i < wrapped.length; i++) {
+              y = ensureSpace(lineGap);
+              doc.text(wrapped[i], x + prefixWidth, y);
+              y += lineGap * 0.95;
+            }
+          } else {
+            y += lineGap;
+          }
+          y += 2;
+        }
+      }
+      return y + sectionGap * 0.6;
+    }
+
+    if (key === 'experience') {
+      for (const item of resume.experience.items) {
+        y = ensureSpace(lineGap * 2.5);
+        const roleLine = [item.role, item.company].filter(Boolean).join(' — ');
+        doc.setFont(baseFont, 'bold');
+        doc.setFontSize(10 * fontScale);
+        doc.setTextColor(15, 23, 42);
+        doc.text(roleLine || 'Role', x, y);
+
+        if (item.dates) {
+          doc.setFont(templateId === 'technical' ? 'courier' : baseFont, 'normal');
+          doc.setFontSize(8.6 * fontScale);
+          doc.setTextColor(100, 116, 139);
+          doc.text(item.dates, x + width, y, { align: 'right' });
+        }
+        y += lineGap * 0.92;
+
+        if (item.location) {
+          doc.setFont(baseFont, 'italic');
+          doc.setFontSize(8.8 * fontScale);
+          doc.setTextColor(100, 116, 139);
+          doc.text(item.location, x, y);
+          y += lineGap * 0.85;
+        }
+
+        for (const bullet of item.bullets) {
+          y = ensureSpace(lineGap);
+          doc.setFont(baseFont, 'normal');
+          doc.setFontSize(9.1 * fontScale);
+          doc.setTextColor(ar, ag, ab);
+          doc.text('•', x + 2, y);
+          y = drawWrapped(
+            bullet,
+            x + 11,
+            y,
+            width - 11,
+            9.1 * fontScale,
+            [51, 65, 85],
+            baseFont,
+            'normal',
+            lineGap * 0.94,
+            ensureSpace
+          );
+        }
+        y += 8;
+      }
+      return y + sectionGap * 0.45;
+    }
+
+    if (key === 'projects') {
+      for (const proj of resume.projects.items) {
+        y = ensureSpace(lineGap * 2.4);
+        const titleParts = [proj.name || 'Project'];
+        if (proj.domain) titleParts.push(`(${proj.domain})`);
+        doc.setFont(baseFont, 'bold');
+        doc.setFontSize(9.8 * fontScale);
+        doc.setTextColor(15, 23, 42);
+        doc.text(titleParts.join(' '), x, y);
+        if (proj.role) {
+          doc.setFont(templateId === 'technical' ? 'courier' : baseFont, 'normal');
+          doc.setFontSize(8.5 * fontScale);
+          doc.setTextColor(100, 116, 139);
+          doc.text(proj.role, x + width, y, { align: 'right' });
+        }
+        y += lineGap * 0.9;
+
+        if (proj.techStack.length > 0) {
+          y = drawWrapped(
+            `Stack: ${proj.techStack.join(', ')}`,
+            x,
+            y,
+            width,
+            (templateId === 'technical' ? 8.1 : 8.6) * fontScale,
+            [ar, ag, ab],
+            templateId === 'technical' ? 'courier' : baseFont,
+            'normal',
+            lineGap * 0.85,
+            ensureSpace
+          );
+        }
+
+        const lines = [
+          ...proj.responsibilities,
+          ...proj.outcomes.map((o) => `Outcome: ${o}`),
+        ];
+        for (const bullet of lines) {
+          y = ensureSpace(lineGap);
+          doc.setFont(baseFont, 'normal');
+          doc.setFontSize(9 * fontScale);
+          doc.setTextColor(ar, ag, ab);
+          doc.text('•', x + 2, y);
+          y = drawWrapped(
+            bullet,
+            x + 11,
+            y,
+            width - 11,
+            9 * fontScale,
+            [51, 65, 85],
+            baseFont,
+            'normal',
+            lineGap * 0.92,
+            ensureSpace
+          );
+        }
+        y += 7;
+      }
+      return y + sectionGap * 0.45;
+    }
+
+    if (key === 'education') {
+      for (const edu of resume.education.items) {
+        y = ensureSpace(lineGap * 2);
+        doc.setFont(headingStyle === 'sidebar' ? 'helvetica' : baseFont, 'bold');
+        doc.setFontSize((headingStyle === 'sidebar' ? 8.9 : 9.6) * fontScale);
+        doc.setTextColor(15, 23, 42);
+        y = drawWrapped(
+          edu.degree || edu.institution || 'Education',
+          x,
+          y,
+          headingStyle === 'sidebar' ? width : width * 0.72,
+          (headingStyle === 'sidebar' ? 8.9 : 9.6) * fontScale,
+          [15, 23, 42],
+          headingStyle === 'sidebar' ? 'helvetica' : baseFont,
+          'bold',
+          lineGap * 0.92,
+          ensureSpace
+        );
+        const sub = [edu.institution, edu.location, edu.dates]
+          .filter(Boolean)
+          .join(' · ');
+        if (sub) {
+          y = drawWrapped(
+            sub,
+            x,
+            y,
+            width,
+            8.4 * fontScale,
+            [100, 116, 139],
+            headingStyle === 'sidebar' ? 'helvetica' : baseFont,
+            'normal',
+            lineGap * 0.88,
+            ensureSpace
+          );
+        }
+        if (edu.details.length > 0) {
+          y = drawWrapped(
+            edu.details.join(' · '),
+            x,
+            y,
+            width,
+            8.4 * fontScale,
+            [51, 65, 85],
+            headingStyle === 'sidebar' ? 'helvetica' : baseFont,
+            'italic',
+            lineGap * 0.88,
+            ensureSpace
+          );
+        }
+        y += 5;
+      }
+      return y + sectionGap * 0.45;
+    }
+
+    if (key === 'certifications') {
+      for (const cert of resume.certifications.items) {
+        y = ensureSpace(lineGap * 1.4);
+        const mainText = [cert.name, cert.issuer, cert.date]
+          .filter(Boolean)
+          .join(' — ');
+        y = drawWrapped(
+          cert.credentialId ? `${mainText} (ID: ${cert.credentialId})` : mainText,
+          x,
+          y,
+          width,
+          (headingStyle === 'sidebar' ? 8.4 : 9) * fontScale,
+          [51, 65, 85],
+          headingStyle === 'sidebar' ? 'helvetica' : baseFont,
+          'normal',
+          lineGap * 0.9,
+          ensureSpace
+        );
+        y += 2;
+      }
+      return y + sectionGap * 0.45;
+    }
+
+    if (key === 'other') {
+      for (const group of resume.other.items) {
+        y = ensureSpace(lineGap * 1.6);
+        if (group.title) {
+          doc.setFont(baseFont, 'bold');
+          doc.setFontSize(9.2 * fontScale);
+          doc.setTextColor(15, 23, 42);
+          doc.text(group.title, x, y);
+          y += lineGap * 0.9;
+        }
+        y = drawWrapped(
+          group.items.join(' · '),
+          x,
+          y,
+          width,
+          8.9 * fontScale,
+          [51, 65, 85],
+          baseFont,
+          'normal',
+          lineGap * 0.9,
+          ensureSpace
+        );
+        y += 4;
+      }
+      return y + sectionGap * 0.4;
+    }
+
+    return y;
+  };
+
+  if (templateId === 'modern') {
+    const sidebarW = pageWidth * 0.31;
+    const mainX = sidebarW + 24;
+    const mainW = pageWidth - mainX - 36;
+    const bottomMargin = 38;
+
+    const drawSidebarBg = () => {
+      doc.setFillColor(241, 245, 249);
+      doc.rect(0, 0, sidebarW, pageHeight, 'F');
+      doc.setFillColor(ar, ag, ab);
+      doc.rect(0, 0, pageWidth, 6, 'F');
+    };
+
+    drawSidebarBg();
+
+    // Header inside sidebar/main split
+    let sideY = 44;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(18 * fontScale);
+    doc.setTextColor(15, 23, 42);
+    const nameLines = doc.splitTextToSize(
+      resume.contact.fullName || 'Your Name',
+      sidebarW - 34
+    ) as string[];
+    for (const line of nameLines) {
+      doc.text(line, 20, sideY);
+      sideY += 20;
+    }
+    if (resume.contact.headline) {
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9.5 * fontScale);
+      doc.setTextColor(ar, ag, ab);
+      const hlLines = doc.splitTextToSize(
+        resume.contact.headline,
+        sidebarW - 34
+      ) as string[];
+      for (const line of hlLines) {
+        doc.text(line, 20, sideY);
+        sideY += 12;
+      }
+    }
+    sideY += 10;
+
+    // Contact block in sidebar
+    const contactLines = getContactLines(resume);
+    if (contactLines.length > 0) {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9 * fontScale);
+      doc.setTextColor(ar, ag, ab);
+      doc.text('CONTACT', 20, sideY);
+      sideY += 4;
+      doc.setDrawColor(ar, ag, ab);
+      doc.setLineWidth(0.6);
+      doc.line(20, sideY, sidebarW - 18, sideY);
+      sideY += 11;
+      for (const line of contactLines) {
+        sideY = drawWrapped(
+          line,
+          20,
+          sideY,
+          sidebarW - 38,
+          8.2 * fontScale,
+          [51, 65, 85],
+          'helvetica',
+          'normal',
+          11,
+          (needed) => (sideY + needed > pageHeight - bottomMargin ? sideY : sideY)
+        );
+      }
+      sideY += 12;
+    }
+
+    const ensureSideSpace = (needed: number) => {
+      if (sideY + needed > pageHeight - bottomMargin) {
+        return sideY;
+      }
+      return sideY;
+    };
+
+    for (const key of layout.sidebarOrder) {
+      if (hidden.has(key) || !hasSectionContent(resume, key)) continue;
+      sideY = renderSectionContent(
+        key,
+        20,
+        sidebarW - 38,
+        sideY,
+        ensureSideSpace,
+        'sidebar'
+      );
+    }
+
+    let mainY = 44;
+    const ensureMainSpace = (needed: number) => {
+      if (mainY + needed > pageHeight - bottomMargin) {
+        doc.addPage();
+        drawSidebarBg();
+        mainY = 40;
+      }
+      return mainY;
+    };
+
+    for (const key of layout.mainOrder) {
+      if (hidden.has(key) || !hasSectionContent(resume, key)) continue;
+      mainY = renderSectionContent(
+        key,
+        mainX,
+        mainW,
+        mainY,
+        ensureMainSpace,
+        'rule'
+      );
+    }
+  } else {
+    const marginX = templateId === 'minimal' ? 50 : 44;
+    const contentW = pageWidth - marginX * 2;
+    const bottomMargin = 40;
+    let y = 44;
+
+    if (templateId === 'executive') {
+      doc.setFillColor(ar, ag, ab);
+      doc.rect(0, 0, pageWidth, 8, 'F');
+      y = 48;
+    } else if (templateId === 'technical') {
+      doc.setFillColor(ar, ag, ab);
+      doc.rect(0, 0, pageWidth, 4, 'F');
+      y = 44;
+    }
+
+    // Contact header
+    const alignCenter = templateId === 'classic' || templateId === 'executive';
+    const fullName = resume.contact.fullName || 'Your Name';
+    doc.setFont(baseFont, 'bold');
+    doc.setFontSize((templateId === 'executive' ? 23 : 20) * fontScale);
+    doc.setTextColor(15, 23, 42);
+    doc.text(
+      fullName,
+      alignCenter ? pageWidth / 2 : marginX,
+      y,
+      alignCenter ? { align: 'center' } : undefined
+    );
+    y += 16;
+
+    if (resume.contact.headline) {
+      doc.setFont(templateId === 'technical' ? 'courier' : baseFont, 'normal');
+      doc.setFontSize(10.5 * fontScale);
+      doc.setTextColor(ar, ag, ab);
+      doc.text(
+        resume.contact.headline,
+        alignCenter ? pageWidth / 2 : marginX,
+        y,
+        alignCenter ? { align: 'center' } : undefined
+      );
+      y += 14;
+    }
+
+    const contactLine = getContactLines(resume).join('  ·  ');
+    if (contactLine) {
+      doc.setFont(templateId === 'technical' ? 'courier' : baseFont, 'normal');
+      doc.setFontSize(8.4 * fontScale);
+      doc.setTextColor(71, 85, 105);
+      const wrapped = doc.splitTextToSize(contactLine, contentW) as string[];
+      for (const line of wrapped) {
+        doc.text(
+          line,
+          alignCenter ? pageWidth / 2 : marginX,
+          y,
+          alignCenter ? { align: 'center' } : undefined
+        );
+        y += 11;
+      }
+    }
+
+    y += 4;
+    doc.setDrawColor(templateId === 'minimal' ? 226 : ar, templateId === 'minimal' ? 232 : ag, templateId === 'minimal' ? 240 : ab);
+    doc.setLineWidth(templateId === 'executive' ? 1.4 : 0.8);
+    doc.line(marginX, y, marginX + contentW, y);
+    y += 18;
+
+    const ensureSpace = (needed: number) => {
+      if (y + needed > pageHeight - bottomMargin) {
+        doc.addPage();
+        y = 42;
+      }
+      return y;
+    };
+
+    const headingStyle =
+      templateId === 'technical'
+        ? 'mono'
+        : templateId === 'minimal'
+          ? 'plain'
+          : 'rule';
+
+    const ordered = [...layout.mainOrder, ...layout.sidebarOrder];
+    for (const key of ordered) {
+      if (hidden.has(key) || !hasSectionContent(resume, key)) continue;
+      y = renderSectionContent(key, marginX, contentW, y, ensureSpace, headingStyle);
+    }
+  }
+
+  const baseName = sanitizeFilename(resume.contact.fullName || 'Resume');
+  doc.save(`${baseName}_${templateId}.pdf`);
+}

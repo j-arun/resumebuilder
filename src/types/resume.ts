@@ -1,0 +1,454 @@
+import { z } from 'zod';
+
+export type SectionKey =
+  | 'contact'
+  | 'summary'
+  | 'skills'
+  | 'experience'
+  | 'projects'
+  | 'education'
+  | 'certifications'
+  | 'other';
+
+export const SECTION_ORDER: SectionKey[] = [
+  'contact',
+  'summary',
+  'skills',
+  'experience',
+  'projects',
+  'education',
+  'certifications',
+  'other',
+];
+
+export const SECTION_META: Record<
+  SectionKey,
+  { label: string; shortLabel: string; description: string }
+> = {
+  contact: {
+    label: 'Contact',
+    shortLabel: 'Contact',
+    description: 'Name, headline, email, phone, location, and links',
+  },
+  summary: {
+    label: 'Summary',
+    shortLabel: 'Summary',
+    description: '3–4 line career profile grounded in the resume text',
+  },
+  skills: {
+    label: 'Skills',
+    shortLabel: 'Skills',
+    description: 'Deduplicated skills organized into clear groups',
+  },
+  experience: {
+    label: 'Experience',
+    shortLabel: 'Experience',
+    description: 'Roles with company, dates, location, and 3–5 action bullets',
+  },
+  projects: {
+    label: 'Projects',
+    shortLabel: 'Projects',
+    description: 'Project name, domain, role, stack, responsibilities, outcomes',
+  },
+  education: {
+    label: 'Education',
+    shortLabel: 'Education',
+    description: 'Degrees, institutions, dates, locations, and honors',
+  },
+  certifications: {
+    label: 'Certifications',
+    shortLabel: 'Certifications',
+    description: 'Credentials, issuers, dates, and credential IDs',
+  },
+  other: {
+    label: 'Other',
+    shortLabel: 'Other',
+    description: 'Awards, publications, volunteering, languages, and extras',
+  },
+};
+
+const nullableStr = z
+  .string()
+  .nullable()
+  .optional()
+  .transform((v) => {
+    if (v === undefined || v === null) return null;
+    const trimmed = v.trim();
+    return trimmed.length === 0 ? null : trimmed;
+  });
+
+const strList = z
+  .array(z.string())
+  .optional()
+  .default([])
+  .transform((arr) =>
+    arr
+      .map((s) => s.trim())
+      .filter((s) => s.length > 0)
+  );
+
+export const ContactSchema = z.object({
+  fullName: nullableStr,
+  headline: nullableStr,
+  email: nullableStr,
+  phone: nullableStr,
+  location: nullableStr,
+  linkedin: nullableStr,
+  github: nullableStr,
+  website: nullableStr,
+  otherLinks: strList,
+});
+
+export const SummarySchema = z.object({
+  text: nullableStr,
+});
+
+export const SkillGroupSchema = z.object({
+  category: z.string().min(1),
+  items: strList,
+});
+
+export const SkillsSchema = z.object({
+  groups: z.array(SkillGroupSchema).default([]),
+});
+
+export const ExperienceItemSchema = z.object({
+  company: nullableStr,
+  role: nullableStr,
+  dates: nullableStr,
+  location: nullableStr,
+  bullets: strList,
+});
+
+export const ExperienceSchema = z.object({
+  items: z.array(ExperienceItemSchema).default([]),
+});
+
+export const ProjectItemSchema = z.object({
+  name: nullableStr,
+  domain: nullableStr,
+  role: nullableStr,
+  techStack: strList,
+  responsibilities: strList,
+  outcomes: strList,
+});
+
+export const ProjectsSchema = z.object({
+  items: z.array(ProjectItemSchema).default([]),
+});
+
+export const EducationItemSchema = z.object({
+  institution: nullableStr,
+  degree: nullableStr,
+  dates: nullableStr,
+  location: nullableStr,
+  details: strList,
+});
+
+export const EducationSchema = z.object({
+  items: z.array(EducationItemSchema).default([]),
+});
+
+export const CertificationItemSchema = z.object({
+  name: nullableStr,
+  issuer: nullableStr,
+  date: nullableStr,
+  credentialId: nullableStr,
+});
+
+export const CertificationsSchema = z.object({
+  items: z.array(CertificationItemSchema).default([]),
+});
+
+export const OtherItemSchema = z.object({
+  title: nullableStr,
+  items: strList,
+});
+
+export const OtherSchema = z.object({
+  items: z.array(OtherItemSchema).default([]),
+});
+
+export const SECTION_SCHEMAS: Record<SectionKey, z.ZodTypeAny> = {
+  contact: ContactSchema,
+  summary: SummarySchema,
+  skills: SkillsSchema,
+  experience: ExperienceSchema,
+  projects: ProjectsSchema,
+  education: EducationSchema,
+  certifications: CertificationsSchema,
+  other: OtherSchema,
+};
+
+export type ContactData = z.output<typeof ContactSchema>;
+export type SummaryData = z.output<typeof SummarySchema>;
+export type SkillGroup = z.output<typeof SkillGroupSchema>;
+export type SkillsData = z.output<typeof SkillsSchema>;
+export type ExperienceItem = z.output<typeof ExperienceItemSchema>;
+export type ExperienceData = z.output<typeof ExperienceSchema>;
+export type ProjectItem = z.output<typeof ProjectSchemaType>;
+const ProjectSchemaType = ProjectItemSchema;
+export type ProjectsData = z.output<typeof ProjectsSchema>;
+export type EducationItem = z.output<typeof EducationItemSchema>;
+export type EducationData = z.output<typeof EducationSchema>;
+export type CertificationItem = z.output<typeof CertificationItemSchema>;
+export type CertificationsData = z.output<typeof CertificationsSchema>;
+export type OtherItem = z.output<typeof OtherItemSchema>;
+export type OtherData = z.output<typeof OtherSchema>;
+
+export interface ResumeData {
+  contact: ContactData;
+  summary: SummaryData;
+  skills: SkillsData;
+  experience: ExperienceData;
+  projects: ProjectsData;
+  education: EducationData;
+  certifications: CertificationsData;
+  other: OtherData;
+}
+
+export function createEmptyResumeData(): ResumeData {
+  return {
+    contact: {
+      fullName: null,
+      headline: null,
+      email: null,
+      phone: null,
+      location: null,
+      linkedin: null,
+      github: null,
+      website: null,
+      otherLinks: [],
+    },
+    summary: { text: null },
+    skills: { groups: [] },
+    experience: { items: [] },
+    projects: { items: [] },
+    education: { items: [] },
+    certifications: { items: [] },
+    other: { items: [] },
+  };
+}
+
+export interface RawSectionBlock {
+  id: string;
+  sectionKey: SectionKey;
+  heading: string;
+  text: string;
+  order: number;
+}
+
+export type SectionRunStatus = 'idle' | 'running' | 'retrying' | 'done' | 'error';
+
+export interface SectionProcessState {
+  status: SectionRunStatus;
+  attempts: number;
+  error: string | null;
+  rawResponse: string | null;
+  updatedAt: number | null;
+}
+
+export function createInitialSectionStatuses(): Record<SectionKey, SectionProcessState> {
+  return SECTION_ORDER.reduce(
+    (acc, key) => {
+      acc[key] = {
+        status: 'idle',
+        attempts: 0,
+        error: null,
+        rawResponse: null,
+        updatedAt: null,
+      };
+      return acc;
+    },
+    {} as Record<SectionKey, SectionProcessState>
+  );
+}
+
+export type TemplateId =
+  | 'classic'
+  | 'modern'
+  | 'executive'
+  | 'technical'
+  | 'minimal';
+
+export interface TemplateDefinition {
+  id: TemplateId;
+  name: string;
+  subtitle: string;
+  twoColumn: boolean;
+  defaultAccent: string;
+  defaultMainOrder: SectionKey[];
+  defaultSidebarOrder: SectionKey[];
+}
+
+export const BODY_SECTIONS: SectionKey[] = [
+  'summary',
+  'skills',
+  'experience',
+  'projects',
+  'education',
+  'certifications',
+  'other',
+];
+
+export const TEMPLATE_DEFINITIONS: TemplateDefinition[] = [
+  {
+    id: 'classic',
+    name: 'Classic',
+    subtitle: 'ATS-friendly single column with editorial serif typography',
+    twoColumn: false,
+    defaultAccent: '#1e293b',
+    defaultMainOrder: [
+      'summary',
+      'experience',
+      'projects',
+      'education',
+      'skills',
+      'certifications',
+      'other',
+    ],
+    defaultSidebarOrder: [],
+  },
+  {
+    id: 'modern',
+    name: 'Modern',
+    subtitle: 'Two-column layout with tinted sidebar for skills and details',
+    twoColumn: true,
+    defaultAccent: '#1d4ed8',
+    defaultMainOrder: ['summary', 'experience', 'projects', 'other'],
+    defaultSidebarOrder: ['skills', 'education', 'certifications'],
+  },
+  {
+    id: 'executive',
+    name: 'Executive',
+    subtitle: 'Commanding serif masthead with balanced rules and wide measure',
+    twoColumn: false,
+    defaultAccent: '#0f4c5c',
+    defaultMainOrder: [
+      'summary',
+      'experience',
+      'projects',
+      'education',
+      'certifications',
+      'skills',
+      'other',
+    ],
+    defaultSidebarOrder: [],
+  },
+  {
+    id: 'technical',
+    name: 'Technical',
+    subtitle: 'Skills-first layout with crisp monospace metadata and stack lines',
+    twoColumn: false,
+    defaultAccent: '#0f766e',
+    defaultMainOrder: [
+      'summary',
+      'skills',
+      'projects',
+      'experience',
+      'education',
+      'certifications',
+      'other',
+    ],
+    defaultSidebarOrder: [],
+  },
+  {
+    id: 'minimal',
+    name: 'Minimal',
+    subtitle: 'Clean Swiss spacing with restrained hairline hierarchy',
+    twoColumn: false,
+    defaultAccent: '#334155',
+    defaultMainOrder: [
+      'summary',
+      'experience',
+      'skills',
+      'projects',
+      'education',
+      'certifications',
+      'other',
+    ],
+    defaultSidebarOrder: [],
+  },
+];
+
+export interface TemplateLayout {
+  mainOrder: SectionKey[];
+  sidebarOrder: SectionKey[];
+  hiddenSections: SectionKey[];
+  accentColor: string;
+  pageSize: 'letter' | 'a4';
+  density: 'compact' | 'normal' | 'spacious';
+}
+
+export function getDefaultLayoutForTemplate(templateId: TemplateId): TemplateLayout {
+  const def =
+    TEMPLATE_DEFINITIONS.find((t) => t.id === templateId) ||
+    TEMPLATE_DEFINITIONS[0];
+  return {
+    mainOrder: [...def.defaultMainOrder],
+    sidebarOrder: [...def.defaultSidebarOrder],
+    hiddenSections: [],
+    accentColor: def.defaultAccent,
+    pageSize: 'letter',
+    density: 'normal',
+  };
+}
+
+export interface LLMSettings {
+  baseUrl: string;
+  model: string;
+  apiKey: string;
+  mockMode: boolean;
+}
+
+export const DEFAULT_LLM_SETTINGS: LLMSettings = {
+  baseUrl: 'http://localhost:11434/v1',
+  model: 'llama3.1',
+  apiKey: '',
+  mockMode: false,
+};
+
+export interface MissingFieldQuestion {
+  id: string;
+  sectionKey: SectionKey;
+  label: string;
+  prompt: string;
+  inputType: 'text' | 'textarea' | 'list';
+  placeholder: string;
+  target:
+    | { kind: 'contact'; field: keyof Omit<ContactData, 'otherLinks'> }
+    | { kind: 'summary' }
+    | { kind: 'experience'; index: number; field: 'company' | 'role' | 'dates' | 'location' | 'bullets' }
+    | { kind: 'projects'; index: number; field: 'name' | 'domain' | 'role' | 'techStack' | 'responsibilities' | 'outcomes' }
+    | { kind: 'education'; index: number; field: 'institution' | 'degree' | 'dates' }
+    | { kind: 'skills_empty' };
+}
+
+export interface CachedResumeRecord {
+  fileHash: string;
+  fileName: string;
+  mimeType: string;
+  fileSize: number;
+  fileBlob: ArrayBuffer;
+  pageCount: number;
+  extractedText: string;
+  rawBlocks: RawSectionBlock[];
+  resumeData: ResumeData;
+  editedSections: SectionKey[];
+  sectionStatuses: Record<SectionKey, SectionProcessState>;
+  selectedTemplate: TemplateId;
+  templateLayout: TemplateLayout;
+  skippedQuestionIds: string[];
+  currentStep: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export const ACCENT_SWATCHES = [
+  { label: 'Slate', value: '#1e293b' },
+  { label: 'Cobalt', value: '#1d4ed8' },
+  { label: 'Teal', value: '#0f766e' },
+  { label: 'Deep Petrol', value: '#0f4c5c' },
+  { label: 'Burgundy', value: '#7f1d1d' },
+  { label: 'Charcoal', value: '#334155' },
+];

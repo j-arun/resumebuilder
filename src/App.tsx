@@ -1,0 +1,500 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  DEFAULT_LLM_SETTINGS,
+  SECTION_ORDER,
+  createEmptyResumeData,
+  createInitialSectionStatuses,
+  getDefaultLayoutForTemplate,
+  type CachedResumeRecord,
+  type LLMSettings,
+  type MissingFieldQuestion,
+  type RawSectionBlock,
+  type ResumeData,
+  type SectionKey,
+  type SectionProcessState,
+  type TemplateId,
+  type TemplateLayout,
+} from '@/src/types/resume';
+import {
+  clearAllCachedResumes,
+  deleteCachedResume,
+  listCachedResumes,
+  loadLLMSettings,
+  saveCachedResume,
+  saveLLMSettings,
+} from '@/src/lib/db';
+import { combineBlocksForSection, splitIntoSectionBlocks } from '@/src/lib/parser';
+import { processSectionWithLLM } from '@/src/lib/llm';
+import { applyQuestionAnswer, detectMissingFields } from '@/src/lib/gapCheck';
+import { TopHeader } from '@/src/components/TopHeader';
+import { WizardStepper } from '@/src/components/WizardStepper';
+import { SettingsModal } from '@/src/components/SettingsModal';
+import { SavedResumesDrawer } from '@/src/components/SavedResumesDrawer';
+import {
+  Step1Upload,
+  type UploadedPayload,
+} from '@/src/components/Step1Upload';
+import { Step2Split } from '@/src/components/Step2Split';
+import { Step3Process } from '@/src/components/Step3Process';
+import { Step4Review } from '@/src/components/Step4Review';
+import { Step5Template } from '@/src/components/Step5Template';
+import { Step6Export } from '@/src/components/Step6Export';
+
+export default function App() {
+  const [settings, setSettings] = useState<LLMSettings>(DEFAULT_LLM_SETTINGS);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [savedOpen, setSavedOpen] = useState(false);
+  const [savedRecords, setSavedRecords] = useState<CachedResumeRecord[]>([]);
+
+  const [currentStep, setCurrentStep] = useState(1);
+  const [maxReachedStep, setMaxReachedStep] = useState(1);
+  const [step4InitialTab, setStep4InitialTab] = useState<'review' | 'gaps'>('review');
+
+  const [activeFileHash, setActiveFileHash] = useState<string | null>(null);
+  const [fileName, setFileName] = useState('');
+  const [mimeType, setMimeType] = useState('');
+  const [fileSize, setFileSize] = useState(0);
+  const [fileBlob, setFileBlob] = useState<ArrayBuffer | null>(null);
+  const [pageCount, setPageCount] = useState(1);
+  const [extractedText, setExtractedText] = useState('');
+  const [usedColumnHeuristic, setUsedColumnHeuristic] = useState(false);
+  const [createdAt, setCreatedAt] = useState<number>(Date.now());
+
+  const [blocks, setBlocks] = useState<RawSectionBlock[]>([]);
+  const [resumeData, setResumeData] = useState<ResumeData>(createEmptyResumeData());
+  const [editedSections, setEditedSections] = useState<SectionKey[]>([]);
+  const [statuses, setStatuses] = useState<Record<SectionKey, SectionProcessState>>(
+    createInitialSectionStatuses()
+  );
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [reprocessingSection, setReprocessingSection] = useState<SectionKey | null>(null);
+
+  const [selectedTemplate, setSelectedTemplate] = useState<TemplateId>('classic');
+  const [layout, setLayout] = useState<TemplateLayout>(
+    getDefaultLayoutForTemplate('classic')
+  );
+  const [skippedQuestionIds, setSkippedQuestionIds] = useState<string[]>([]);
+
+  const persistTimerRef = useRef<number | null>(null);
+
+  const refreshSavedList = useCallback(async () => {
+    try {
+      const list = await listCachedResumes();
+      setSavedRecords(list);
+    } catch {
+      // Ignore IndexedDB unavailability in restricted contexts
+    }
+  }, []);
+
+  useEffect(() => {
+    loadLLMSettings().then(setSettings);
+    refreshSavedList();
+  }, [refreshSavedList]);
+
+  // Persist current resume record in IndexedDB (debounced) whenever work changes
+  useEffect(() => {
+    if (!activeFileHash || !fileBlob) return;
+    if (persistTimerRef.current) {
+      window.clearTimeout(persistTimerRef.current);
+    }
+    persistTimerRef.current = window.setTimeout(async () => {
+      const record: CachedResumeRecord = {
+        fileHash: activeFileHash,
+        fileName,
+        mimeType,
+        fileSize,
+        fileBlob,
+        pageCount,
+        extractedText,
+        rawBlocks: blocks,
+        resumeData,
+        editedSections,
+        sectionStatuses: statuses,
+        selectedTemplate,
+        templateLayout: layout,
+        skippedQuestionIds,
+        currentStep,
+        createdAt,
+        updatedAt: Date.now(),
+      };
+      try {
+        await saveCachedResume(record);
+        await refreshSavedList();
+      } catch {
+        // Ignore quota errors cleanly
+      }
+    }, 280);
+
+    return () => {
+      if (persistTimerRef.current) {
+        window.clearTimeout(persistTimerRef.current);
+      }
+    };
+  }, [
+    activeFileHash,
+    fileName,
+    mimeType,
+    fileSize,
+    fileBlob,
+    pageCount,
+    extractedText,
+    blocks,
+    resumeData,
+    editedSections,
+    statuses,
+    selectedTemplate,
+    layout,
+    skippedQuestionIds,
+    currentStep,
+    createdAt,
+    refreshSavedList,
+  ]);
+
+  const missingQuestions = useMemo(
+    () => detectMissingFields(resumeData, layout),
+    [resumeData, layout]
+  );
+
+  const openQuestions = useMemo(() => {
+    const skipped = new Set(skippedQuestionIds);
+    return missingQuestions.filter((q) => !skipped.has(q.id));
+  }, [missingQuestions, skippedQuestionIds]);
+
+  const goToStep = (step: number) => {
+    setCurrentStep(step);
+    setMaxReachedStep((prev) => Math.max(prev, step));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleSaveSettings = async (next: LLMSettings) => {
+    setSettings(next);
+    await saveLLMSettings(next);
+  };
+
+  const handleFreshUpload = (payload: UploadedPayload) => {
+    const initialBlocks = splitIntoSectionBlocks(payload.extractedText);
+    setActiveFileHash(payload.fileHash);
+    setFileName(payload.fileName);
+    setMimeType(payload.mimeType);
+    setFileSize(payload.fileSize);
+    setFileBlob(payload.fileBlob);
+    setPageCount(payload.pageCount);
+    setExtractedText(payload.extractedText);
+    setUsedColumnHeuristic(payload.usedColumnHeuristic);
+    setCreatedAt(Date.now());
+    setBlocks(initialBlocks);
+    setResumeData(createEmptyResumeData());
+    setEditedSections([]);
+    setStatuses(createInitialSectionStatuses());
+    setSelectedTemplate('classic');
+    setLayout(getDefaultLayoutForTemplate('classic'));
+    setSkippedQuestionIds([]);
+    setStep4InitialTab('review');
+    setMaxReachedStep(2);
+    setCurrentStep(2);
+  };
+
+  const handleLoadCached = (record: CachedResumeRecord) => {
+    setActiveFileHash(record.fileHash);
+    setFileName(record.fileName);
+    setMimeType(record.mimeType);
+    setFileSize(record.fileSize);
+    setFileBlob(record.fileBlob);
+    setPageCount(record.pageCount);
+    setExtractedText(record.extractedText);
+    setUsedColumnHeuristic(false);
+    setCreatedAt(record.createdAt);
+    setBlocks(record.rawBlocks);
+    setResumeData(record.resumeData);
+    setEditedSections(record.editedSections || []);
+    setStatuses(record.sectionStatuses || createInitialSectionStatuses());
+    setSelectedTemplate(record.selectedTemplate || 'classic');
+    setLayout(
+      record.templateLayout ||
+        getDefaultLayoutForTemplate(record.selectedTemplate || 'classic')
+    );
+    setSkippedQuestionIds(record.skippedQuestionIds || []);
+    const targetStep = Math.max(2, Math.min(6, record.currentStep || 2));
+    setMaxReachedStep(Math.max(targetStep, 4));
+    setCurrentStep(targetStep);
+  };
+
+  const runSingleSection = async (key: SectionKey) => {
+    const text = combineBlocksForSection(blocks, key);
+    setStatuses((prev) => ({
+      ...prev,
+      [key]: {
+        ...prev[key],
+        status: 'running',
+        attempts: 1,
+        error: null,
+      },
+    }));
+
+    try {
+      const outcome = await processSectionWithLLM(
+        key,
+        text,
+        settings,
+        (attempt, status) => {
+          setStatuses((prev) => ({
+            ...prev,
+            [key]: {
+              ...prev[key],
+              status,
+              attempts: attempt,
+              error: null,
+            },
+          }));
+        }
+      );
+
+      setResumeData((prev) => ({
+        ...prev,
+        [key]: outcome.data,
+      }));
+      setStatuses((prev) => ({
+        ...prev,
+        [key]: {
+          status: 'done',
+          attempts: outcome.attempts,
+          error: null,
+          rawResponse: outcome.rawResponse,
+          updatedAt: Date.now(),
+        },
+      }));
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setStatuses((prev) => ({
+        ...prev,
+        [key]: {
+          ...prev[key],
+          status: 'error',
+          attempts: Math.max(prev[key].attempts, 2),
+          error: msg,
+          updatedAt: Date.now(),
+        },
+      }));
+    }
+  };
+
+  const runSectionsSequential = async (keys: SectionKey[]) => {
+    setIsProcessing(true);
+    try {
+      for (const key of keys) {
+        await runSingleSection(key);
+      }
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handleRunAll = () => runSectionsSequential(SECTION_ORDER);
+
+  const handleRunFailed = () => {
+    const failed = SECTION_ORDER.filter((k) => statuses[k].status === 'error');
+    if (failed.length > 0) {
+      runSectionsSequential(failed);
+    }
+  };
+
+  const handleReprocessFromReview = async (key: SectionKey) => {
+    setReprocessingSection(key);
+    try {
+      await runSingleSection(key);
+    } finally {
+      setReprocessingSection(null);
+    }
+  };
+
+  const handleUpdateResume = (next: ResumeData, touchedSection?: SectionKey) => {
+    setResumeData(next);
+    if (touchedSection && !editedSections.includes(touchedSection)) {
+      setEditedSections((prev) => [...prev, touchedSection]);
+    }
+  };
+
+  const handleAnswerQuestion = (
+    question: MissingFieldQuestion,
+    answer: string
+  ) => {
+    setResumeData((prev) => applyQuestionAnswer(prev, question, answer));
+    if (!editedSections.includes(question.sectionKey)) {
+      setEditedSections((prev) => [...prev, question.sectionKey]);
+    }
+  };
+
+  const handleSelectTemplate = (templateId: TemplateId) => {
+    setSelectedTemplate(templateId);
+    const nextDefault = getDefaultLayoutForTemplate(templateId);
+    setLayout({
+      ...nextDefault,
+      accentColor: layout.accentColor || nextDefault.accentColor,
+      pageSize: layout.pageSize,
+      density: layout.density,
+    });
+  };
+
+  const handleDeleteSaved = async (hash: string) => {
+    await deleteCachedResume(hash);
+    if (hash === activeFileHash) {
+      setActiveFileHash(null);
+      setFileBlob(null);
+      setCurrentStep(1);
+      setMaxReachedStep(1);
+    }
+    await refreshSavedList();
+  };
+
+  const handleClearAllSaved = async () => {
+    await clearAllCachedResumes();
+    setActiveFileHash(null);
+    setFileBlob(null);
+    setCurrentStep(1);
+    setMaxReachedStep(1);
+    await refreshSavedList();
+  };
+
+  return (
+    <div className="min-h-screen bg-[#f6f7f9] text-slate-900">
+      <TopHeader
+        settings={settings}
+        savedCount={savedRecords.length}
+        onOpenSettings={() => setSettingsOpen(true)}
+        onOpenSaved={() => setSavedOpen(true)}
+        onResetHome={() => setCurrentStep(1)}
+      />
+
+      {activeFileHash && (
+        <WizardStepper
+          currentStep={currentStep}
+          maxReachedStep={maxReachedStep}
+          missingCount={openQuestions.length}
+          onSelectStep={(step) => {
+            if (step === 4) setStep4InitialTab('review');
+            goToStep(step);
+          }}
+        />
+      )}
+
+      <main className="pb-16">
+        {currentStep === 1 && (
+          <Step1Upload
+            settings={settings}
+            onToggleMockMode={(mockMode) =>
+              handleSaveSettings({ ...settings, mockMode })
+            }
+            onOpenSettings={() => setSettingsOpen(true)}
+            onFreshUpload={handleFreshUpload}
+            onLoadCached={handleLoadCached}
+          />
+        )}
+
+        {currentStep === 2 && (
+          <Step2Split
+            fileName={fileName}
+            pageCount={pageCount}
+            usedColumnHeuristic={usedColumnHeuristic}
+            blocks={blocks}
+            onChangeBlocks={setBlocks}
+            onBack={() => goToStep(1)}
+            onContinue={() => goToStep(3)}
+          />
+        )}
+
+        {currentStep === 3 && (
+          <Step3Process
+            blocks={blocks}
+            settings={settings}
+            statuses={statuses}
+            isProcessing={isProcessing}
+            onRunAll={handleRunAll}
+            onRunFailed={handleRunFailed}
+            onRunSection={(key) => {
+              if (!isProcessing) runSectionsSequential([key]);
+            }}
+            onOpenSettings={() => setSettingsOpen(true)}
+            onBack={() => goToStep(2)}
+            onContinue={() => {
+              setStep4InitialTab('review');
+              goToStep(4);
+            }}
+          />
+        )}
+
+        {currentStep === 4 && (
+          <Step4Review
+            blocks={blocks}
+            resumeData={resumeData}
+            questions={missingQuestions}
+            skippedQuestionIds={skippedQuestionIds}
+            initialTab={step4InitialTab}
+            reprocessingSection={reprocessingSection}
+            onUpdateResume={handleUpdateResume}
+            onAnswerQuestion={handleAnswerQuestion}
+            onSkipQuestion={(id) =>
+              setSkippedQuestionIds((prev) =>
+                prev.includes(id) ? prev : [...prev, id]
+              )
+            }
+            onRestoreSkipped={() => setSkippedQuestionIds([])}
+            onReprocessSection={handleReprocessFromReview}
+            onBack={() => goToStep(3)}
+            onContinue={() => goToStep(5)}
+          />
+        )}
+
+        {currentStep === 5 && (
+          <Step5Template
+            resumeData={resumeData}
+            selectedTemplate={selectedTemplate}
+            layout={layout}
+            openQuestions={openQuestions}
+            onSelectTemplate={handleSelectTemplate}
+            onChangeLayout={setLayout}
+            onResetLayout={() =>
+              setLayout(getDefaultLayoutForTemplate(selectedTemplate))
+            }
+            onAnswerMissingClick={() => {
+              setStep4InitialTab('gaps');
+              goToStep(4);
+            }}
+            onBack={() => goToStep(4)}
+            onContinue={() => goToStep(6)}
+          />
+        )}
+
+        {currentStep === 6 && (
+          <Step6Export
+            resumeData={resumeData}
+            selectedTemplate={selectedTemplate}
+            layout={layout}
+            openGapCount={openQuestions.length}
+            onReviewGaps={() => {
+              setStep4InitialTab('gaps');
+              goToStep(4);
+            }}
+            onBack={() => goToStep(5)}
+          />
+        )}
+      </main>
+
+      <SettingsModal
+        open={settingsOpen}
+        settings={settings}
+        onClose={() => setSettingsOpen(false)}
+        onSave={handleSaveSettings}
+      />
+
+      <SavedResumesDrawer
+        open={savedOpen}
+        records={savedRecords}
+        activeFileHash={activeFileHash}
+        onClose={() => setSavedOpen(false)}
+        onLoad={handleLoadCached}
+        onDelete={handleDeleteSaved}
+        onClearAll={handleClearAllSaved}
+      />
+    </div>
+  );
+}

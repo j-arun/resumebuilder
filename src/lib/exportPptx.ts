@@ -1,0 +1,391 @@
+import PptxGenJS from 'pptxgenjs';
+import type { ResumeData, TemplateLayout } from '@/src/types/resume';
+
+function cleanHex(hex: string): string {
+  const c = hex.replace('#', '').trim();
+  return c.length === 6 ? c.toUpperCase() : '1E293B';
+}
+
+function sanitizeFilename(name: string): string {
+  return (
+    name
+      .trim()
+      .replace(/[^a-zA-Z0-9_\- ]+/g, '')
+      .replace(/\s+/g, '_') || 'Resume'
+  );
+}
+
+export async function exportResumeToPptx(
+  resume: ResumeData,
+  layout: TemplateLayout,
+  options: { includeExperienceSlide: boolean } = { includeExperienceSlide: true }
+): Promise<void> {
+  const pptx = new PptxGenJS();
+  pptx.layout = 'LAYOUT_16x9';
+  pptx.author = resume.contact.fullName || 'Local Resume Studio';
+  pptx.title = `${resume.contact.fullName || 'Candidate'} — Profile & Projects`;
+
+  const accent = cleanHex(layout.accentColor);
+  const name = resume.contact.fullName || 'Candidate Profile';
+  const headline = resume.contact.headline || '';
+
+  // Slide 1: Profile Slide
+  const profileSlide = pptx.addSlide();
+  profileSlide.background = { color: 'FFFFFF' };
+
+  // Left vertical accent band
+  profileSlide.addShape(pptx.ShapeType.rect, {
+    x: 0,
+    y: 0,
+    w: 0.22,
+    h: 5.625,
+    fill: { color: accent },
+    line: { color: accent, width: 0 },
+  });
+
+  profileSlide.addText(name, {
+    x: 0.65,
+    y: 0.55,
+    w: 8.8,
+    h: 0.65,
+    fontFace: 'Calibri',
+    fontSize: 32,
+    bold: true,
+    color: '0F172A',
+  });
+
+  if (headline) {
+    profileSlide.addText(headline, {
+      x: 0.65,
+      y: 1.15,
+      w: 8.8,
+      h: 0.38,
+      fontFace: 'Calibri',
+      fontSize: 16,
+      color: accent,
+    });
+  }
+
+  const contactLine = [
+    resume.contact.email,
+    resume.contact.phone,
+    resume.contact.location,
+    resume.contact.linkedin,
+    resume.contact.github,
+    resume.contact.website,
+  ]
+    .filter(Boolean)
+    .join('  ·  ');
+
+  if (contactLine) {
+    profileSlide.addText(contactLine, {
+      x: 0.65,
+      y: 1.56,
+      w: 8.8,
+      h: 0.3,
+      fontFace: 'Calibri',
+      fontSize: 10.5,
+      color: '64748B',
+    });
+  }
+
+  // Divider line
+  profileSlide.addShape(pptx.ShapeType.line, {
+    x: 0.65,
+    y: 1.98,
+    w: 8.7,
+    h: 0,
+    line: { color: 'CBD5E1', width: 1 },
+  });
+
+  // Summary block
+  if (resume.summary.text) {
+    profileSlide.addText('CAREER PROFILE', {
+      x: 0.65,
+      y: 2.18,
+      w: 5.2,
+      h: 0.28,
+      fontFace: 'Calibri',
+      fontSize: 10,
+      bold: true,
+      color: accent,
+    });
+    profileSlide.addText(resume.summary.text, {
+      x: 0.65,
+      y: 2.48,
+      w: 5.2,
+      h: 2.05,
+      fontFace: 'Calibri',
+      fontSize: 12.5,
+      color: '334155',
+      valign: 'top',
+      lineSpacingMultiple: 1.25,
+    });
+  }
+
+  // Core skills column
+  if (resume.skills.groups.length > 0) {
+    profileSlide.addText('CORE SKILLS', {
+      x: 6.2,
+      y: 2.18,
+      w: 3.3,
+      h: 0.28,
+      fontFace: 'Calibri',
+      fontSize: 10,
+      bold: true,
+      color: accent,
+    });
+    const skillText = resume.skills.groups.slice(0, 6).map((g) => ({
+      text: `${g.category}: `,
+      options: { bold: true, color: '0F172A', fontSize: 10.5 },
+    })).flatMap((header, idx) => [
+      header,
+      {
+        text: `${resume.skills.groups[idx].items.join(', ')}\n`,
+        options: { color: '475569', fontSize: 10 },
+      },
+    ]);
+    profileSlide.addText(skillText, {
+      x: 6.2,
+      y: 2.48,
+      w: 3.3,
+      h: 2.35,
+      fontFace: 'Calibri',
+      valign: 'top',
+      lineSpacingMultiple: 1.28,
+    });
+  }
+
+  // Education & Certifications footer strip
+  const eduSummary = resume.education.items
+    .map((e) => [e.degree, e.institution, e.dates].filter(Boolean).join(' · '))
+    .filter(Boolean)
+    .join('   |   ');
+  if (eduSummary) {
+    profileSlide.addText(`Education: ${eduSummary}`, {
+      x: 0.65,
+      y: 4.95,
+      w: 8.8,
+      h: 0.35,
+      fontFace: 'Calibri',
+      fontSize: 10,
+      color: '64748B',
+    });
+  }
+
+  // Optional Slide 2: Experience Overview
+  if (options.includeExperienceSlide && resume.experience.items.length > 0) {
+    const expSlide = pptx.addSlide();
+    expSlide.background = { color: 'F8FAFC' };
+
+    expSlide.addShape(pptx.ShapeType.rect, {
+      x: 0,
+      y: 0,
+      w: 10,
+      h: 0.1,
+      fill: { color: accent },
+      line: { color: accent, width: 0 },
+    });
+
+    expSlide.addText('Experience Highlights', {
+      x: 0.65,
+      y: 0.42,
+      w: 8.7,
+      h: 0.5,
+      fontFace: 'Calibri',
+      fontSize: 24,
+      bold: true,
+      color: '0F172A',
+    });
+
+    const roles = resume.experience.items.slice(0, 4);
+    let y = 1.15;
+    const stepH = Math.min(1.05, 4.0 / Math.max(roles.length, 1));
+    for (const item of roles) {
+      expSlide.addShape(pptx.ShapeType.rect, {
+        x: 0.65,
+        y,
+        w: 8.7,
+        h: stepH - 0.14,
+        fill: { color: 'FFFFFF' },
+        line: { color: 'E2E8F0', width: 0.75 },
+      });
+      expSlide.addText(
+        [item.role, item.company].filter(Boolean).join(' — ') || 'Role',
+        {
+          x: 0.85,
+          y: y + 0.1,
+          w: 5.8,
+          h: 0.3,
+          fontFace: 'Calibri',
+          fontSize: 13,
+          bold: true,
+          color: '0F172A',
+        }
+      );
+      expSlide.addText([item.dates, item.location].filter(Boolean).join(' · '), {
+        x: 6.5,
+        y: y + 0.12,
+        w: 2.65,
+        h: 0.25,
+        fontFace: 'Calibri',
+        fontSize: 9.5,
+        color: '64748B',
+        align: 'right',
+      });
+      if (item.bullets[0]) {
+        expSlide.addText(item.bullets[0], {
+          x: 0.85,
+          y: y + 0.4,
+          w: 8.25,
+          h: stepH - 0.58,
+          fontFace: 'Calibri',
+          fontSize: 10.5,
+          color: '334155',
+          valign: 'top',
+        });
+      }
+      y += stepH;
+    }
+  }
+
+  // Project slides: 1 slide per project
+  resume.projects.items.forEach((proj, idx) => {
+    const slide = pptx.addSlide();
+    slide.background = { color: 'FFFFFF' };
+
+    slide.addShape(pptx.ShapeType.rect, {
+      x: 0,
+      y: 0,
+      w: 10,
+      h: 0.1,
+      fill: { color: accent },
+      line: { color: accent, width: 0 },
+    });
+
+    slide.addText(
+      `PROJECT ${idx + 1}${proj.domain ? `  ·  ${proj.domain.toUpperCase()}` : ''}`,
+      {
+        x: 0.65,
+        y: 0.38,
+        w: 8.7,
+        h: 0.25,
+        fontFace: 'Calibri',
+        fontSize: 9.5,
+        bold: true,
+        color: accent,
+      }
+    );
+
+    slide.addText(proj.name || `Project ${idx + 1}`, {
+      x: 0.65,
+      y: 0.62,
+      w: 8.7,
+      h: 0.52,
+      fontFace: 'Calibri',
+      fontSize: 25,
+      bold: true,
+      color: '0F172A',
+    });
+
+    const metaParts = [
+      proj.role ? `Role: ${proj.role}` : null,
+      proj.techStack.length > 0 ? `Stack: ${proj.techStack.join(', ')}` : null,
+    ].filter(Boolean);
+
+    if (metaParts.length > 0) {
+      slide.addText(metaParts.join('   |   '), {
+        x: 0.65,
+        y: 1.18,
+        w: 8.7,
+        h: 0.32,
+        fontFace: 'Calibri',
+        fontSize: 11,
+        color: '475569',
+      });
+    }
+
+    slide.addShape(pptx.ShapeType.line, {
+      x: 0.65,
+      y: 1.58,
+      w: 8.7,
+      h: 0,
+      line: { color: 'CBD5E1', width: 1 },
+    });
+
+    // Left column: Responsibilities
+    slide.addText('RESPONSIBILITIES & APPROACH', {
+      x: 0.65,
+      y: 1.82,
+      w: 4.55,
+      h: 0.28,
+      fontFace: 'Calibri',
+      fontSize: 10,
+      bold: true,
+      color: accent,
+    });
+    const respText =
+      proj.responsibilities.length > 0
+        ? proj.responsibilities.map((r) => `• ${r}`).join('\n\n')
+        : 'No responsibilities recorded.';
+    slide.addText(respText, {
+      x: 0.65,
+      y: 2.15,
+      w: 4.55,
+      h: 2.8,
+      fontFace: 'Calibri',
+      fontSize: 12,
+      color: '334155',
+      valign: 'top',
+      lineSpacingMultiple: 1.2,
+    });
+
+    // Right column: Outcomes
+    slide.addShape(pptx.ShapeType.rect, {
+      x: 5.55,
+      y: 1.82,
+      w: 3.8,
+      h: 3.1,
+      fill: { color: 'F8FAFC' },
+      line: { color: 'E2E8F0', width: 0.75 },
+    });
+    slide.addText('KEY OUTCOMES', {
+      x: 5.8,
+      y: 2.02,
+      w: 3.3,
+      h: 0.28,
+      fontFace: 'Calibri',
+      fontSize: 10,
+      bold: true,
+      color: accent,
+    });
+    const outText =
+      proj.outcomes.length > 0
+        ? proj.outcomes.map((o) => `• ${o}`).join('\n\n')
+        : 'No measured outcomes recorded.';
+    slide.addText(outText, {
+      x: 5.8,
+      y: 2.35,
+      w: 3.3,
+      h: 2.35,
+      fontFace: 'Calibri',
+      fontSize: 12,
+      color: '0F172A',
+      valign: 'top',
+      lineSpacingMultiple: 1.25,
+    });
+
+    slide.addText(name, {
+      x: 0.65,
+      y: 5.15,
+      w: 4,
+      h: 0.25,
+      fontFace: 'Calibri',
+      fontSize: 9,
+      color: '94A3B8',
+    });
+  });
+
+  const baseName = sanitizeFilename(name);
+  await pptx.writeFile({ fileName: `${baseName}_Portfolio.pptx` });
+}

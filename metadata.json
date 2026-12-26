@@ -1,0 +1,6 @@
+{
+  "name": "Local Resume Studio",
+  "description": "Private, browser-based resume builder wizard powered by your local OpenAI-compatible LLM (Ollama default). Zero cloud AI, bundled fonts, drag-and-drop sections, live templates, and PDF/DOCX/PPTX export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
