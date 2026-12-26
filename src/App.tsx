@@ -5,6 +5,7 @@ import {
   createEmptyResumeData,
   createInitialSectionStatuses,
   getDefaultLayoutForTemplate,
+  getEngineProfiles,
   normalizeTemplateLayout,
   type CachedResumeRecord,
   type LLMSettings,
@@ -38,6 +39,7 @@ import { MOCK_RESUME_DATA } from '@/src/lib/mockData';
 import { TopHeader } from '@/src/components/TopHeader';
 import { WizardStepper } from '@/src/components/WizardStepper';
 import { SettingsModal } from '@/src/components/SettingsModal';
+import { EngineCompareModal } from '@/src/components/EngineCompareModal';
 import { SavedResumesDrawer } from '@/src/components/SavedResumesDrawer';
 import {
   Step1Upload,
@@ -52,6 +54,7 @@ import { Step6Export } from '@/src/components/Step6Export';
 export default function App() {
   const [settings, setSettings] = useState<LLMSettings>(DEFAULT_LLM_SETTINGS);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [compareOpen, setCompareOpen] = useState(false);
   const [savedOpen, setSavedOpen] = useState(false);
   const [savedDrawerTab, setSavedDrawerTab] = useState<'published' | 'drafts'>('published');
   const [savedRecords, setSavedRecords] = useState<CachedResumeRecord[]>([]);
@@ -184,6 +187,46 @@ export default function App() {
   const handleSaveSettings = async (next: LLMSettings) => {
     setSettings(next);
     await saveLLMSettings(next);
+  };
+
+  const handleSelectActiveEngine = async (engineId: string) => {
+    const profiles = getEngineProfiles(settings);
+    const chosen = profiles.find((e) => e.id === engineId);
+    if (!chosen) return;
+    const next: LLMSettings = {
+      ...settings,
+      baseUrl: chosen.baseUrl,
+      model: chosen.model,
+      apiKey: chosen.apiKey,
+      mockMode: chosen.mockMode,
+      activeEngineId: chosen.id,
+      engines: profiles,
+    };
+    setSettings(next);
+    await saveLLMSettings(next);
+  };
+
+  const handleApplyComparedSections = (updates: Partial<ResumeData>) => {
+    setResumeData((prev) => ({
+      ...prev,
+      ...updates,
+    }));
+    const touched = Object.keys(updates) as SectionKey[];
+    setEditedSections((prev) => Array.from(new Set([...prev, ...touched])));
+    setStatuses((prev) => {
+      const next = { ...prev };
+      for (const k of touched) {
+        if (next[k]) {
+          next[k] = {
+            ...next[k],
+            status: 'done',
+            updatedAt: Date.now(),
+            error: null,
+          };
+        }
+      }
+      return next;
+    });
   };
 
   const handleFreshUpload = (payload: UploadedPayload) => {
@@ -563,6 +606,9 @@ export default function App() {
             blocks={blocks}
             statuses={statuses}
             isProcessing={isProcessing}
+            settings={settings}
+            onSelectEngine={handleSelectActiveEngine}
+            onOpenCompare={() => setCompareOpen(true)}
             onRunAll={handleRunAll}
             onRunFailed={handleRunFailed}
             onRunSection={(key) => {
@@ -648,6 +694,17 @@ export default function App() {
         settings={settings}
         onClose={() => setSettingsOpen(false)}
         onSave={handleSaveSettings}
+      />
+
+      <EngineCompareModal
+        key={`${compareOpen}-${settings.engines?.length ?? 1}`}
+        open={compareOpen}
+        settings={settings}
+        blocks={blocks}
+        extractedText={extractedText}
+        onClose={() => setCompareOpen(false)}
+        onOpenSettings={() => setSettingsOpen(true)}
+        onApplySections={handleApplyComparedSections}
       />
 
       <SavedResumesDrawer

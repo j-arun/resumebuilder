@@ -3,6 +3,7 @@ import {
   AlertCircle,
   ArrowRight,
   CheckCircle2,
+  GitCompareArrows,
   Loader2,
   Play,
   RotateCcw,
@@ -10,6 +11,8 @@ import {
 import {
   SECTION_META,
   SECTION_ORDER,
+  getEngineProfiles,
+  type LLMSettings,
   type RawSectionBlock,
   type SectionKey,
   type SectionProcessState,
@@ -20,6 +23,9 @@ interface Step3ProcessProps {
   blocks: RawSectionBlock[];
   statuses: Record<SectionKey, SectionProcessState>;
   isProcessing: boolean;
+  settings?: LLMSettings;
+  onSelectEngine?: (engineId: string) => void;
+  onOpenCompare?: () => void;
   onRunAll: () => void;
   onRunFailed: () => void;
   onRunSection: (key: SectionKey) => void;
@@ -31,6 +37,9 @@ export function Step3Process({
   blocks,
   statuses,
   isProcessing,
+  settings,
+  onSelectEngine,
+  onOpenCompare,
   onRunAll,
   onRunFailed,
   onRunSection,
@@ -38,6 +47,11 @@ export function Step3Process({
   onContinue,
 }: Step3ProcessProps) {
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const engines = settings ? getEngineProfiles(settings) : [];
+  const activeEngineId =
+    settings?.activeEngineId && engines.some((e) => e.id === settings.activeEngineId)
+      ? settings.activeEngineId
+      : engines[0]?.id ?? '';
 
   const hasActiveSection = SECTION_ORDER.some(
     (k) => statuses[k].status === 'running' || statuses[k].status === 'retrying'
@@ -140,7 +154,33 @@ export function Step3Process({
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {engines.length > 0 && onSelectEngine && (
+              <select
+                aria-label="Active private LLM engine"
+                value={activeEngineId}
+                disabled={isProcessing}
+                onChange={(e) => onSelectEngine(e.target.value)}
+                className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 focus:border-slate-900 focus:outline-none disabled:opacity-50"
+              >
+                {engines.map((eng) => (
+                  <option key={eng.id} value={eng.id}>
+                    {eng.label} ({eng.mockMode ? 'Mock' : eng.model})
+                  </option>
+                ))}
+              </select>
+            )}
+            {onOpenCompare && (
+              <button
+                type="button"
+                onClick={onOpenCompare}
+                disabled={isProcessing}
+                className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50"
+              >
+                <GitCompareArrows className="h-3.5 w-3.5 text-slate-600" />
+                <span>Compare Engines</span>
+              </button>
+            )}
             {errorCount > 0 && (
               <button
                 type="button"
