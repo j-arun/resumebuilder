@@ -630,22 +630,11 @@ export function normalizeTemplateLayout(
   };
 }
 
-export interface LLMEngineProfile {
-  id: string;
-  label: string;
-  baseUrl: string;
-  model: string;
-  apiKey: string;
-  mockMode: boolean;
-}
-
 export interface LLMSettings {
   baseUrl: string;
   model: string;
   apiKey: string;
   mockMode: boolean;
-  activeEngineId?: string;
-  engines?: LLMEngineProfile[];
 }
 
 export const DEFAULT_LLM_SETTINGS: LLMSettings = {
@@ -653,44 +642,7 @@ export const DEFAULT_LLM_SETTINGS: LLMSettings = {
   model: 'llama3.1',
   apiKey: '',
   mockMode: false,
-  activeEngineId: 'engine-1',
-  engines: [
-    {
-      id: 'engine-1',
-      label: 'Engine 1 (Primary)',
-      baseUrl: 'http://localhost:11434/v1',
-      model: 'llama3.1',
-      apiKey: '',
-      mockMode: false,
-    },
-  ],
 };
-
-export function getEngineProfiles(settings: LLMSettings): LLMEngineProfile[] {
-  if (Array.isArray(settings.engines) && settings.engines.length > 0) {
-    return settings.engines;
-  }
-  return [
-    {
-      id: 'engine-1',
-      label: 'Engine 1 (Primary)',
-      baseUrl: settings.baseUrl || DEFAULT_LLM_SETTINGS.baseUrl,
-      model: settings.model || DEFAULT_LLM_SETTINGS.model,
-      apiKey: settings.apiKey || '',
-      mockMode: Boolean(settings.mockMode),
-    },
-  ];
-}
-
-export function engineProfileToSettings(profile: LLMEngineProfile): LLMSettings {
-  return {
-    baseUrl: profile.baseUrl,
-    model: profile.model,
-    apiKey: profile.apiKey,
-    mockMode: profile.mockMode,
-    activeEngineId: profile.id,
-  };
-}
 
 export interface MissingFieldQuestion {
   id: string;
