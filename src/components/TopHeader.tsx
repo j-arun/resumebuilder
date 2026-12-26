@@ -14,7 +14,7 @@ export function TopHeader({
   onResetHome,
 }: TopHeaderProps) {
   return (
-    <header className="no-print sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-sm">
+    <header className="no-print sticky top-0 z-30 border-b border-white/70 glass-bar">
       <div className="mx-auto flex h-14 max-w-[1380px] items-center justify-between gap-8 px-6">
         <button
           type="button"
@@ -28,7 +28,7 @@ export function TopHeader({
           <button
             type="button"
             onClick={onOpenSaved}
-            className="inline-flex items-center gap-2 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-2 rounded-lg border border-white/80 bg-white/65 backdrop-blur-md px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-white/90 hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 shadow-sm"
           >
             <FolderOpen className="h-3.5 w-3.5 text-slate-500" />
             <span>Saved ({savedCount})</span>

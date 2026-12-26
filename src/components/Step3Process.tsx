@@ -114,7 +114,7 @@ export function Step3Process({
       </div>
 
       {/* Progress panel */}
-      <div className="mt-6 rounded-lg border border-slate-200 bg-white p-5">
+      <div className="mt-6 rounded-2xl border p-5 glass-panel">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-6 text-sm">
             <div>

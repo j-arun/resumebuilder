@@ -28,7 +28,7 @@ export function WizardStepper({
   onSelectStep,
 }: WizardStepperProps) {
   return (
-    <div className="no-print border-b border-slate-200 bg-white">
+    <div className="no-print border-b border-white/70 glass-soft">
       <div className="mx-auto max-w-[1380px] px-6 py-3 overflow-x-auto">
         <ol className="flex items-center gap-2 min-w-max">
           {WIZARD_STEPS.map((step, idx) => {

@@ -151,9 +151,9 @@ export function ExecutiveDesignWizard({
   );
 
   return (
-    <section className="no-print mb-5 rounded-lg border border-slate-200 bg-white">
+    <section className="no-print mb-5 rounded-2xl border glass-panel overflow-hidden">
       {/* Header strip */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/70 px-4 py-3">
         <div className="min-w-0">
           <h2 className="text-xs font-semibold text-slate-900">
             Executive Layout Wizard
@@ -190,7 +190,7 @@ export function ExecutiveDesignWizard({
       {expanded && (
         <div className="p-4 space-y-4">
           {/* Wizard Stepper Tabs */}
-          <div className="flex flex-wrap items-center gap-1 rounded-lg bg-slate-100 p-1">
+          <div className="flex flex-wrap items-center gap-1 rounded-xl border border-white/70 bg-slate-200/45 p-1 backdrop-blur-md">
             {WIZARD_TABS.map((tab, idx) => {
               const Icon = tab.icon;
               const isActive = tab.id === activeTab;

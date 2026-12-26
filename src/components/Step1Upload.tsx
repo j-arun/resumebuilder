@@ -136,11 +136,11 @@ export function Step1Upload({
       </div>
 
       {/* Single unified box with sliding toggle */}
-      <div className="mt-9 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-        <div className="mx-auto mb-6 grid w-full max-w-sm grid-cols-2 rounded-lg bg-slate-100 p-1 relative">
+      <div className="mt-9 rounded-2xl border p-6 glass-panel">
+        <div className="mx-auto mb-6 grid w-full max-w-sm grid-cols-2 rounded-xl border border-white/70 bg-slate-200/45 p-1 backdrop-blur-md relative">
           <div
             aria-hidden="true"
-            className={`absolute top-1 bottom-1 w-[calc(50%-4px)] rounded-md bg-white shadow-sm transition-transform duration-200 ease-out ${
+            className={`absolute top-1 bottom-1 w-[calc(50%-4px)] rounded-lg bg-white/90 shadow-sm transition-transform duration-200 ease-out ${
               mode === 'upload' ? 'translate-x-1' : 'translate-x-[calc(100%+4px)]'
             }`}
           />
@@ -194,10 +194,10 @@ export function Step1Upload({
                 inputRef.current?.click();
               }
             }}
-            className={`flex min-h-[250px] flex-col items-center justify-center rounded-lg border border-dashed px-6 py-12 text-center transition-colors ${
+            className={`flex min-h-[250px] flex-col items-center justify-center rounded-xl border border-dashed px-6 py-12 text-center transition-colors ${
               dragActive
                 ? 'border-blue-600 bg-blue-50/60'
-                : 'border-slate-300 bg-slate-50/40 hover:border-slate-400 hover:bg-slate-50'
+                : 'border-slate-300/90 bg-white/45 hover:border-slate-400 hover:bg-white/65'
             }`}
           >
             <input
@@ -234,7 +234,7 @@ export function Step1Upload({
             )}
           </div>
         ) : (
-          <div className="flex min-h-[250px] flex-col items-center justify-center rounded-lg border border-slate-200 bg-slate-50/50 px-8 py-10 text-center">
+          <div className="flex min-h-[250px] flex-col items-center justify-center rounded-xl border border-white/75 bg-white/45 px-8 py-10 text-center">
             <div className="flex h-12 w-12 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-700">
               <FileText className="h-5 w-5" />
             </div>

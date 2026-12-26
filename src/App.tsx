@@ -371,7 +371,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f6f7f9] text-slate-900">
+    <div className="min-h-screen text-slate-900">
       <TopHeader
         savedCount={savedRecords.length}
         onOpenSettings={() => setSettingsOpen(true)}

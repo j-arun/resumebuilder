@@ -27,6 +27,7 @@ import {
   SECTION_META,
   getDefaultHybridConfigForTemplate,
   getDefaultSectionStylesForTemplate,
+  shouldUseSeparateProjectsPage,
   type HybridChartSource,
 } from '@/src/types/resume';
 
@@ -385,6 +386,10 @@ export async function exportResumeToDocx(
       : 'Calibri';
   const compact = layout.density === 'compact';
   const hidden = new Set(layout.hiddenSections);
+  const useSeparateProjectsPage = shouldUseSeparateProjectsPage(
+    templateId,
+    layout
+  );
 
   const contactItems = [
     resume.contact.email,
@@ -614,7 +619,7 @@ export async function exportResumeToDocx(
                       shading: isBoardroom
                         ? { type: ShadingType.CLEAR, color: 'auto', fill: accent }
                         : undefined,
-                      margins: { top: 140, bottom: 140, left: 80, right: 180 },
+                      margins: { top: 0, bottom: 0, left: 0, right: 0 },
                       borders: noBorders,
                       children: headerRight,
                     }),
@@ -723,7 +728,13 @@ export async function exportResumeToDocx(
 
     const noUnderline = execStyles.headingStyle !== 'underline';
     for (const key of [...layout.mainOrder, ...layout.sidebarOrder]) {
-      if (hidden.has(key) || !hasContent(resume, key)) continue;
+      if (
+        hidden.has(key) ||
+        (useSeparateProjectsPage && key === 'projects') ||
+        !hasContent(resume, key)
+      ) {
+        continue;
+      }
       children.push(
         ...buildSectionParagraphs(resume, key, accent, font, compact, noUnderline)
       );
@@ -788,11 +799,43 @@ export async function exportResumeToDocx(
     }
 
     for (const key of [...layout.mainOrder, ...layout.sidebarOrder]) {
-      if (hidden.has(key) || !hasContent(resume, key)) continue;
+      if (
+        hidden.has(key) ||
+        (useSeparateProjectsPage && key === 'projects') ||
+        !hasContent(resume, key)
+      ) {
+        continue;
+      }
       children.push(
         ...buildSectionParagraphs(resume, key, accent, font, compact)
       );
     }
+  }
+
+  if (
+    useSeparateProjectsPage &&
+    !hidden.has('projects') &&
+    resume.projects.items.length > 0
+  ) {
+    children.push(
+      new Paragraph({
+        pageBreakBefore: true,
+        spacing: { after: 100 },
+        border: {
+          bottom: { color: accent, size: 12, style: BorderStyle.SINGLE },
+        },
+        children: [
+          new TextRun({
+            text: `SELECTED PROJECT PORTFOLIO — ${(resume.contact.fullName || 'RESUME').toUpperCase()}`,
+            bold: true,
+            font,
+            size: 26,
+            color: accent,
+          }),
+        ],
+      }),
+      ...buildSectionParagraphs(resume, 'projects', accent, font, compact, true)
+    );
   }
 
   const doc = new Document({

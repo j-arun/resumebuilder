@@ -3,8 +3,10 @@ import {
   AlertCircle,
   ArrowRight,
   Camera,
+  ClipboardPaste,
   Eye,
   EyeOff,
+  FolderKanban,
   GripVertical,
   Plus,
   RotateCcw,
@@ -16,6 +18,7 @@ import {
   TEMPLATE_DEFINITIONS,
   getDefaultHybridConfigForTemplate,
   getDefaultSectionStylesForTemplate,
+  shouldUseSeparateProjectsPage,
   type ExecutiveHybridConfig,
   type ExecutiveSectionStyles,
   type MissingFieldQuestion,
@@ -30,6 +33,7 @@ import {
   processProfilePhotoFile,
 } from '@/src/lib/analytics';
 import { ExecutiveDesignWizard } from '@/src/components/ExecutiveDesignWizard';
+import { ProjectsManagerModal } from '@/src/components/ProjectsManagerModal';
 import { ResumePreviewSheet } from '@/src/components/ResumePreviewSheet';
 
 interface Step5TemplateProps {
@@ -67,6 +71,8 @@ export function Step5Template({
   const [newSkillName, setNewSkillName] = useState('');
   const [newSkillYears, setNewSkillYears] = useState('4');
   const [newSkillPct, setNewSkillPct] = useState('');
+  const [projectsModalOpen, setProjectsModalOpen] = useState(false);
+  const [projectsModalTab, setProjectsModalTab] = useState<'manage' | 'paste'>('manage');
 
   const isTwoCol = selectedTemplate === 'modern';
   const activeTplDef = TEMPLATE_DEFINITIONS.find((t) => t.id === selectedTemplate);
@@ -81,6 +87,10 @@ export function Step5Template({
     layout.hybridConfig ?? getDefaultHybridConfigForTemplate(selectedTemplate);
   const sectionStyles: ExecutiveSectionStyles =
     layout.sectionStyles ?? getDefaultSectionStylesForTemplate(selectedTemplate);
+  const useSeparateProjectsPage = shouldUseSeparateProjectsPage(
+    selectedTemplate,
+    layout
+  );
 
   const detectedExp = computeExperienceBreakdown(
     resumeData.experience.items,
@@ -392,7 +402,7 @@ export function Step5Template({
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[310px_1fr] items-start">
         {/* Controls sidebar */}
-        <aside className="no-print space-y-6 rounded-lg border border-slate-200 bg-white p-5">
+        <aside className="no-print space-y-6 rounded-2xl border p-5 glass-panel">
           <input
             ref={photoInputRef}
             type="file"
@@ -635,6 +645,65 @@ export function Step5Template({
             </div>
           )}
 
+          {/* Dedicated Project Portfolio (Page 3) controls */}
+          <div className="border-t border-slate-100 pt-5 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-900">
+                <FolderKanban className="h-3.5 w-3.5 text-slate-600" />
+                <span>Project Portfolio (Page 3)</span>
+              </h2>
+            </div>
+            <label className="flex items-start gap-2 text-[11px] leading-snug text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={useSeparateProjectsPage}
+                onChange={(e) =>
+                  onChangeLayout({
+                    ...layout,
+                    separateProjectsPage: e.target.checked,
+                  })
+                }
+                className="mt-0.5 rounded border-slate-300 text-slate-900 focus:ring-slate-900"
+              />
+              <span>
+                Place projects, domains &amp; summaries on a dedicated final page (Page 3).
+              </span>
+            </label>
+            <p className="text-[11px] text-slate-500 tabular-nums">
+              {resumeData.projects.items.length}{' '}
+              {resumeData.projects.items.length === 1 ? 'project' : 'projects'}
+              {detectedDomainsCount > 0
+                ? ` across ${detectedDomainsCount} ${
+                    detectedDomainsCount === 1 ? 'domain' : 'domains'
+                  }`
+                : ''}
+            </p>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setProjectsModalTab('manage');
+                  setProjectsModalOpen(true);
+                }}
+                className="inline-flex flex-1 items-center justify-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-800 hover:bg-slate-50"
+              >
+                <Plus className="h-3 w-3" />
+                <span>Add / Edit</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setProjectsModalTab('paste');
+                  setProjectsModalOpen(true);
+                }}
+                className="inline-flex flex-1 items-center justify-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-800 hover:bg-slate-50"
+              >
+                <ClipboardPaste className="h-3 w-3" />
+                <span>Paste List</span>
+              </button>
+            </div>
+          </div>
+
           <div className="border-t border-slate-100 pt-5 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-xs font-semibold text-slate-900">
@@ -765,10 +834,28 @@ export function Step5Template({
             onRequestPhotoUpload={
               supportsExecVisual ? () => photoInputRef.current?.click() : undefined
             }
+            onRequestManageProjects={() => {
+              setProjectsModalTab('paste');
+              setProjectsModalOpen(true);
+            }}
             onMoveSection={moveSection}
           />
         </div>
       </div>
+
+      <ProjectsManagerModal
+        key={`${projectsModalOpen ? 'open' : 'closed'}-${projectsModalTab}`}
+        open={projectsModalOpen}
+        initialTab={projectsModalTab}
+        projects={resumeData.projects.items}
+        onClose={() => setProjectsModalOpen(false)}
+        onSaveProjects={(nextProjects) =>
+          onUpdateResume({
+            ...resumeData,
+            projects: { items: nextProjects },
+          })
+        }
+      />
     </div>
   );
 }

@@ -15,6 +15,7 @@ import {
   SECTION_META,
   getDefaultHybridConfigForTemplate,
   getDefaultSectionStylesForTemplate,
+  shouldUseSeparateProjectsPage,
   type HybridChartSource,
   type HybridChartType,
   type ResumeData,
@@ -52,6 +53,7 @@ interface ResumePreviewSheetProps {
   layout: TemplateLayout;
   interactiveDrag?: boolean;
   onRequestPhotoUpload?: () => void;
+  onRequestManageProjects?: () => void;
   onMoveSection?: (
     sourceKey: SectionKey,
     targetZone: 'main' | 'sidebar',
@@ -110,6 +112,7 @@ export function ResumePreviewSheet({
   layout,
   interactiveDrag = false,
   onRequestPhotoUpload,
+  onRequestManageProjects,
   onMoveSection,
 }: ResumePreviewSheetProps) {
   const [draggingKey, setDraggingKey] = useState<SectionKey | null>(null);
@@ -214,6 +217,10 @@ export function ResumePreviewSheet({
     layout.hybridConfig ?? getDefaultHybridConfigForTemplate(templateId);
   const styles =
     layout.sectionStyles ?? getDefaultSectionStylesForTemplate(templateId);
+  const useSeparateProjectsPage = shouldUseSeparateProjectsPage(
+    templateId,
+    layout
+  );
 
   const expBreakdown = isAnyExecVisual
     ? computeExperienceBreakdown(resumeData.experience.items, accent)
@@ -1066,7 +1073,13 @@ export function ResumePreviewSheet({
     key: SectionKey,
     zone: 'main' | 'sidebar'
   ) => {
-    if (hidden.has(key) || !sectionHasData(resumeData, key)) return null;
+    if (
+      hidden.has(key) ||
+      (useSeparateProjectsPage && key === 'projects') ||
+      !sectionHasData(resumeData, key)
+    ) {
+      return null;
+    }
     const isBeingDragged = draggingKey === key;
     const isOver = dragOverKey === key;
 
@@ -1172,6 +1185,7 @@ export function ResumePreviewSheet({
     layout.pageSize === 'a4' ? 'max-w-[794px]' : 'max-w-[816px]';
 
   return (
+    <>
     <article
       className={`print-only-sheet mx-auto w-full ${pageWidthClass} bg-white text-slate-900 border border-slate-200 resume-paper-shadow ${
         isSerif ? 'font-serif' : 'font-sans'
@@ -1300,12 +1314,12 @@ export function ResumePreviewSheet({
         </div>
       ) : isExecHybrid || isExecBoardroom ? (
         <div className="min-h-[960px]">
-          {/* Deep executive banner with right-hand portrait */}
+          {/* Deep executive banner with flush borderless right-hand portrait */}
           <header
-            className="flex items-center justify-between gap-6 px-9 py-4.5 text-white"
+            className="flex items-stretch justify-between text-white overflow-hidden"
             style={{ backgroundColor: accent }}
           >
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1 px-9 py-4 flex flex-col justify-center">
               <h1 className="text-[28px] font-bold leading-tight tracking-tight text-white">
                 {resumeData.contact.fullName || 'Your Name'}
               </h1>
@@ -1322,6 +1336,7 @@ export function ResumePreviewSheet({
               accentColor={accent}
               size="lg"
               darkSurface
+              flush
               interactiveUpload={Boolean(onRequestPhotoUpload)}
               onUploadClick={onRequestPhotoUpload}
             />
@@ -1371,14 +1386,14 @@ export function ResumePreviewSheet({
           </div>
         </div>
       ) : isExecVisual ? (
-        <div className={`min-h-[960px] ${densityCls.pad} pt-6`}>
-          {/* Executive Brief masthead with right-hand portrait */}
+        <div className={`min-h-[960px] ${densityCls.pad} pt-0`}>
+          {/* Executive Brief masthead with flush borderless right-hand portrait */}
           <header
-            className="flex items-center justify-between gap-6 border-b pb-5 mb-5"
+            className="flex items-stretch justify-between gap-4 border-b mb-5"
             style={{ borderColor: '#e2e8f0' }}
           >
-            <div className="min-w-0 flex-1">
-              <h1 className="text-3xl font-bold tracking-tight text-slate-900">
+            <div className="min-w-0 flex-1 pt-5 pb-4 flex flex-col justify-center">
+              <h1 className="text-3xl font-bold leading-tight tracking-tight text-slate-900">
                 {resumeData.contact.fullName || 'Your Name'}
               </h1>
               {resumeData.contact.headline && (
@@ -1396,6 +1411,7 @@ export function ResumePreviewSheet({
               fullName={resumeData.contact.fullName}
               accentColor={accent}
               size="lg"
+              flush
               interactiveUpload={Boolean(onRequestPhotoUpload)}
               onUploadClick={onRequestPhotoUpload}
             />
@@ -1450,5 +1466,199 @@ export function ResumePreviewSheet({
         </div>
       )}
     </article>
+
+    {/* Dedicated Page 3: Project Portfolio */}
+    {useSeparateProjectsPage &&
+      !hidden.has('projects') &&
+      (resumeData.projects.items.length > 0 || interactiveDrag) && (() => {
+        const projects = resumeData.projects.items;
+        const domainCounts = new Map<string, number>();
+        for (const p of projects) {
+          const d = (p.domain || '').trim();
+          if (d) domainCounts.set(d, (domainCounts.get(d) ?? 0) + 1);
+        }
+        const domainEntries = Array.from(domainCounts.entries()).sort(
+          (a, b) => b[1] - a[1]
+        );
+
+        return (
+          <div className="mt-6 print:mt-0 print:break-before-page">
+            <div className="no-print mx-auto mb-2 flex max-w-[816px] items-center justify-between px-1 text-[11px] font-medium text-slate-500">
+              <span>PAGE 3 · PROJECT PORTFOLIO APPENDIX</span>
+              {onRequestManageProjects && (
+                <button
+                  type="button"
+                  onClick={onRequestManageProjects}
+                  className="text-blue-700 hover:text-blue-800"
+                >
+                  Add or paste projects
+                </button>
+              )}
+            </div>
+
+            <article
+              className={`print-only-sheet mx-auto w-full ${pageWidthClass} bg-white text-slate-900 border border-slate-200 resume-paper-shadow ${
+                isSerif ? 'font-serif' : 'font-sans'
+              } overflow-hidden print:overflow-visible`}
+            >
+              {/* Matching compact portfolio header */}
+              <header
+                className="flex items-center justify-between gap-4 px-9 py-4 text-white"
+                style={{ backgroundColor: accent }}
+              >
+                <div>
+                  <p className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-white/75">
+                    Selected Project Portfolio
+                  </p>
+                  <h2 className="mt-0.5 text-xl font-bold tracking-tight text-white">
+                    {resumeData.contact.fullName || 'Your Name'}
+                  </h2>
+                  {resumeData.contact.headline && (
+                    <p className="text-[11px] text-white/80">
+                      {resumeData.contact.headline}
+                    </p>
+                  )}
+                </div>
+                <div className="text-right text-[11px] text-white/85 tabular-nums shrink-0">
+                  <p className="text-lg font-bold leading-none text-white">
+                    {projects.length}
+                  </p>
+                  <p className="mt-0.5 text-[9.5px] uppercase tracking-wider text-white/70">
+                    {projects.length === 1 ? 'Project' : 'Projects'}
+                    {domainEntries.length > 0
+                      ? ` · ${domainEntries.length} ${
+                          domainEntries.length === 1 ? 'Domain' : 'Domains'
+                        }`
+                      : ''}
+                  </p>
+                </div>
+              </header>
+
+              {/* Domain breakdown strip */}
+              {domainEntries.length > 0 && (
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 border-b border-slate-200 bg-slate-50/90 px-9 py-2.5 text-[10.5px]">
+                  <span className="text-[9.5px] font-semibold uppercase tracking-wider text-slate-500">
+                    Domains Covered:
+                  </span>
+                  {domainEntries.map(([domain, count]) => (
+                    <span
+                      key={domain}
+                      className="inline-flex items-center gap-1.5 text-slate-800"
+                    >
+                      <span
+                        className="h-1.5 w-1.5 rounded-full"
+                        style={{ backgroundColor: accent }}
+                      />
+                      <span className="font-medium">{domain}</span>
+                      <span className="text-slate-500 tabular-nums">
+                        ({count})
+                      </span>
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              <div className={`${densityCls.pad} pt-6 space-y-4`}>
+                {projects.length === 0 ? (
+                  <div className="no-print rounded-lg border border-dashed border-slate-300 bg-slate-50 p-10 text-center">
+                    <FolderKanban className="mx-auto h-6 w-6 text-slate-400" />
+                    <p className="mt-2 text-sm font-semibold text-slate-800">
+                      Add projects for Page 3
+                    </p>
+                    <p className="mx-auto mt-1 max-w-md text-xs text-slate-500">
+                      Bring in projects from your resume or paste a separate list with domains, summaries, outcomes, and tech stack.
+                    </p>
+                    {onRequestManageProjects && (
+                      <button
+                        type="button"
+                        onClick={onRequestManageProjects}
+                        className="mt-4 rounded-md bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-800"
+                      >
+                        Add or paste project list
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  projects.map((proj, idx) => (
+                    <section
+                      key={`${proj.name ?? 'portfolio'}-${idx}`}
+                      className="break-inside-avoid rounded-md border border-slate-200 bg-white overflow-hidden"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 bg-slate-50/75 px-4 py-2.5">
+                        <div className="min-w-0">
+                          <h3 className="text-[13px] font-bold text-slate-900">
+                            {proj.name || `Project ${idx + 1}`}
+                          </h3>
+                          {proj.role && (
+                            <p className="text-[10.5px] font-medium text-slate-600">
+                              {proj.role}
+                            </p>
+                          )}
+                        </div>
+                        {proj.domain && (
+                          <span
+                            className="shrink-0 rounded border px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-wide"
+                            style={{
+                              color: accent,
+                              borderColor: `${accent}40`,
+                              backgroundColor: `${accent}0d`,
+                            }}
+                          >
+                            {proj.domain}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="px-4 py-3 space-y-2.5">
+                        {proj.responsibilities.length > 0 && (
+                          <div>
+                            <p className="text-[9.5px] font-semibold uppercase tracking-wider text-slate-500">
+                              Project Summary &amp; Scope
+                            </p>
+                            <ul className="mt-1 space-y-1 text-[11px] leading-relaxed text-slate-700 list-disc pl-4">
+                              {proj.responsibilities.map((r, i) => (
+                                <li key={i}>{r}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+
+                        {proj.outcomes.length > 0 && (
+                          <div
+                            className="border-l-2 bg-slate-50/80 pl-3 pr-2.5 py-1.5"
+                            style={{ borderColor: accent }}
+                          >
+                            <p
+                              className="text-[9.5px] font-semibold uppercase tracking-wider"
+                              style={{ color: accent }}
+                            >
+                              Key Outcomes
+                            </p>
+                            <ul className="mt-0.5 space-y-0.5 text-[11px] leading-relaxed text-slate-800">
+                              {proj.outcomes.map((o, i) => (
+                                <li key={i}>{o}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+
+                        {proj.techStack.length > 0 && (
+                          <p className="pt-0.5 text-[10.5px] text-slate-600">
+                            <span className="font-semibold text-slate-800">
+                              Technologies:{' '}
+                            </span>
+                            {proj.techStack.join('  ·  ')}
+                          </p>
+                        )}
+                      </div>
+                    </section>
+                  ))
+                )}
+              </div>
+            </article>
+          </div>
+        );
+      })()}
+  </>
   );
 }

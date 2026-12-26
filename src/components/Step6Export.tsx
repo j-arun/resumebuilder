@@ -150,7 +150,7 @@ export function Step6Export({
       <div className="mt-6 grid gap-6 lg:grid-cols-[330px_1fr] items-start">
         <aside className="no-print space-y-4">
           {/* PDF Card */}
-          <div className="rounded-lg border border-slate-200 bg-white p-5 space-y-3">
+          <div className="rounded-2xl border p-5 space-y-3 glass-panel">
             <div>
               <h2 className="text-sm font-semibold text-slate-900">
                 PDF (Selectable Text)
@@ -185,7 +185,7 @@ export function Step6Export({
           </div>
 
           {/* DOCX Card */}
-          <div className="rounded-lg border border-slate-200 bg-white p-5 space-y-3">
+          <div className="rounded-2xl border p-5 space-y-3 glass-panel">
             <div>
               <h2 className="text-sm font-semibold text-slate-900">
                 Word Document (.docx)
@@ -210,7 +210,7 @@ export function Step6Export({
           </div>
 
           {/* PPTX Card */}
-          <div className="rounded-lg border border-slate-200 bg-white p-5 space-y-3">
+          <div className="rounded-2xl border p-5 space-y-3 glass-panel">
             <div>
               <h2 className="text-sm font-semibold text-slate-900">
                 Slide Deck (.pptx)
@@ -247,7 +247,7 @@ export function Step6Export({
           <button
             type="button"
             onClick={handleJsonBackup}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-md border border-slate-200 bg-white px-4 py-2.5 text-xs font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-white/80 bg-white/55 backdrop-blur-md px-4 py-2.5 text-xs font-medium text-slate-600 hover:bg-white/80 hover:text-slate-900 shadow-sm transition-colors"
           >
             <FileJson className="h-3.5 w-3.5" />
             <span>Export Structured JSON</span>

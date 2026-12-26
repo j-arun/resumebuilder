@@ -9,6 +9,7 @@ import {
   SECTION_META,
   getDefaultHybridConfigForTemplate,
   getDefaultSectionStylesForTemplate,
+  shouldUseSeparateProjectsPage,
   type ExecutiveSectionStyles,
   type HybridChartSource,
   type HybridChartType,
@@ -221,6 +222,10 @@ export function exportResumeToPdf(
   const isSerif = templateId === 'classic' || templateId === 'executive';
   const baseFont: 'times' | 'helvetica' = isSerif ? 'times' : 'helvetica';
   const hidden = new Set(layout.hiddenSections);
+  const useSeparateProjectsPage = shouldUseSeparateProjectsPage(
+    templateId,
+    layout
+  );
 
   const drawWrapped = (
     text: string,
@@ -1326,7 +1331,7 @@ export function exportResumeToPdf(
       doc.setFillColor(ar, ag, ab);
       doc.rect(0, 0, pageWidth, bannerH, 'F');
 
-      const textMaxW = resume.photoDataUrl ? contentW - 84 : contentW;
+      const textMaxW = resume.photoDataUrl ? contentW - (bannerH - marginX) - 18 : contentW;
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(22 * fontScale);
       doc.setTextColor(255, 255, 255);
@@ -1346,10 +1351,10 @@ export function exportResumeToPdf(
           doc.addImage(
             resume.photoDataUrl,
             'JPEG',
-            pageWidth - marginX - 64,
-            14,
-            64,
-            64
+            pageWidth - bannerH,
+            0,
+            bannerH,
+            bannerH
           );
         } catch {
           // Ignore malformed image data gracefully
@@ -1413,22 +1418,23 @@ export function exportResumeToPdf(
         'helvetica'
       );
 
+      const ruleY = Math.max(contactBottom + 2, 84);
       if (resume.photoDataUrl) {
         try {
+          const photoH = ruleY - 5;
           doc.addImage(
             resume.photoDataUrl,
             'JPEG',
-            pageWidth - marginX - 62,
-            13,
-            62,
-            62
+            pageWidth - marginX - photoH,
+            5,
+            photoH,
+            photoH
           );
         } catch {
           // Ignore malformed image data gracefully
         }
       }
 
-      const ruleY = Math.max(contactBottom + 2, 84);
       doc.setDrawColor(226, 232, 240);
       doc.setLineWidth(0.8);
       doc.line(marginX, ruleY, pageWidth - marginX, ruleY);
@@ -1684,7 +1690,13 @@ export function exportResumeToPdf(
 
     const ordered = [...layout.mainOrder, ...layout.sidebarOrder];
     for (const key of ordered) {
-      if (hidden.has(key) || !hasSectionContent(resume, key)) continue;
+      if (
+        hidden.has(key) ||
+        (useSeparateProjectsPage && key === 'projects') ||
+        !hasSectionContent(resume, key)
+      ) {
+        continue;
+      }
       y = renderSectionContent(
         key,
         marginX,
@@ -1820,7 +1832,13 @@ export function exportResumeToPdf(
 
     const ordered = [...layout.mainOrder, ...layout.sidebarOrder];
     for (const key of ordered) {
-      if (hidden.has(key) || !hasSectionContent(resume, key)) continue;
+      if (
+        hidden.has(key) ||
+        (useSeparateProjectsPage && key === 'projects') ||
+        !hasSectionContent(resume, key)
+      ) {
+        continue;
+      }
       y = renderSectionContent(
         key,
         marginX,
@@ -1829,6 +1847,235 @@ export function exportResumeToPdf(
         ensureSpace,
         headingStyle
       );
+    }
+  }
+
+  // Dedicated Project Portfolio page (Page 3)
+  if (
+    useSeparateProjectsPage &&
+    !hidden.has('projects') &&
+    resume.projects.items.length > 0
+  ) {
+    const projects = resume.projects.items;
+    const pMarginX = 40;
+    const pContentW = pageWidth - pMarginX * 2;
+    const pBottom = 38;
+
+    const domainCounts = new Map<string, number>();
+    for (const p of projects) {
+      const d = (p.domain || '').trim();
+      if (d) domainCounts.set(d, (domainCounts.get(d) ?? 0) + 1);
+    }
+    const domainEntries = Array.from(domainCounts.entries()).sort(
+      (a, b) => b[1] - a[1]
+    );
+
+    const drawPortfolioHeader = (): number => {
+      const hdrH = 66;
+      doc.setFillColor(ar, ag, ab);
+      doc.rect(0, 0, pageWidth, hdrH, 'F');
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.5);
+      doc.setTextColor(219, 228, 239);
+      doc.text('SELECTED PROJECT PORTFOLIO', pMarginX, 20);
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(16.5);
+      doc.setTextColor(255, 255, 255);
+      doc.text(resume.contact.fullName || 'Your Name', pMarginX, 39);
+
+      if (resume.contact.headline) {
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8.8);
+        doc.setTextColor(226, 232, 240);
+        doc.text(resume.contact.headline, pMarginX, 53);
+      }
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(15);
+      doc.setTextColor(255, 255, 255);
+      doc.text(String(projects.length), pageWidth - pMarginX, 36, {
+        align: 'right',
+      });
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.2);
+      doc.setTextColor(219, 228, 239);
+      const countLbl = `${projects.length === 1 ? 'PROJECT' : 'PROJECTS'}${
+        domainEntries.length > 0
+          ? ` · ${domainEntries.length} ${
+              domainEntries.length === 1 ? 'DOMAIN' : 'DOMAINS'
+            }`
+          : ''
+      }`;
+      doc.text(countLbl, pageWidth - pMarginX, 49, { align: 'right' });
+
+      return hdrH;
+    };
+
+    doc.addPage();
+    let py = drawPortfolioHeader();
+
+    if (domainEntries.length > 0) {
+      doc.setFillColor(248, 250, 252);
+      doc.rect(0, py, pageWidth, 26, 'F');
+      doc.setDrawColor(226, 232, 240);
+      doc.setLineWidth(0.7);
+      doc.line(0, py + 26, pageWidth, py + 26);
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7);
+      doc.setTextColor(100, 116, 139);
+      const domLabel = 'DOMAINS COVERED:  ';
+      doc.text(domLabel, pMarginX, py + 15.5);
+      const domStr = domainEntries.map(([d, c]) => `${d} (${c})`).join('   ·   ');
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.6);
+      doc.setTextColor(30, 41, 59);
+      const domX = pMarginX + doc.getTextWidth(domLabel) + 4;
+      doc.text(domStr, domX, py + 15.5, { maxWidth: pageWidth - pMarginX - domX });
+
+      py += 40;
+    } else {
+      py += 18;
+    }
+
+    for (let idx = 0; idx < projects.length; idx++) {
+      const proj = projects[idx];
+      const pad = 11;
+      const innerW = pContentW - pad * 2;
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.8);
+      const respLinesList = proj.responsibilities.map(
+        (r) => doc.splitTextToSize(`•  ${r}`, innerW) as string[]
+      );
+      const respLinesCount = respLinesList.reduce((acc, ls) => acc + ls.length, 0);
+
+      const outLinesList = proj.outcomes.map(
+        (o) => doc.splitTextToSize(o, innerW - 12) as string[]
+      );
+      const outLinesCount = outLinesList.reduce((acc, ls) => acc + ls.length, 0);
+
+      const techStr = proj.techStack.length
+        ? `Technologies:  ${proj.techStack.join('  ·  ')}`
+        : '';
+      const techLines = techStr
+        ? (doc.splitTextToSize(techStr, innerW) as string[])
+        : [];
+
+      const headerH = proj.role ? 33 : 24;
+      const bodyH =
+        (respLinesCount > 0 ? 15 + respLinesCount * 11.5 : 0) +
+        (outLinesCount > 0 ? 20 + outLinesCount * 11.5 : 0) +
+        (techLines.length > 0 ? 9 + techLines.length * 10.5 : 0) +
+        14;
+      const cardH = headerH + bodyH;
+
+      if (py + cardH > pageHeight - pBottom) {
+        doc.addPage();
+        py = drawPortfolioHeader() + 18;
+      }
+
+      // Card outline
+      doc.setFillColor(255, 255, 255);
+      doc.setDrawColor(226, 232, 240);
+      doc.setLineWidth(0.8);
+      doc.roundedRect(pMarginX, py, pContentW, cardH, 3, 3, 'FD');
+
+      // Card header strip
+      doc.setFillColor(248, 250, 252);
+      doc.roundedRect(pMarginX + 0.4, py + 0.4, pContentW - 0.8, headerH, 2.5, 2.5, 'F');
+      doc.setDrawColor(226, 232, 240);
+      doc.setLineWidth(0.6);
+      doc.line(pMarginX, py + headerH, pMarginX + pContentW, py + headerH);
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(10.5);
+      doc.setTextColor(15, 23, 42);
+      doc.text(proj.name || `Project ${idx + 1}`, pMarginX + pad, py + 15);
+
+      if (proj.role) {
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8.2);
+        doc.setTextColor(71, 85, 105);
+        doc.text(proj.role, pMarginX + pad, py + 26.5);
+      }
+
+      if (proj.domain) {
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(7.1);
+        const dText = proj.domain.toUpperCase();
+        const dW = doc.getTextWidth(dText) + 12;
+        const dX = pMarginX + pContentW - pad - dW;
+        const tagFill = mixWithWhite([ar, ag, ab], 0.92);
+        const tagBorder = mixWithWhite([ar, ag, ab], 0.72);
+        doc.setFillColor(tagFill[0], tagFill[1], tagFill[2]);
+        doc.setDrawColor(tagBorder[0], tagBorder[1], tagBorder[2]);
+        doc.setLineWidth(0.6);
+        doc.roundedRect(dX, py + 7.5, dW, 13, 2, 2, 'FD');
+        doc.setTextColor(ar, ag, ab);
+        doc.text(dText, dX + 6, py + 16.3);
+      }
+
+      let cy = py + headerH + 14;
+
+      if (respLinesCount > 0) {
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(7.1);
+        doc.setTextColor(100, 116, 139);
+        doc.text('PROJECT SUMMARY & SCOPE', pMarginX + pad, cy);
+        cy += 11.5;
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8.6);
+        doc.setTextColor(51, 65, 85);
+        for (const lines of respLinesList) {
+          for (const line of lines) {
+            doc.text(line, pMarginX + pad, cy);
+            cy += 11.5;
+          }
+        }
+        cy += 3;
+      }
+
+      if (outLinesCount > 0) {
+        const outBoxH = 14 + outLinesCount * 11.5;
+        const outTop = cy - 6;
+        doc.setFillColor(248, 250, 252);
+        doc.rect(pMarginX + pad, outTop, innerW, outBoxH, 'F');
+        doc.setFillColor(ar, ag, ab);
+        doc.rect(pMarginX + pad, outTop, 2.2, outBoxH, 'F');
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(7.1);
+        doc.setTextColor(ar, ag, ab);
+        doc.text('KEY OUTCOMES', pMarginX + pad + 8, outTop + 10.5);
+
+        let oy = outTop + 21;
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8.5);
+        doc.setTextColor(15, 23, 42);
+        for (const lines of outLinesList) {
+          for (const line of lines) {
+            doc.text(line, pMarginX + pad + 8, oy);
+            oy += 11.5;
+          }
+        }
+        cy = outTop + outBoxH + 10;
+      }
+
+      if (techLines.length > 0) {
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8);
+        doc.setTextColor(71, 85, 105);
+        for (const tl of techLines) {
+          doc.text(tl, pMarginX + pad, cy);
+          cy += 10.5;
+        }
+      }
+
+      py += cardH + 14;
     }
   }
 

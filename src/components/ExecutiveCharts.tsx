@@ -7,6 +7,7 @@ interface ProfilePhotoFrameProps {
   accentColor: string;
   size?: 'md' | 'lg';
   darkSurface?: boolean;
+  flush?: boolean;
   interactiveUpload?: boolean;
   onUploadClick?: () => void;
 }
@@ -17,25 +18,43 @@ export function ProfilePhotoFrame({
   accentColor,
   size = 'md',
   darkSurface = false,
+  flush = false,
   interactiveUpload = false,
   onUploadClick,
 }: ProfilePhotoFrameProps) {
-  const dim = size === 'lg' ? 'h-28 w-28' : 'h-24 w-24';
+  const dim = flush
+    ? size === 'lg'
+      ? 'self-stretch w-[112px] min-h-[104px]'
+      : 'self-stretch w-[96px] min-h-[92px]'
+    : size === 'lg'
+      ? 'h-28 w-28'
+      : 'h-24 w-24';
 
   if (photoDataUrl) {
     return (
       <div
-        className={`relative shrink-0 overflow-hidden rounded-md ${dim} ${
-          darkSurface
-            ? 'ring-2 ring-white/25'
-            : 'border border-slate-200'
+        className={`relative shrink-0 overflow-hidden ${dim} ${
+          flush
+            ? 'rounded-none border-0 ring-0'
+            : darkSurface
+              ? 'rounded-md'
+              : 'rounded-md'
         }`}
       >
         <img
           src={photoDataUrl}
           alt={fullName ? `${fullName} portrait` : 'Candidate portrait'}
-          className="h-full w-full object-cover object-top"
+          className="h-full w-full object-cover object-top block"
         />
+        {flush && darkSurface && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 left-0 w-7"
+            style={{
+              background: `linear-gradient(to right, ${accentColor}, transparent)`,
+            }}
+          />
+        )}
         {interactiveUpload && onUploadClick && (
           <button
             type="button"
@@ -57,9 +76,11 @@ export function ProfilePhotoFrame({
     <button
       type="button"
       onClick={onUploadClick}
-      className={`no-print flex shrink-0 flex-col items-center justify-center gap-1 rounded-md border border-dashed text-[10px] font-medium transition-colors ${dim} ${
+      className={`no-print flex shrink-0 flex-col items-center justify-center gap-1 border border-dashed text-[10px] font-medium transition-colors ${dim} ${
+        flush ? 'rounded-none' : 'rounded-md'
+      } ${
         darkSurface
-          ? 'border-white/30 bg-white/5 text-white/75 hover:bg-white/10'
+          ? 'border-white/25 bg-white/5 text-white/75 hover:bg-white/10'
           : 'border-slate-300 bg-slate-50 text-slate-500 hover:border-slate-400 hover:bg-slate-100'
       }`}
       style={!darkSurface ? { borderColor: `${accentColor}55` } : undefined}

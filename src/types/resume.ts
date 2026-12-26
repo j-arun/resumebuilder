@@ -577,12 +577,31 @@ export interface TemplateLayout {
   density: 'compact' | 'normal' | 'spacious';
   hybridConfig?: ExecutiveHybridConfig;
   sectionStyles?: ExecutiveSectionStyles;
+  separateProjectsPage?: boolean;
+}
+
+export function shouldUseSeparateProjectsPage(
+  templateId: TemplateId,
+  layout: TemplateLayout
+): boolean {
+  if (typeof layout.separateProjectsPage === 'boolean') {
+    return layout.separateProjectsPage;
+  }
+  return (
+    templateId === 'executive-visual' ||
+    templateId === 'executive-boardroom' ||
+    templateId === 'executive-hybrid'
+  );
 }
 
 export function getDefaultLayoutForTemplate(templateId: TemplateId): TemplateLayout {
   const def =
     TEMPLATE_DEFINITIONS.find((t) => t.id === templateId) ||
     TEMPLATE_DEFINITIONS[0];
+  const isExec =
+    templateId === 'executive-visual' ||
+    templateId === 'executive-boardroom' ||
+    templateId === 'executive-hybrid';
   return {
     mainOrder: [...def.defaultMainOrder],
     sidebarOrder: [...def.defaultSidebarOrder],
@@ -592,6 +611,7 @@ export function getDefaultLayoutForTemplate(templateId: TemplateId): TemplateLay
     density: 'normal',
     hybridConfig: getDefaultHybridConfigForTemplate(templateId),
     sectionStyles: getDefaultSectionStylesForTemplate(templateId),
+    separateProjectsPage: isExec,
   };
 }
 
