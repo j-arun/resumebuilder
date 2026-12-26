@@ -8,6 +8,8 @@ import {
   GraduationCap,
   GripVertical,
   Layers,
+  Mail,
+  Phone,
 } from 'lucide-react';
 import {
   SECTION_META,
@@ -70,6 +72,17 @@ function getContactItems(resume: ResumeData): string[] {
   ].filter((v): v is string => Boolean(v && v.trim()));
 }
 
+function getSecondaryContactItems(resume: ResumeData): string[] {
+  const c = resume.contact;
+  return [
+    c.location,
+    c.linkedin,
+    c.github,
+    c.website,
+    ...c.otherLinks,
+  ].filter((v): v is string => Boolean(v && v.trim()));
+}
+
 function sectionHasData(resume: ResumeData, key: SectionKey): boolean {
   switch (key) {
     case 'summary':
@@ -106,6 +119,86 @@ export function ResumePreviewSheet({
   const hidden = new Set(layout.hiddenSections);
   const accent = layout.accentColor || '#1e293b';
   const contactItems = getContactItems(resumeData);
+  const emailText = resumeData.contact.email?.trim() || '';
+  const phoneText = resumeData.contact.phone?.trim() || '';
+  const secondaryContactItems = getSecondaryContactItems(resumeData);
+
+  const renderHighlightedContacts = (
+    variant: 'dark' | 'light',
+    align: 'left' | 'center' = 'left',
+    mono = false
+  ) => {
+    const hasPrimary = Boolean(emailText || phoneText);
+    const hasSecondary = secondaryContactItems.length > 0;
+    if (!hasPrimary && !hasSecondary) return null;
+
+    const justify = align === 'center' ? 'justify-center' : 'justify-start';
+    const fontCls = mono ? 'font-mono text-[10px]' : 'text-[10.5px]';
+
+    return (
+      <div className={`mt-2.5 flex flex-col gap-1.5 ${align === 'center' ? 'items-center' : 'items-start'}`}>
+        {hasPrimary && (
+          <div className={`flex flex-wrap items-center gap-2 ${justify}`}>
+            {emailText && (
+              <span
+                className={`inline-flex items-center gap-1.5 rounded px-2 py-0.5 font-semibold tracking-tight ${fontCls} ${
+                  variant === 'dark'
+                    ? 'border border-white/30 bg-white/15 text-white'
+                    : 'border text-slate-900'
+                }`}
+                style={
+                  variant === 'light'
+                    ? {
+                        backgroundColor: `${accent}12`,
+                        borderColor: `${accent}35`,
+                      }
+                    : undefined
+                }
+              >
+                <Mail
+                  className="h-3 w-3 shrink-0"
+                  style={variant === 'light' ? { color: accent } : undefined}
+                />
+                <span>{emailText}</span>
+              </span>
+            )}
+            {phoneText && (
+              <span
+                className={`inline-flex items-center gap-1.5 rounded px-2 py-0.5 font-semibold tabular-nums tracking-tight ${fontCls} ${
+                  variant === 'dark'
+                    ? 'border border-white/30 bg-white/15 text-white'
+                    : 'border text-slate-900'
+                }`}
+                style={
+                  variant === 'light'
+                    ? {
+                        backgroundColor: `${accent}12`,
+                        borderColor: `${accent}35`,
+                      }
+                    : undefined
+                }
+              >
+                <Phone
+                  className="h-3 w-3 shrink-0"
+                  style={variant === 'light' ? { color: accent } : undefined}
+                />
+                <span>{phoneText}</span>
+              </span>
+            )}
+          </div>
+        )}
+        {hasSecondary && (
+          <p
+            className={`leading-relaxed tabular-nums ${
+              mono ? 'font-mono text-[9.5px]' : 'text-[10.5px]'
+            } ${variant === 'dark' ? 'text-white/75' : 'text-slate-600'}`}
+          >
+            {secondaryContactItems.join('  ·  ')}
+          </p>
+        )}
+      </div>
+    );
+  };
 
   const isSerif = templateId === 'classic' || templateId === 'executive';
   const isTechnical = templateId === 'technical';
@@ -1041,8 +1134,8 @@ export function ResumePreviewSheet({
   const renderExecChartsBox = () => {
     if (!leftChartData || !rightChartData) return null;
     return (
-      <div className="grid gap-5 rounded-md border border-slate-200 bg-slate-50/60 p-4 sm:grid-cols-2">
-        <div>
+      <div className="break-inside-avoid grid gap-5 rounded-md border border-slate-200 bg-slate-50/60 p-4 sm:grid-cols-2 print:grid-cols-2">
+        <div className="min-w-0">
           <h3
             className="mb-2.5 text-[10px] font-bold uppercase tracking-[0.08em]"
             style={{ color: accent }}
@@ -1057,7 +1150,7 @@ export function ResumePreviewSheet({
           )}
         </div>
 
-        <div className="sm:border-l sm:border-slate-200 sm:pl-5">
+        <div className="min-w-0 sm:border-l sm:border-slate-200 sm:pl-5 print:border-l print:border-slate-200 print:pl-5">
           <h3
             className="mb-2.5 text-[10px] font-bold uppercase tracking-[0.08em]"
             style={{ color: accent }}
@@ -1082,7 +1175,7 @@ export function ResumePreviewSheet({
     <article
       className={`print-only-sheet mx-auto w-full ${pageWidthClass} bg-white text-slate-900 border border-slate-200 resume-paper-shadow ${
         isSerif ? 'font-serif' : 'font-sans'
-      } overflow-hidden`}
+      } overflow-hidden print:overflow-visible`}
     >
       {/* Top accent strip for Executive / Modern / Technical */}
       {(isExecutive || isModern || isTechnical || isExecVisual) && (
@@ -1143,9 +1236,29 @@ export function ResumePreviewSheet({
                 >
                   Contact
                 </h3>
-                <ul className="space-y-1 text-[10.5px] text-slate-700 break-words">
-                  {contactItems.map((line, i) => (
-                    <li key={i}>{line}</li>
+                <ul className="space-y-1.5 text-[10.5px] text-slate-700 break-words">
+                  {emailText && (
+                    <li
+                      className="flex items-center gap-1.5 rounded border bg-white px-2 py-1 font-semibold text-slate-900"
+                      style={{ borderColor: `${accent}40` }}
+                    >
+                      <Mail className="h-3 w-3 shrink-0" style={{ color: accent }} />
+                      <span className="min-w-0 break-all">{emailText}</span>
+                    </li>
+                  )}
+                  {phoneText && (
+                    <li
+                      className="flex items-center gap-1.5 rounded border bg-white px-2 py-1 font-semibold text-slate-900 tabular-nums"
+                      style={{ borderColor: `${accent}40` }}
+                    >
+                      <Phone className="h-3 w-3 shrink-0" style={{ color: accent }} />
+                      <span>{phoneText}</span>
+                    </li>
+                  )}
+                  {secondaryContactItems.map((line, i) => (
+                    <li key={i} className="px-0.5 text-slate-600">
+                      {line}
+                    </li>
                   ))}
                 </ul>
               </div>
@@ -1189,23 +1302,19 @@ export function ResumePreviewSheet({
         <div className="min-h-[960px]">
           {/* Deep executive banner with right-hand portrait */}
           <header
-            className="flex items-center justify-between gap-6 px-9 py-7 text-white"
+            className="flex items-center justify-between gap-6 px-9 py-4.5 text-white"
             style={{ backgroundColor: accent }}
           >
             <div className="min-w-0 flex-1">
-              <h1 className="text-3xl font-bold tracking-tight text-white">
+              <h1 className="text-[28px] font-bold leading-tight tracking-tight text-white">
                 {resumeData.contact.fullName || 'Your Name'}
               </h1>
               {resumeData.contact.headline && (
-                <p className="mt-1 text-sm font-medium text-white/85">
+                <p className="mt-0.5 text-[13.5px] font-medium text-white/85">
                   {resumeData.contact.headline}
                 </p>
               )}
-              {contactItems.length > 0 && (
-                <p className="mt-3 text-[11px] leading-relaxed text-white/75 tabular-nums">
-                  {contactItems.join('  ·  ')}
-                </p>
-              )}
+              {renderHighlightedContacts('dark', 'left')}
             </div>
             <ProfilePhotoFrame
               photoDataUrl={resumeData.photoDataUrl}
@@ -1254,7 +1363,7 @@ export function ResumePreviewSheet({
             </div>
           </div>
 
-          <div className={`${densityCls.pad} ${densityCls.gap}`}>
+          <div className={`${densityCls.pad} pt-5 ${densityCls.gap}`}>
             {renderExecChartsBox()}
             {[...layout.mainOrder, ...layout.sidebarOrder].map((key) =>
               renderSectionBlock(key, 'main')
@@ -1262,7 +1371,7 @@ export function ResumePreviewSheet({
           </div>
         </div>
       ) : isExecVisual ? (
-        <div className={`min-h-[960px] ${densityCls.pad}`}>
+        <div className={`min-h-[960px] ${densityCls.pad} pt-6`}>
           {/* Executive Brief masthead with right-hand portrait */}
           <header
             className="flex items-center justify-between gap-6 border-b pb-5 mb-5"
@@ -1274,17 +1383,13 @@ export function ResumePreviewSheet({
               </h1>
               {resumeData.contact.headline && (
                 <p
-                  className="mt-1 text-sm font-semibold"
+                  className="mt-0.5 text-sm font-semibold"
                   style={{ color: accent }}
                 >
                   {resumeData.contact.headline}
                 </p>
               )}
-              {contactItems.length > 0 && (
-                <p className="mt-2 text-[11px] leading-relaxed text-slate-600 tabular-nums">
-                  {contactItems.join('  ·  ')}
-                </p>
-              )}
+              {renderHighlightedContacts('light', 'left')}
             </div>
             <ProfilePhotoFrame
               photoDataUrl={resumeData.photoDataUrl}
@@ -1305,9 +1410,9 @@ export function ResumePreviewSheet({
           </div>
         </div>
       ) : (
-        <div className={`min-h-[960px] ${densityCls.pad}`}>
+        <div className={`min-h-[960px] ${densityCls.pad} pt-6`}>
           <header
-            className={`pb-4 mb-5 border-b ${
+            className={`pb-3.5 mb-4.5 border-b ${
               templateId === 'classic' || isExecutive ? 'text-center' : 'text-left'
             }`}
             style={{
@@ -1316,28 +1421,24 @@ export function ResumePreviewSheet({
             }}
           >
             <h1
-              className={`font-bold tracking-tight text-slate-900 ${
-                isExecutive ? 'text-3xl' : 'text-2xl'
+              className={`font-bold leading-tight tracking-tight text-slate-900 ${
+                isExecutive ? 'text-[28px]' : 'text-2xl'
               }`}
             >
               {resumeData.contact.fullName || 'Your Name'}
             </h1>
             {resumeData.contact.headline && (
               <p
-                className={`mt-1 text-sm ${isTechnical ? 'font-mono text-xs' : ''}`}
+                className={`mt-0.5 text-sm ${isTechnical ? 'font-mono text-xs' : ''}`}
                 style={{ color: accent }}
               >
                 {resumeData.contact.headline}
               </p>
             )}
-            {contactItems.length > 0 && (
-              <p
-                className={`mt-2 text-[11px] text-slate-600 ${
-                  isTechnical ? 'font-mono text-[10px]' : ''
-                }`}
-              >
-                {contactItems.join(' · ')}
-              </p>
+            {renderHighlightedContacts(
+              'light',
+              templateId === 'classic' || isExecutive ? 'center' : 'left',
+              isTechnical
             )}
           </header>
 

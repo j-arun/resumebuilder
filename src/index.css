@@ -52,12 +52,21 @@
 
 @media print {
   @page {
-    margin: 0.4in;
+    margin: 0;
   }
 
   html,
   body {
     background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
   .no-print {
@@ -68,8 +77,10 @@
     position: static !important;
     width: 100% !important;
     max-width: none !important;
+    min-height: 0 !important;
     box-shadow: none !important;
     border: none !important;
+    border-radius: 0 !important;
     margin: 0 !important;
     padding: 0 !important;
     transform: none !important;

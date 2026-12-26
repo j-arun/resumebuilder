@@ -328,7 +328,9 @@ function buildSectionParagraphs(
           spacing: { after: 40 },
           children: [
             new TextRun({
-              text: cert.credentialId ? `${line} (ID: ${cert.credentialId})` : line,
+              text: cert.credentialId
+                ? `${line} (ID: ${cert.credentialId.trim().replace(/^id\s*[:#\-]?\s*/i, '')})`
+                : line,
               font,
               size: 19,
               color: '334155',

@@ -157,48 +157,177 @@ interface CareerTimelineChartProps {
 }
 
 export function CareerTimelineChart({ breakdown }: CareerTimelineChartProps) {
+  const segs = breakdown.segments.slice(0, 6);
   const min = breakdown.minYear;
   const max = Math.max(breakdown.maxYear + 1, min + 1);
   const span = max - min;
+  const mid = Math.round((min + max) / 2);
+
+  // Pick up to 5 clean tick years including start & end
+  const tickCount = Math.min(4, Math.max(2, span));
+  const ticks: number[] = [];
+  for (let i = 0; i <= tickCount; i++) {
+    const yr = Math.round(min + (span * i) / tickCount);
+    if (!ticks.includes(yr)) ticks.push(yr);
+  }
+  if (!ticks.includes(max)) ticks.push(max);
+
+  const svgW = 300;
+  const rowH = 26;
+  const topPad = 4;
+  const axisY = topPad + segs.length * rowH + 2;
+  const svgH = axisY + 14;
 
   return (
-    <div className="space-y-2">
-      {breakdown.segments.slice(0, 6).map((seg, i) => {
-        const leftPct = ((seg.startYear - min) / span) * 100;
-        const rawWidth =
-          ((Math.max(seg.endYear + 1, seg.startYear + 0.5) - seg.startYear) /
-            span) *
-          100;
-        const widthPct = Math.max(8, Math.min(100 - leftPct, rawWidth));
+    <div className="w-full">
+      <svg
+        viewBox={`0 0 ${svgW} ${svgH}`}
+        className="h-auto w-full overflow-visible"
+        role="img"
+        aria-label={`Career tenure timeline from ${min} to ${max}`}
+      >
+        {/* Subtle vertical year gridlines */}
+        {ticks.map((yr) => {
+          const tx = ((yr - min) / span) * svgW;
+          return (
+            <line
+              key={`grid-${yr}`}
+              x1={tx}
+              y1={0}
+              x2={tx}
+              y2={axisY}
+              stroke="#e2e8f0"
+              strokeWidth="0.75"
+              strokeDasharray={yr === min || yr === max ? undefined : '2 2'}
+            />
+          );
+        })}
 
-        return (
-          <div key={`${seg.company}-tl-${i}`} className="space-y-0.5">
-            <div className="flex items-baseline justify-between gap-2 text-[10px]">
-              <span className="truncate font-medium text-slate-800">
-                {seg.company}
-                <span className="font-normal text-slate-500"> · {seg.role}</span>
-              </span>
-              <span className="text-[9.5px] text-slate-500 tabular-nums shrink-0">
-                {seg.years} yrs
-              </span>
-            </div>
-            <div className="relative h-2.5 w-full overflow-hidden rounded-sm bg-slate-100">
-              <div
-                className="h-full rounded-sm"
-                style={{
-                  marginLeft: `${leftPct}%`,
-                  width: `${widthPct}%`,
-                  backgroundColor: seg.color,
-                }}
+        {/* Rows: label + duration + rounded Gantt bar */}
+        {segs.map((seg, i) => {
+          const ry = topPad + i * rowH;
+          const barY = ry + 11;
+          const barH = 8.5;
+          const startX = Math.max(0, ((seg.startYear - min) / span) * svgW);
+          const endX = Math.min(
+            svgW,
+            ((Math.max(seg.endYear + 1, seg.startYear + 0.5) - min) / span) * svgW
+          );
+          const barW = Math.max(18, endX - startX);
+          const clampedX = startX + barW > svgW ? svgW - barW : startX;
+          const companyLabel =
+            seg.company.length > 26 ? `${seg.company.slice(0, 24)}…` : seg.company;
+          const roleShort =
+            seg.role && seg.role !== 'Role'
+              ? seg.role.length > 20
+                ? ` · ${seg.role.slice(0, 18)}…`
+                : ` · ${seg.role}`
+              : '';
+          const yrsLabel = seg.years === 1 ? '1 yr' : `${seg.years} yrs`;
+
+          return (
+            <g key={`${seg.company}-tl-${i}`}>
+              <text
+                x={0}
+                y={ry + 7.5}
+                fontSize="8.5"
+                fontWeight="600"
+                fill="#0f172a"
+                fontFamily="inherit"
+              >
+                {companyLabel}
+                <tspan fontWeight="400" fill="#64748b" fontSize="7.6">
+                  {roleShort}
+                </tspan>
+              </text>
+              <text
+                x={svgW}
+                y={ry + 7.5}
+                fontSize="8"
+                fontWeight="600"
+                fill="#334155"
+                textAnchor="end"
+                fontFamily="inherit"
+              >
+                {yrsLabel}
+              </text>
+
+              {/* Background track */}
+              <rect
+                x={0}
+                y={barY}
+                width={svgW}
+                height={barH}
+                rx={2.5}
+                ry={2.5}
+                fill="#eef2f6"
               />
-            </div>
-          </div>
-        );
-      })}
-      <div className="flex justify-between pt-0.5 text-[9px] text-slate-400 tabular-nums">
-        <span>{min}</span>
-        <span>{Math.round((min + max) / 2)}</span>
-        <span>{max}</span>
+              {/* Tenure segment bar */}
+              <rect
+                x={clampedX}
+                y={barY}
+                width={barW}
+                height={barH}
+                rx={2.5}
+                ry={2.5}
+                fill={seg.color}
+              />
+              {/* Subtle white start/end dot indicator for current role */}
+              {seg.isCurrent && (
+                <circle
+                  cx={clampedX + barW - 4.25}
+                  cy={barY + barH / 2}
+                  r={1.7}
+                  fill="#ffffff"
+                  fillOpacity="0.9"
+                />
+              )}
+            </g>
+          );
+        })}
+
+        {/* Baseline axis */}
+        <line
+          x1={0}
+          y1={axisY}
+          x2={svgW}
+          y2={axisY}
+          stroke="#cbd5e1"
+          strokeWidth="0.8"
+        />
+
+        {/* Tick labels */}
+        {ticks.map((yr, idx) => {
+          const tx = ((yr - min) / span) * svgW;
+          const anchor =
+            idx === 0 ? 'start' : idx === ticks.length - 1 ? 'end' : 'middle';
+          const label = ticks.length <= 2 && idx === 1 ? `${max}` : String(yr);
+          return (
+            <g key={`tick-${yr}`}>
+              <line
+                x1={tx}
+                y1={axisY}
+                x2={tx}
+                y2={axisY + 2.5}
+                stroke="#94a3b8"
+                strokeWidth="0.8"
+              />
+              <text
+                x={tx}
+                y={axisY + 10.5}
+                fontSize="7.4"
+                fill="#64748b"
+                textAnchor={anchor}
+                fontFamily="inherit"
+              >
+                {label}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+      <div className="sr-only">
+        {min}–{mid}–{max}
       </div>
     </div>
   );
@@ -235,15 +364,10 @@ export function SkillsYearsBarChart({
             <span className="truncate font-medium text-slate-800">
               {skill.name}
             </span>
-            <div className="h-2.5 overflow-hidden rounded-sm bg-slate-100">
-              <div
-                className="h-full rounded-sm transition-all duration-200"
-                style={{
-                  width: `${widthPct}%`,
-                  backgroundColor: accentColor,
-                }}
-              />
-            </div>
+            <svg viewBox="0 0 100 10" preserveAspectRatio="none" className="h-2.5 w-full">
+              <rect x={0} y={0} width={100} height={10} rx={2} fill="#eef2f6" />
+              <rect x={0} y={0} width={widthPct} height={10} rx={2} fill={accentColor} />
+            </svg>
             <span className="text-[10px] text-slate-600 tabular-nums text-right">
               {skill.years}y
             </span>
@@ -467,15 +591,10 @@ export function GenericBarChart({ items, emptyText }: GenericChartProps) {
             <span className="truncate font-medium text-slate-800">
               {item.label}
             </span>
-            <div className="h-2.5 overflow-hidden rounded-sm bg-slate-100">
-              <div
-                className="h-full rounded-sm transition-all duration-200"
-                style={{
-                  width: `${widthPct}%`,
-                  backgroundColor: item.color,
-                }}
-              />
-            </div>
+            <svg viewBox="0 0 100 10" preserveAspectRatio="none" className="h-2.5 w-full">
+              <rect x={0} y={0} width={100} height={10} rx={2} fill="#eef2f6" />
+              <rect x={0} y={0} width={widthPct} height={10} rx={2} fill={item.color} />
+            </svg>
             <span className="text-[9.5px] text-slate-600 tabular-nums text-right">
               {item.displayValue}
             </span>
