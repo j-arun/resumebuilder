@@ -1450,12 +1450,12 @@ export function exportResumeToPdf(
       doc.text(data.title.toUpperCase(), x, boxY + 16);
 
       if (chartType === 'timeline' && expBreakdown) {
-        const segs = expBreakdown.segments.slice(0, 5);
+        const segs = expBreakdown.segments.slice(0, 4);
         const min = expBreakdown.minYear;
         const max = Math.max(expBreakdown.maxYear + 1, min + 1);
         const span = max - min;
         const rowTop = boxY + 26;
-        const rowStep = segs.length >= 5 ? 16.5 : 19;
+        const rowStep = 19.5;
         const axisY = rowTop + segs.length * rowStep + 2;
 
         // Vertical year gridlines
@@ -1564,9 +1564,9 @@ export function exportResumeToPdf(
         return;
       }
 
-      const items = data.items.slice(0, 6);
+      const items = data.items.slice(0, 4);
       if (chartType === 'pie' || chartType === 'donut') {
-        const pieR = 36;
+        const pieR = 35;
         const pieCx = x + pieR + 2;
         const pieCy = boxY + 67;
         drawVectorPieChart(
@@ -1583,49 +1583,51 @@ export function exportResumeToPdf(
 
         const legX = pieCx + pieR + 12;
         const legW = x + colW - legX;
-        let ly = boxY + 36 + Math.max(0, (6 - items.length) * 6);
+        let ly = boxY + 42 + Math.max(0, (4 - items.length) * 8);
         for (const it of items) {
           const [sr, sg, sb] = hexToRgb(it.color);
           doc.setFillColor(sr, sg, sb);
           doc.circle(legX + 3, ly - 2.3, 2.5, 'F');
           doc.setFont('helvetica', 'normal');
-          doc.setFontSize(7.1);
+          doc.setFontSize(7.2);
           doc.setTextColor(15, 23, 42);
           const lbl =
             it.label.length > 14 ? `${it.label.slice(0, 12)}…` : it.label;
           doc.text(lbl, legX + 8.5, ly);
           doc.setTextColor(100, 116, 139);
           doc.text(it.displayValue, legX + legW, ly, { align: 'right' });
-          ly += 13.5;
+          ly += 15.5;
         }
       } else {
         const isPct = source === 'skills-pct' || source === 'skills-share';
         const maxVal = isPct ? 100 : Math.max(1, ...items.map((it) => it.value));
-        let sy = boxY + 31;
+        let sy = boxY + 38;
         for (const it of items) {
           const barX = x + 68;
           const valW = isPct ? 44 : 30;
           const maxBarW = Math.max(30, colW - 68 - valW);
           const [sr, sg, sb] = hexToRgb(it.color);
           doc.setFont('helvetica', 'normal');
-          doc.setFontSize(7.2);
+          doc.setFontSize(7.3);
           doc.setTextColor(15, 23, 42);
           const lbl =
             it.label.length > 13 ? `${it.label.slice(0, 11)}…` : it.label;
           doc.text(lbl, x, sy);
-          doc.setFillColor(226, 232, 240);
-          doc.rect(barX, sy - 5, maxBarW, 6, 'F');
+          doc.setFillColor(238, 242, 246);
+          doc.roundedRect(barX, sy - 5, maxBarW, 6.5, 2, 2, 'F');
           doc.setFillColor(sr, sg, sb);
-          doc.rect(
+          doc.roundedRect(
             barX,
             sy - 5,
             Math.max(4, Math.min(1, it.value / maxVal) * maxBarW),
-            6,
+            6.5,
+            2,
+            2,
             'F'
           );
           doc.setTextColor(71, 85, 105);
           doc.text(it.displayValue, x + colW, sy, { align: 'right' });
-          sy += 15;
+          sy += 18;
         }
       }
     };
@@ -1635,7 +1637,7 @@ export function exportResumeToPdf(
       rankedSkills.length > 0 ||
       resume.projects.items.length > 0
     ) {
-      const boxH = 130;
+      const boxH = 124;
       doc.setFillColor(248, 250, 252);
       doc.setDrawColor(226, 232, 240);
       doc.setLineWidth(0.7);

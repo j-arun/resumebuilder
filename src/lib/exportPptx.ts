@@ -255,8 +255,8 @@ export async function exportResumeToPptx(
           [
             {
               name: 'Years',
-              labels: expBreakdown.segments.slice(0, 6).map((s) => s.company),
-              values: expBreakdown.segments.slice(0, 6).map((s) => s.years),
+              labels: expBreakdown.segments.slice(0, 4).map((s) => s.company),
+              values: expBreakdown.segments.slice(0, 4).map((s) => s.years),
             },
           ],
           {
@@ -268,7 +268,7 @@ export async function exportResumeToPptx(
             legendPos: 'b',
             showPercent: true,
             chartColors: expBreakdown.segments
-              .slice(0, 6)
+              .slice(0, 4)
               .map((s) => cleanHex(s.color)),
           }
         );

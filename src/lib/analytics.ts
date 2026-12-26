@@ -236,7 +236,7 @@ export function buildHybridChartData(
 ): { title: string; items: ChartDatum[]; totalLabel?: string; totalValue?: string } {
   const palette = tintPalette(accentColor);
   const exp = computeExperienceBreakdown(resume.experience.items, accentColor);
-  const ranked = getRankedSkillYears(resume, 6);
+  const ranked = getRankedSkillYears(resume, 4);
 
   if (source === 'skills-years') {
     const sum = ranked.reduce((acc, s) => acc + s.years, 0);
@@ -286,7 +286,7 @@ export function buildHybridChartData(
     }
     const items = Array.from(counts.entries())
       .sort((a, b) => b[1] - a[1])
-      .slice(0, 6)
+      .slice(0, 4)
       .map(([domain, count], i) => ({
         label: domain,
         value: count,
@@ -314,7 +314,7 @@ export function buildHybridChartData(
       source === 'experience-timeline'
         ? 'Career Tenure Timeline'
         : 'Relevant Experience Breakdown',
-    items: exp.segments.slice(0, 6).map((seg) => ({
+    items: exp.segments.slice(0, 4).map((seg) => ({
       label: seg.company,
       value: seg.years,
       displayValue: `${seg.years}y · ${seg.pct}%`,

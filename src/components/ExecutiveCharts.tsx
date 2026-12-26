@@ -81,7 +81,9 @@ export function ExperienceDonutChart({
   const radius = 38;
   const strokeWidth = 13;
   const circumference = 2 * Math.PI * radius;
-  const total = breakdown.sumYears || 1;
+  const visibleSegs = breakdown.segments.slice(0, 4);
+  const total =
+    visibleSegs.reduce((acc, s) => acc + Math.max(0, s.years), 0) || 1;
 
   let offsetAcc = 0;
 
@@ -97,7 +99,7 @@ export function ExperienceDonutChart({
             stroke="#e2e8f0"
             strokeWidth={strokeWidth}
           />
-          {breakdown.segments.map((seg, i) => {
+          {visibleSegs.map((seg, i) => {
             const frac = seg.years / total;
             const dash = Math.max(0, frac * circumference);
             const offset = -offsetAcc;
@@ -128,7 +130,7 @@ export function ExperienceDonutChart({
       </div>
 
       <ul className="min-w-0 flex-1 space-y-1.5">
-        {breakdown.segments.slice(0, 5).map((seg, i) => (
+        {visibleSegs.map((seg, i) => (
           <li
             key={`${seg.company}-legend-${i}`}
             className="flex items-center justify-between gap-2 text-[10.5px]"
@@ -157,7 +159,7 @@ interface CareerTimelineChartProps {
 }
 
 export function CareerTimelineChart({ breakdown }: CareerTimelineChartProps) {
-  const segs = breakdown.segments.slice(0, 6);
+  const segs = breakdown.segments.slice(0, 4);
   const min = breakdown.minYear;
   const max = Math.max(breakdown.maxYear + 1, min + 1);
   const span = max - min;
@@ -398,7 +400,7 @@ export function GenericSolidPieChart({ items, emptyText }: GenericChartProps) {
     return <p className="text-[10.5px] italic text-slate-400">{emptyText}</p>;
   }
 
-  const sliceItems = items.slice(0, 6);
+  const sliceItems = items.slice(0, 4);
   const total = sliceItems.reduce((acc, i) => acc + Math.max(0, i.value), 0) || 1;
   const cx = 50;
   const cy = 50;
@@ -498,7 +500,9 @@ export function GenericPieChart({
   const radius = 38;
   const strokeWidth = 14;
   const circumference = 2 * Math.PI * radius;
-  const total = items.reduce((acc, i) => acc + Math.max(0, i.value), 0) || 1;
+  const visibleItems = items.slice(0, 4);
+  const total =
+    visibleItems.reduce((acc, i) => acc + Math.max(0, i.value), 0) || 1;
   let offsetAcc = 0;
 
   return (
@@ -513,7 +517,7 @@ export function GenericPieChart({
             stroke="#e2e8f0"
             strokeWidth={strokeWidth}
           />
-          {items.map((item, i) => {
+          {visibleItems.map((item, i) => {
             const frac = Math.max(0, item.value) / total;
             const dash = Math.max(0, frac * circumference);
             const offset = -offsetAcc;
@@ -548,7 +552,7 @@ export function GenericPieChart({
       </div>
 
       <ul className="min-w-0 flex-1 space-y-1.5">
-        {items.slice(0, 6).map((item, i) => (
+        {visibleItems.map((item, i) => (
           <li
             key={`${item.label}-leg-${i}`}
             className="flex items-center justify-between gap-2 text-[10px]"
@@ -581,7 +585,7 @@ export function GenericBarChart({ items, emptyText }: GenericChartProps) {
 
   return (
     <div className="space-y-1.5">
-      {items.slice(0, 6).map((item, idx) => {
+      {items.slice(0, 4).map((item, idx) => {
         const widthPct = Math.max(8, Math.round((item.value / maxVal) * 100));
         return (
           <div
