@@ -440,7 +440,7 @@ export const TEMPLATE_DEFINITIONS: TemplateDefinition[] = [
     id: 'executive-hybrid',
     category: 'executive-visual',
     name: 'Executive Hybrid',
-    subtitle: 'Boardroom banner with photo & custom pie/bar charts for skills and experience',
+    subtitle: 'Boardroom banner with photo, left experience timeline & right skills pie chart',
     twoColumn: false,
     supportsPhotoAndCharts: true,
     defaultAccent: '#0f4c5c',
@@ -457,23 +457,116 @@ export const TEMPLATE_DEFINITIONS: TemplateDefinition[] = [
   },
 ];
 
-export type HybridLeftSource = 'skills-years' | 'skills-pct' | 'project-domains';
-export type HybridRightSource = 'experience-company' | 'experience-timeline' | 'skills-share';
-export type HybridChartType = 'pie' | 'bar';
+export type HybridChartSource =
+  | 'experience-timeline'
+  | 'experience-company'
+  | 'skills-pct'
+  | 'skills-years'
+  | 'skills-share'
+  | 'project-domains';
+
+export type HybridLeftSource = HybridChartSource;
+export type HybridRightSource = HybridChartSource;
+export type HybridChartType = 'pie' | 'donut' | 'bar' | 'timeline';
 
 export interface ExecutiveHybridConfig {
-  leftSource: HybridLeftSource;
+  leftSource: HybridChartSource;
   leftChartType: HybridChartType;
-  rightSource: HybridRightSource;
+  rightSource: HybridChartSource;
   rightChartType: HybridChartType;
 }
 
 export const DEFAULT_HYBRID_CONFIG: ExecutiveHybridConfig = {
-  leftSource: 'skills-pct',
-  leftChartType: 'bar',
-  rightSource: 'experience-company',
+  leftSource: 'experience-timeline',
+  leftChartType: 'timeline',
+  rightSource: 'skills-pct',
   rightChartType: 'pie',
 };
+
+export type HeadingDecorationStyle = 'clean' | 'underline' | 'rail';
+export type SummaryDisplayStyle = 'clean' | 'card' | 'split';
+export type ExperienceDisplayStyle = 'classic' | 'timeline' | 'cards';
+export type ProjectsDisplayStyle = 'classic' | 'grid' | 'case-study';
+export type SkillsDisplayStyle = 'grouped' | 'bars' | 'tiles';
+export type CredentialsDisplayStyle = 'classic' | 'split-grid' | 'rows';
+
+export interface ExecutiveSectionStyles {
+  showIcons: boolean;
+  headingStyle: HeadingDecorationStyle;
+  summaryStyle: SummaryDisplayStyle;
+  experienceStyle: ExperienceDisplayStyle;
+  projectsStyle: ProjectsDisplayStyle;
+  skillsStyle: SkillsDisplayStyle;
+  credentialsStyle: CredentialsDisplayStyle;
+}
+
+export const DEFAULT_EXECUTIVE_SECTION_STYLES: ExecutiveSectionStyles = {
+  showIcons: true,
+  headingStyle: 'clean',
+  summaryStyle: 'card',
+  experienceStyle: 'classic',
+  projectsStyle: 'classic',
+  skillsStyle: 'grouped',
+  credentialsStyle: 'classic',
+};
+
+export function getDefaultHybridConfigForTemplate(
+  templateId: TemplateId
+): ExecutiveHybridConfig {
+  if (templateId === 'executive-visual') {
+    return {
+      leftSource: 'experience-company',
+      leftChartType: 'donut',
+      rightSource: 'skills-years',
+      rightChartType: 'bar',
+    };
+  }
+  if (templateId === 'executive-boardroom') {
+    return {
+      leftSource: 'experience-timeline',
+      leftChartType: 'timeline',
+      rightSource: 'skills-years',
+      rightChartType: 'bar',
+    };
+  }
+  return { ...DEFAULT_HYBRID_CONFIG };
+}
+
+export function getDefaultSectionStylesForTemplate(
+  templateId: TemplateId
+): ExecutiveSectionStyles {
+  if (templateId === 'executive-visual') {
+    return {
+      showIcons: true,
+      headingStyle: 'clean',
+      summaryStyle: 'clean',
+      experienceStyle: 'classic',
+      projectsStyle: 'classic',
+      skillsStyle: 'grouped',
+      credentialsStyle: 'classic',
+    };
+  }
+  if (templateId === 'executive-boardroom') {
+    return {
+      showIcons: true,
+      headingStyle: 'clean',
+      summaryStyle: 'card',
+      experienceStyle: 'timeline',
+      projectsStyle: 'grid',
+      skillsStyle: 'tiles',
+      credentialsStyle: 'split-grid',
+    };
+  }
+  return {
+    showIcons: true,
+    headingStyle: 'clean',
+    summaryStyle: 'card',
+    experienceStyle: 'timeline',
+    projectsStyle: 'case-study',
+    skillsStyle: 'bars',
+    credentialsStyle: 'rows',
+  };
+}
 
 export interface TemplateLayout {
   mainOrder: SectionKey[];
@@ -483,6 +576,7 @@ export interface TemplateLayout {
   pageSize: 'letter' | 'a4';
   density: 'compact' | 'normal' | 'spacious';
   hybridConfig?: ExecutiveHybridConfig;
+  sectionStyles?: ExecutiveSectionStyles;
 }
 
 export function getDefaultLayoutForTemplate(templateId: TemplateId): TemplateLayout {
@@ -496,7 +590,8 @@ export function getDefaultLayoutForTemplate(templateId: TemplateId): TemplateLay
     accentColor: def.defaultAccent,
     pageSize: 'letter',
     density: 'normal',
-    hybridConfig: { ...DEFAULT_HYBRID_CONFIG },
+    hybridConfig: getDefaultHybridConfigForTemplate(templateId),
+    sectionStyles: getDefaultSectionStylesForTemplate(templateId),
   };
 }
 

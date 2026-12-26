@@ -12,13 +12,12 @@ import {
 } from 'lucide-react';
 import {
   ACCENT_SWATCHES,
-  DEFAULT_HYBRID_CONFIG,
   SECTION_META,
   TEMPLATE_DEFINITIONS,
+  getDefaultHybridConfigForTemplate,
+  getDefaultSectionStylesForTemplate,
   type ExecutiveHybridConfig,
-  type HybridChartType,
-  type HybridLeftSource,
-  type HybridRightSource,
+  type ExecutiveSectionStyles,
   type MissingFieldQuestion,
   type ResumeData,
   type SectionKey,
@@ -30,6 +29,7 @@ import {
   getUniqueSkillsFromResume,
   processProfilePhotoFile,
 } from '@/src/lib/analytics';
+import { ExecutiveDesignWizard } from '@/src/components/ExecutiveDesignWizard';
 import { ResumePreviewSheet } from '@/src/components/ResumePreviewSheet';
 
 interface Step5TemplateProps {
@@ -60,6 +60,7 @@ export function Step5Template({
   onContinue,
 }: Step5TemplateProps) {
   const photoInputRef = useRef<HTMLInputElement>(null);
+  const skillsEditorRef = useRef<HTMLDivElement>(null);
   const [draggingKey, setDraggingKey] = useState<SectionKey | null>(null);
   const [overKey, setOverKey] = useState<SectionKey | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
@@ -68,7 +69,6 @@ export function Step5Template({
   const [newSkillPct, setNewSkillPct] = useState('');
 
   const isTwoCol = selectedTemplate === 'modern';
-  const isExecHybrid = selectedTemplate === 'executive-hybrid';
   const activeTplDef = TEMPLATE_DEFINITIONS.find((t) => t.id === selectedTemplate);
   const supportsExecVisual = Boolean(activeTplDef?.supportsPhotoAndCharts);
   const standardTemplates = TEMPLATE_DEFINITIONS.filter((t) => t.category === 'standard');
@@ -77,7 +77,10 @@ export function Step5Template({
   );
   const hiddenSet = new Set(layout.hiddenSections);
   const skillYears = resumeData.skillYears ?? [];
-  const hybridCfg: ExecutiveHybridConfig = layout.hybridConfig ?? DEFAULT_HYBRID_CONFIG;
+  const hybridCfg: ExecutiveHybridConfig =
+    layout.hybridConfig ?? getDefaultHybridConfigForTemplate(selectedTemplate);
+  const sectionStyles: ExecutiveSectionStyles =
+    layout.sectionStyles ?? getDefaultSectionStylesForTemplate(selectedTemplate);
 
   const detectedExp = computeExperienceBreakdown(
     resumeData.experience.items,
@@ -89,11 +92,12 @@ export function Step5Template({
       .filter(Boolean)
   ).size;
 
-  const updateHybridConfig = (patch: Partial<ExecutiveHybridConfig>) => {
-    onChangeLayout({
-      ...layout,
-      hybridConfig: { ...hybridCfg, ...patch },
-    });
+  const handleChangeHybridConfig = (next: ExecutiveHybridConfig) => {
+    onChangeLayout({ ...layout, hybridConfig: next });
+  };
+
+  const handleChangeSectionStyles = (next: ExecutiveSectionStyles) => {
+    onChangeLayout({ ...layout, sectionStyles: next });
   };
 
   const handlePhotoSelect = async (file: File) => {
@@ -502,108 +506,13 @@ export function Step5Template({
                 )}
               </div>
 
-              {isExecHybrid && (
-                <div className="rounded-md border border-slate-200 bg-slate-50/70 p-3 space-y-3">
-                  <div>
-                    <h2 className="text-xs font-semibold text-slate-900">
-                      Hybrid Chart Setup
-                    </h2>
-                    <p className="mt-0.5 text-[11px] leading-snug text-slate-500 tabular-nums">
-                      Found {detectedExp?.segments.length ?? 0} dated roles ·{' '}
-                      {skillYears.length} tracked skills ·{' '}
-                      {detectedDomainsCount} project domains.
-                    </p>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label className="block text-[11px] font-medium text-slate-700">
-                      1. Left chart — what should it show?
-                    </label>
-                    <select
-                      value={hybridCfg.leftSource}
-                      onChange={(e) =>
-                        updateHybridConfig({
-                          leftSource: e.target.value as HybridLeftSource,
-                        })
-                      }
-                      className="w-full rounded-md border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-medium text-slate-800 focus:border-slate-900 focus:outline-none"
-                    >
-                      <option value="skills-pct">
-                        Core Technical Skills (% Weight)
-                      </option>
-                      <option value="skills-years">
-                        Core Technical Skills (Years)
-                      </option>
-                      <option value="project-domains">Project Domains</option>
-                    </select>
-                    <div className="flex rounded-md bg-slate-200/70 p-0.5">
-                      {(['bar', 'pie'] as HybridChartType[]).map((ct) => (
-                        <button
-                          key={ct}
-                          type="button"
-                          onClick={() => updateHybridConfig({ leftChartType: ct })}
-                          className={`flex-1 rounded py-1 text-[11px] font-medium capitalize transition-colors ${
-                            hybridCfg.leftChartType === ct
-                              ? 'bg-white text-slate-900 shadow-sm'
-                              : 'text-slate-600 hover:text-slate-900'
-                          }`}
-                        >
-                          {ct}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label className="block text-[11px] font-medium text-slate-700">
-                      2. Right chart — what should it show?
-                    </label>
-                    <select
-                      value={hybridCfg.rightSource}
-                      onChange={(e) =>
-                        updateHybridConfig({
-                          rightSource: e.target.value as HybridRightSource,
-                        })
-                      }
-                      className="w-full rounded-md border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-medium text-slate-800 focus:border-slate-900 focus:outline-none"
-                    >
-                      <option value="experience-company">
-                        Relevant Experience (by Company)
-                      </option>
-                      <option value="experience-timeline">
-                        Career Tenure Timeline
-                      </option>
-                      <option value="skills-share">
-                        Technical Skills Share (%)
-                      </option>
-                    </select>
-                    <div className="flex rounded-md bg-slate-200/70 p-0.5">
-                      {(['pie', 'bar'] as HybridChartType[]).map((ct) => (
-                        <button
-                          key={ct}
-                          type="button"
-                          onClick={() => updateHybridConfig({ rightChartType: ct })}
-                          className={`flex-1 rounded py-1 text-[11px] font-medium capitalize transition-colors ${
-                            hybridCfg.rightChartType === ct
-                              ? 'bg-white text-slate-900 shadow-sm'
-                              : 'text-slate-600 hover:text-slate-900'
-                          }`}
-                        >
-                          {ct}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              <div>
+              <div ref={skillsEditorRef}>
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="text-xs font-semibold text-slate-900">
-                    {isExecHybrid ? 'Skills Chart (Years & %)' : 'Skills Chart (Years)'}
+                    Skills Chart (Years &amp; %)
                   </h2>
                   <div className="flex items-center gap-2">
-                    {isExecHybrid && skillYears.length > 0 && (
+                    {skillYears.length > 0 && (
                       <button
                         type="button"
                         onClick={autoCalcSkillPcts}
@@ -625,9 +534,7 @@ export function Step5Template({
                   </div>
                 </div>
                 <p className="mt-0.5 text-[11px] text-slate-500">
-                  {isExecHybrid
-                    ? 'Set years and optional subjective % weight per skill (e.g. AWS · 5y · 42%).'
-                    : 'Enter real years per skill for the executive bar chart.'}
+                  Set years and optional % weight per skill (e.g. AWS · 5y · 42%).
                 </p>
 
                 <div className="mt-2 space-y-1.5 max-h-48 overflow-y-auto pr-0.5">
@@ -649,27 +556,23 @@ export function Step5Template({
                           updateSkillYearValue(idx, e.target.value)
                         }
                         aria-label={`${entry.name} years`}
-                        className="w-11 rounded border border-slate-200 px-1 py-0.5 font-mono text-[11px] text-right tabular-nums focus:border-slate-900 focus:outline-none"
+                        className="w-11 rounded border border-slate-200 px-1 py-0.5 text-[11px] text-right tabular-nums focus:border-slate-900 focus:outline-none"
                       />
                       <span className="text-[10px] text-slate-500">y</span>
-                      {isExecHybrid && (
-                        <>
-                          <input
-                            type="number"
-                            min={0}
-                            max={100}
-                            step={1}
-                            value={entry.pct ?? ''}
-                            placeholder="—"
-                            onChange={(e) =>
-                              updateSkillPctValue(idx, e.target.value)
-                            }
-                            aria-label={`${entry.name} weight percent`}
-                            className="w-11 rounded border border-slate-200 px-1 py-0.5 font-mono text-[11px] text-right tabular-nums focus:border-slate-900 focus:outline-none"
-                          />
-                          <span className="text-[10px] text-slate-500">%</span>
-                        </>
-                      )}
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        step={1}
+                        value={entry.pct ?? ''}
+                        placeholder="—"
+                        onChange={(e) =>
+                          updateSkillPctValue(idx, e.target.value)
+                        }
+                        aria-label={`${entry.name} weight percent`}
+                        className="w-11 rounded border border-slate-200 px-1 py-0.5 text-[11px] text-right tabular-nums focus:border-slate-900 focus:outline-none"
+                      />
+                      <span className="text-[10px] text-slate-500">%</span>
                       <button
                         type="button"
                         onClick={() => removeSkillYear(idx)}
@@ -705,22 +608,20 @@ export function Step5Template({
                     onChange={(e) => setNewSkillYears(e.target.value)}
                     aria-label="New skill years"
                     title="Years"
-                    className="w-11 rounded border border-slate-200 px-1 py-1 font-mono text-xs text-right tabular-nums focus:border-slate-900 focus:outline-none"
+                    className="w-11 rounded border border-slate-200 px-1 py-1 text-xs text-right tabular-nums focus:border-slate-900 focus:outline-none"
                   />
-                  {isExecHybrid && (
-                    <input
-                      type="number"
-                      min={0}
-                      max={100}
-                      step={1}
-                      value={newSkillPct}
-                      placeholder="%"
-                      onChange={(e) => setNewSkillPct(e.target.value)}
-                      aria-label="New skill percentage"
-                      title="Weight %"
-                      className="w-11 rounded border border-slate-200 px-1 py-1 font-mono text-xs text-right tabular-nums focus:border-slate-900 focus:outline-none"
-                    />
-                  )}
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    step={1}
+                    value={newSkillPct}
+                    placeholder="%"
+                    onChange={(e) => setNewSkillPct(e.target.value)}
+                    aria-label="New skill percentage"
+                    title="Weight %"
+                    className="w-11 rounded border border-slate-200 px-1 py-1 text-xs text-right tabular-nums focus:border-slate-900 focus:outline-none"
+                  />
                   <button
                     type="button"
                     onClick={addSkillYear}
@@ -835,8 +736,27 @@ export function Step5Template({
           </div>
         </aside>
 
-        {/* Live template preview */}
+        {/* Live template preview + Executive Layout Wizard */}
         <div className="print-container overflow-x-auto pb-8">
+          {supportsExecVisual && (
+            <ExecutiveDesignWizard
+              templateId={selectedTemplate}
+              accentColor={layout.accentColor}
+              hybridConfig={hybridCfg}
+              sectionStyles={sectionStyles}
+              detectedRoleCount={detectedExp?.segments.length ?? 0}
+              detectedSkillCount={skillYears.length}
+              detectedDomainCount={detectedDomainsCount}
+              onChangeHybridConfig={handleChangeHybridConfig}
+              onChangeSectionStyles={handleChangeSectionStyles}
+              onJumpToSkillsEditor={() =>
+                skillsEditorRef.current?.scrollIntoView({
+                  behavior: 'smooth',
+                  block: 'center',
+                })
+              }
+            />
+          )}
           <ResumePreviewSheet
             resumeData={resumeData}
             templateId={selectedTemplate}

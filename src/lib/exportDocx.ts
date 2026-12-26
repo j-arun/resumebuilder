@@ -23,7 +23,12 @@ import type {
   TemplateId,
   TemplateLayout,
 } from '@/src/types/resume';
-import { DEFAULT_HYBRID_CONFIG, SECTION_META } from '@/src/types/resume';
+import {
+  SECTION_META,
+  getDefaultHybridConfigForTemplate,
+  getDefaultSectionStylesForTemplate,
+  type HybridChartSource,
+} from '@/src/types/resume';
 
 function cleanHex(hex: string): string {
   const c = hex.replace('#', '').trim();
@@ -65,7 +70,8 @@ function buildSectionParagraphs(
   key: SectionKey,
   accent: string,
   font: string,
-  compact: boolean
+  compact: boolean,
+  noUnderline = false
 ): Paragraph[] {
   const paras: Paragraph[] = [];
   const headingText = SECTION_META[key].label.toUpperCase();
@@ -73,13 +79,15 @@ function buildSectionParagraphs(
   paras.push(
     new Paragraph({
       spacing: { before: compact ? 180 : 240, after: 80 },
-      border: {
-        bottom: {
-          color: accent,
-          size: 6,
-          style: BorderStyle.SINGLE,
-        },
-      },
+      border: noUnderline
+        ? undefined
+        : {
+            bottom: {
+              color: accent,
+              size: 6,
+              style: BorderStyle.SINGLE,
+            },
+          },
       children: [
         new TextRun({
           text: headingText,
@@ -492,7 +500,10 @@ export async function exportResumeToDocx(
   ) {
     const isHybrid = templateId === 'executive-hybrid';
     const isBoardroom = templateId === 'executive-boardroom' || isHybrid;
-    const hybridCfg = layout.hybridConfig ?? DEFAULT_HYBRID_CONFIG;
+    const hybridCfg =
+      layout.hybridConfig ?? getDefaultHybridConfigForTemplate(templateId);
+    const execStyles =
+      layout.sectionStyles ?? getDefaultSectionStylesForTemplate(templateId);
     const noBorders = {
       top: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
       bottom: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
@@ -618,16 +629,8 @@ export async function exportResumeToDocx(
       layout.accentColor
     );
     const rankedSkills = getRankedSkillYears(resume, 8);
-    if (isHybrid || expBreakdown || rankedSkills.length > 0) {
-      const buildHybridParas = (
-        source:
-          | 'skills-years'
-          | 'skills-pct'
-          | 'project-domains'
-          | 'experience-company'
-          | 'experience-timeline'
-          | 'skills-share'
-      ): Paragraph[] => {
+    if (expBreakdown || rankedSkills.length > 0 || resume.projects.items.length > 0) {
+      const buildHybridParas = (source: HybridChartSource): Paragraph[] => {
         const data = buildHybridChartData(source, resume, layout.accentColor);
         return [
           new Paragraph({
@@ -679,97 +682,8 @@ export async function exportResumeToDocx(
         ];
       };
 
-      const leftParas: Paragraph[] = isHybrid
-        ? buildHybridParas(hybridCfg.leftSource)
-        : [
-            new Paragraph({
-              spacing: { after: 60 },
-              children: [
-                new TextRun({
-                  text: 'EXPERIENCE TENURE SUMMARY',
-                  bold: true,
-                  font,
-                  size: 16,
-                  color: accent,
-                }),
-              ],
-            }),
-            ...(expBreakdown
-              ? expBreakdown.segments.slice(0, 5).map(
-                  (seg) =>
-                    new Paragraph({
-                      spacing: { after: 30 },
-                      children: [
-                        new TextRun({
-                          text: `${seg.company}: `,
-                          bold: true,
-                          font,
-                          size: 17,
-                          color: '0F172A',
-                        }),
-                        new TextRun({
-                          text: `${seg.years} yrs (${seg.pct}%)`,
-                          font,
-                          size: 17,
-                          color: '475569',
-                        }),
-                      ],
-                    })
-                )
-              : [
-                  new Paragraph({
-                    children: [
-                      new TextRun({ text: 'Add dates to roles.', font, size: 16, color: '94A3B8' }),
-                    ],
-                  }),
-                ]),
-          ];
-
-      const rightParas: Paragraph[] = isHybrid
-        ? buildHybridParas(hybridCfg.rightSource)
-        : [
-            new Paragraph({
-              spacing: { after: 60 },
-              children: [
-                new TextRun({
-                  text: 'TECHNICAL SKILLS (YEARS)',
-                  bold: true,
-                  font,
-                  size: 16,
-                  color: accent,
-                }),
-              ],
-            }),
-            ...(rankedSkills.length > 0
-              ? rankedSkills.slice(0, 6).map(
-                  (sk) =>
-                    new Paragraph({
-                      spacing: { after: 30 },
-                      children: [
-                        new TextRun({
-                          text: `${sk.name}: `,
-                          bold: true,
-                          font,
-                          size: 17,
-                          color: '0F172A',
-                        }),
-                        new TextRun({
-                          text: `${sk.years} yrs`,
-                          font,
-                          size: 17,
-                          color: accent,
-                        }),
-                      ],
-                    })
-                )
-              : [
-                  new Paragraph({
-                    children: [
-                      new TextRun({ text: 'Add skill years in Step 5.', font, size: 16, color: '94A3B8' }),
-                    ],
-                  }),
-                ]),
-          ];
+      const leftParas: Paragraph[] = buildHybridParas(hybridCfg.leftSource);
+      const rightParas: Paragraph[] = buildHybridParas(hybridCfg.rightSource);
 
       children.push(
         new Paragraph({ text: '', spacing: { before: 100 } }),
@@ -805,10 +719,11 @@ export async function exportResumeToDocx(
       );
     }
 
+    const noUnderline = execStyles.headingStyle !== 'underline';
     for (const key of [...layout.mainOrder, ...layout.sidebarOrder]) {
       if (hidden.has(key) || !hasContent(resume, key)) continue;
       children.push(
-        ...buildSectionParagraphs(resume, key, accent, font, compact)
+        ...buildSectionParagraphs(resume, key, accent, font, compact, noUnderline)
       );
     }
   } else {

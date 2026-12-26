@@ -5,7 +5,13 @@ import type {
   TemplateId,
   TemplateLayout,
 } from '@/src/types/resume';
-import { DEFAULT_HYBRID_CONFIG, SECTION_META } from '@/src/types/resume';
+import {
+  SECTION_META,
+  getDefaultHybridConfigForTemplate,
+  getDefaultSectionStylesForTemplate,
+  type HybridChartSource,
+  type HybridChartType,
+} from '@/src/types/resume';
 import {
   buildHybridChartData,
   computeExperienceBreakdown,
@@ -123,7 +129,7 @@ export function exportResumeToPdf(
     width: number,
     startY: number,
     ensureSpace: (needed: number) => number,
-    headingStyle: 'rule' | 'plain' | 'mono' | 'sidebar'
+    headingStyle: 'rule' | 'plain' | 'mono' | 'sidebar' | 'clean' | 'rail'
   ): number => {
     let y = ensureSpace(30);
     const titleText =
@@ -161,6 +167,20 @@ export function exportResumeToPdf(
       doc.setLineWidth(0.6);
       doc.line(x, y, x + width, y);
       y += 11;
+    } else if (headingStyle === 'clean') {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(10 * fontScale);
+      doc.setTextColor(ar, ag, ab);
+      doc.text(titleText.toUpperCase(), x, y);
+      y += 12;
+    } else if (headingStyle === 'rail') {
+      doc.setFillColor(ar, ag, ab);
+      doc.rect(x, y - 8, 2.5, 10, 'F');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(10 * fontScale);
+      doc.setTextColor(ar, ag, ab);
+      doc.text(titleText.toUpperCase(), x + 7, y);
+      y += 12;
     } else {
       doc.setFont(baseFont, 'bold');
       doc.setFontSize(9.8 * fontScale);
@@ -574,7 +594,10 @@ export function exportResumeToPdf(
   ) {
     const isHybrid = templateId === 'executive-hybrid';
     const isBoardroom = templateId === 'executive-boardroom' || isHybrid;
-    const hybridCfg = layout.hybridConfig ?? DEFAULT_HYBRID_CONFIG;
+    const hybridCfg =
+      layout.hybridConfig ?? getDefaultHybridConfigForTemplate(templateId);
+    const execStyles =
+      layout.sectionStyles ?? getDefaultSectionStylesForTemplate(templateId);
     const marginX = 40;
     const contentW = pageWidth - marginX * 2;
     const bottomMargin = 38;
@@ -713,19 +736,13 @@ export function exportResumeToPdf(
       y = 112;
     }
 
-    // Visual Snapshot Box
+    // Visual Snapshot Box (all 3 executive templates honor wizard chart config)
     const drawHybridColumn = (
       x: number,
       colW: number,
       boxY: number,
-      source:
-        | 'skills-years'
-        | 'skills-pct'
-        | 'project-domains'
-        | 'experience-company'
-        | 'experience-timeline'
-        | 'skills-share',
-      chartType: 'pie' | 'bar'
+      source: HybridChartSource,
+      chartType: HybridChartType
     ) => {
       const data = buildHybridChartData(source, resume, layout.accentColor);
       doc.setFont('helvetica', 'bold');
@@ -733,7 +750,7 @@ export function exportResumeToPdf(
       doc.setTextColor(ar, ag, ab);
       doc.text(data.title.toUpperCase(), x, boxY + 16);
 
-      if (source === 'experience-timeline' && expBreakdown) {
+      if (chartType === 'timeline' && expBreakdown) {
         const segs = expBreakdown.segments.slice(0, 5);
         const min = expBreakdown.minYear;
         const max = Math.max(expBreakdown.maxYear + 1, min + 1);
@@ -774,8 +791,7 @@ export function exportResumeToPdf(
       }
 
       const items = data.items.slice(0, 6);
-      if (chartType === 'pie') {
-        // Vector proportional pie/donut legend bar (fully selectable text, zero rasterization)
+      if (chartType === 'pie' || chartType === 'donut') {
         const total = items.reduce((acc, it) => acc + Math.max(0, it.value), 0) || 1;
         const barY = boxY + 25;
         let curX = x;
@@ -789,7 +805,6 @@ export function exportResumeToPdf(
           }
           curX += drawW;
         }
-        // White inner hairline separators between segments
         doc.setDrawColor(248, 250, 252);
         doc.setLineWidth(0.8);
         let sepX = x;
@@ -815,9 +830,7 @@ export function exportResumeToPdf(
         }
       } else {
         const isPct = source === 'skills-pct' || source === 'skills-share';
-        const maxVal = isPct
-          ? 100
-          : Math.max(1, ...items.map((it) => it.value));
+        const maxVal = isPct ? 100 : Math.max(1, ...items.map((it) => it.value));
         let sy = boxY + 29;
         for (const it of items) {
           const barX = x + 68;
@@ -847,8 +860,8 @@ export function exportResumeToPdf(
       }
     };
 
-    if (isHybrid || expBreakdown || rankedSkills.length > 0) {
-      const boxH = isHybrid ? 128 : 118;
+    if (expBreakdown || rankedSkills.length > 0 || resume.projects.items.length > 0) {
+      const boxH = 128;
       doc.setFillColor(248, 250, 252);
       doc.setDrawColor(226, 232, 240);
       doc.setLineWidth(0.7);
@@ -861,105 +874,8 @@ export function exportResumeToPdf(
       doc.setDrawColor(226, 232, 240);
       doc.line(leftX + colW + 9, y + 10, leftX + colW + 9, y + boxH - 10);
 
-      if (isHybrid) {
-        drawHybridColumn(leftX, colW, y, hybridCfg.leftSource, hybridCfg.leftChartType);
-        drawHybridColumn(rightX, colW, y, hybridCfg.rightSource, hybridCfg.rightChartType);
-      } else {
-        // Left chart: Experience tenure share or career timeline
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(7.5);
-        doc.setTextColor(ar, ag, ab);
-        doc.text(
-          isBoardroom
-            ? 'CAREER TENURE TIMELINE'
-            : 'RELEVANT EXPERIENCE BREAKDOWN',
-          leftX,
-          y + 16
-        );
-
-        if (expBreakdown) {
-          const segs = expBreakdown.segments.slice(0, 5);
-          const min = expBreakdown.minYear;
-          const max = Math.max(expBreakdown.maxYear + 1, min + 1);
-          const span = max - min;
-          let by = y + 29;
-          for (const seg of segs) {
-            const [sr, sg, sb] = hexToRgb(seg.color);
-            doc.setFont('helvetica', 'normal');
-            doc.setFontSize(7.3);
-            doc.setTextColor(15, 23, 42);
-            const lbl =
-              seg.company.length > 24
-                ? `${seg.company.slice(0, 22)}…`
-                : seg.company;
-            doc.text(lbl, leftX, by);
-            doc.setTextColor(100, 116, 139);
-            doc.text(
-              isBoardroom ? `${seg.years} yrs` : `${seg.years}y · ${seg.pct}%`,
-              leftX + colW,
-              by,
-              { align: 'right' }
-            );
-
-            doc.setFillColor(226, 232, 240);
-            doc.rect(leftX, by + 2.5, colW, 5.5, 'F');
-            doc.setFillColor(sr, sg, sb);
-            if (isBoardroom) {
-              const lx = leftX + ((seg.startYear - min) / span) * colW;
-              const bw = Math.max(
-                10,
-                ((Math.max(seg.endYear + 1, seg.startYear + 0.5) - seg.startYear) /
-                  span) *
-                  colW
-              );
-              doc.rect(lx, by + 2.5, Math.min(colW - (lx - leftX), bw), 5.5, 'F');
-            } else {
-              const bw = Math.max(8, (seg.pct / 100) * colW);
-              doc.rect(leftX, by + 2.5, bw, 5.5, 'F');
-            }
-            by += 17;
-          }
-        } else {
-          doc.setFont('helvetica', 'italic');
-          doc.setFontSize(7.5);
-          doc.setTextColor(148, 163, 184);
-          doc.text('Add role dates to render tenure chart.', leftX, y + 36);
-        }
-
-        // Right chart: Skills by Years horizontal bars
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(7.5);
-        doc.setTextColor(ar, ag, ab);
-        doc.text('TECHNICAL SKILLS (YEARS)', rightX, y + 16);
-
-        if (rankedSkills.length > 0) {
-          const topSkills = rankedSkills.slice(0, 6);
-          const maxYrs = Math.max(1, ...topSkills.map((s) => s.years));
-          let sy = y + 29;
-          for (const sk of topSkills) {
-            const barX = rightX + 74;
-            const maxBarW = colW - 98;
-            doc.setFont('helvetica', 'normal');
-            doc.setFontSize(7.4);
-            doc.setTextColor(15, 23, 42);
-            const lbl = sk.name.length > 14 ? `${sk.name.slice(0, 12)}…` : sk.name;
-            doc.text(lbl, rightX, sy);
-            doc.setFillColor(226, 232, 240);
-            doc.rect(barX, sy - 5, maxBarW, 6, 'F');
-            doc.setFillColor(ar, ag, ab);
-            doc.rect(barX, sy - 5, Math.max(6, (sk.years / maxYrs) * maxBarW), 6, 'F');
-            doc.setTextColor(71, 85, 105);
-            doc.text(`${sk.years}y`, rightX + colW, sy, { align: 'right' });
-            sy += 14;
-          }
-        } else {
-          doc.setFont('helvetica', 'italic');
-          doc.setFontSize(7.5);
-          doc.setTextColor(148, 163, 184);
-          doc.text('Add skill years in Step 5 to render bars.', rightX, y + 36);
-        }
-      }
-
+      drawHybridColumn(leftX, colW, y, hybridCfg.leftSource, hybridCfg.leftChartType);
+      drawHybridColumn(rightX, colW, y, hybridCfg.rightSource, hybridCfg.rightChartType);
       y += boxH + 18;
     }
 
@@ -971,10 +887,24 @@ export function exportResumeToPdf(
       return y;
     };
 
+    const execHeadingStyle =
+      execStyles.headingStyle === 'clean'
+        ? 'clean'
+        : execStyles.headingStyle === 'rail'
+          ? 'rail'
+          : 'rule';
+
     const ordered = [...layout.mainOrder, ...layout.sidebarOrder];
     for (const key of ordered) {
       if (hidden.has(key) || !hasSectionContent(resume, key)) continue;
-      y = renderSectionContent(key, marginX, contentW, y, ensureSpace, 'rule');
+      y = renderSectionContent(
+        key,
+        marginX,
+        contentW,
+        y,
+        ensureSpace,
+        execHeadingStyle
+      );
     }
   } else {
     const marginX = templateId === 'minimal' ? 50 : 44;

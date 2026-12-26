@@ -142,7 +142,7 @@ export function ExperienceDonutChart({
                 {seg.company}
               </span>
             </span>
-            <span className="font-mono text-[10px] text-slate-500 tabular-nums shrink-0">
+            <span className="text-[10px] text-slate-500 tabular-nums shrink-0">
               {seg.years}y · {seg.pct}%
             </span>
           </li>
@@ -165,7 +165,10 @@ export function CareerTimelineChart({ breakdown }: CareerTimelineChartProps) {
     <div className="space-y-2">
       {breakdown.segments.slice(0, 6).map((seg, i) => {
         const leftPct = ((seg.startYear - min) / span) * 100;
-        const rawWidth = ((Math.max(seg.endYear + 1, seg.startYear + 0.5) - seg.startYear) / span) * 100;
+        const rawWidth =
+          ((Math.max(seg.endYear + 1, seg.startYear + 0.5) - seg.startYear) /
+            span) *
+          100;
         const widthPct = Math.max(8, Math.min(100 - leftPct, rawWidth));
 
         return (
@@ -175,7 +178,7 @@ export function CareerTimelineChart({ breakdown }: CareerTimelineChartProps) {
                 {seg.company}
                 <span className="font-normal text-slate-500"> · {seg.role}</span>
               </span>
-              <span className="font-mono text-[9.5px] text-slate-500 tabular-nums shrink-0">
+              <span className="text-[9.5px] text-slate-500 tabular-nums shrink-0">
                 {seg.years} yrs
               </span>
             </div>
@@ -192,7 +195,7 @@ export function CareerTimelineChart({ breakdown }: CareerTimelineChartProps) {
           </div>
         );
       })}
-      <div className="flex justify-between pt-0.5 font-mono text-[9px] text-slate-400 tabular-nums">
+      <div className="flex justify-between pt-0.5 text-[9px] text-slate-400 tabular-nums">
         <span>{min}</span>
         <span>{Math.round((min + max) / 2)}</span>
         <span>{max}</span>
@@ -213,7 +216,7 @@ export function SkillsYearsBarChart({
   if (skills.length === 0) {
     return (
       <p className="text-[10.5px] italic text-slate-400">
-        Add years per skill in the template panel to render this chart.
+        Add years per skill in the design panel to render this chart.
       </p>
     );
   }
@@ -241,7 +244,7 @@ export function SkillsYearsBarChart({
                 }}
               />
             </div>
-            <span className="font-mono text-[10px] text-slate-600 tabular-nums text-right">
+            <span className="text-[10px] text-slate-600 tabular-nums text-right">
               {skill.years}y
             </span>
           </div>
@@ -261,6 +264,101 @@ interface GenericChartProps {
   totalLabel?: string;
   totalValue?: string;
   emptyText: string;
+}
+
+/**
+ * True solid filled Pie Chart with distinct colored wedges for each skill/segment.
+ */
+export function GenericSolidPieChart({ items, emptyText }: GenericChartProps) {
+  if (items.length === 0) {
+    return <p className="text-[10.5px] italic text-slate-400">{emptyText}</p>;
+  }
+
+  const sliceItems = items.slice(0, 6);
+  const total = sliceItems.reduce((acc, i) => acc + Math.max(0, i.value), 0) || 1;
+  const cx = 50;
+  const cy = 50;
+  const r = 46;
+
+  let currentAngle = -Math.PI / 2;
+
+  const slices = sliceItems.map((item) => {
+    const val = Math.max(0, item.value);
+    const angle = (val / total) * Math.PI * 2;
+    const startAngle = currentAngle;
+    const endAngle = currentAngle + angle;
+    currentAngle = endAngle;
+
+    if (sliceItems.length === 1 || angle >= Math.PI * 1.999) {
+      return { item, fullCircle: true, d: '' };
+    }
+
+    const x1 = cx + r * Math.cos(startAngle);
+    const y1 = cy + r * Math.sin(startAngle);
+    const x2 = cx + r * Math.cos(endAngle);
+    const y2 = cy + r * Math.sin(endAngle);
+    const largeArcFlag = angle > Math.PI ? 1 : 0;
+
+    const d = [
+      `M ${cx} ${cy}`,
+      `L ${x1.toFixed(2)} ${y1.toFixed(2)}`,
+      `A ${r} ${r} 0 ${largeArcFlag} 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`,
+      'Z',
+    ].join(' ');
+
+    return { item, fullCircle: false, d };
+  });
+
+  return (
+    <div className="flex items-center gap-4">
+      <div className="h-[104px] w-[104px] shrink-0">
+        <svg viewBox="0 0 100 100" className="h-full w-full">
+          {slices.map((s, idx) =>
+            s.fullCircle ? (
+              <circle
+                key={`${s.item.label}-${idx}`}
+                cx={cx}
+                cy={cy}
+                r={r}
+                fill={s.item.color}
+              />
+            ) : (
+              <path
+                key={`${s.item.label}-${idx}`}
+                d={s.d}
+                fill={s.item.color}
+                stroke="#ffffff"
+                strokeWidth="1.6"
+                strokeLinejoin="round"
+              />
+            )
+          )}
+        </svg>
+      </div>
+
+      <ul className="min-w-0 flex-1 space-y-1.5">
+        {sliceItems.map((item, i) => (
+          <li
+            key={`${item.label}-pie-leg-${i}`}
+            className="flex items-center justify-between gap-2 text-[10px]"
+          >
+            <span className="flex items-center gap-1.5 min-w-0">
+              <span
+                className="h-2.5 w-2.5 rounded-full shrink-0"
+                style={{ backgroundColor: item.color }}
+              />
+              <span className="truncate font-medium text-slate-800">
+                {item.label}
+              </span>
+            </span>
+            <span className="text-[9.5px] text-slate-500 tabular-nums shrink-0">
+              {item.displayValue}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 }
 
 export function GenericPieChart({
@@ -340,7 +438,7 @@ export function GenericPieChart({
                 {item.label}
               </span>
             </span>
-            <span className="font-mono text-[9.5px] text-slate-500 tabular-nums shrink-0">
+            <span className="text-[9.5px] text-slate-500 tabular-nums shrink-0">
               {item.displayValue}
             </span>
           </li>
@@ -378,7 +476,7 @@ export function GenericBarChart({ items, emptyText }: GenericChartProps) {
                 }}
               />
             </div>
-            <span className="font-mono text-[9.5px] text-slate-600 tabular-nums text-right">
+            <span className="text-[9.5px] text-slate-600 tabular-nums text-right">
               {item.displayValue}
             </span>
           </div>

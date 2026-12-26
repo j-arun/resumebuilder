@@ -1,6 +1,7 @@
 import PptxGenJS from 'pptxgenjs';
 import {
-  DEFAULT_HYBRID_CONFIG,
+  getDefaultHybridConfigForTemplate,
+  type HybridChartType,
   type ResumeData,
   type TemplateId,
   type TemplateLayout,
@@ -125,23 +126,32 @@ export async function exportResumeToPptx(
     line: { color: 'CBD5E1', width: 1 },
   });
 
-  // Optional Executive Visual Charts slide when skills-by-years or experience dates exist
-  const isHybrid = options.templateId === 'executive-hybrid';
-  const hybridCfg = layout.hybridConfig ?? DEFAULT_HYBRID_CONFIG;
+  // Optional Executive Visual Charts slide when skills-by-years, projects, or experience dates exist
+  const tplId: TemplateId = options.templateId ?? 'executive-hybrid';
+  const isAnyExec =
+    tplId === 'executive-visual' ||
+    tplId === 'executive-boardroom' ||
+    tplId === 'executive-hybrid';
+  const hybridCfg =
+    layout.hybridConfig ?? getDefaultHybridConfigForTemplate(tplId);
   const expBreakdown = computeExperienceBreakdown(
     resume.experience.items,
     layout.accentColor
   );
   const rankedSkills = getRankedSkillYears(resume, 8);
-  const leftHybrid = isHybrid
-    ? buildHybridChartData(hybridCfg.leftSource, resume, layout.accentColor)
-    : null;
-  const rightHybrid = isHybrid
-    ? buildHybridChartData(hybridCfg.rightSource, resume, layout.accentColor)
-    : null;
+  const leftData = buildHybridChartData(
+    hybridCfg.leftSource,
+    resume,
+    layout.accentColor
+  );
+  const rightData = buildHybridChartData(
+    hybridCfg.rightSource,
+    resume,
+    layout.accentColor
+  );
 
-  const hasChartSlide = isHybrid
-    ? (leftHybrid?.items.length ?? 0) > 0 || (rightHybrid?.items.length ?? 0) > 0
+  const hasChartSlide = isAnyExec
+    ? leftData.items.length > 0 || rightData.items.length > 0
     : Boolean(expBreakdown) || rankedSkills.length > 0;
 
   if (hasChartSlide) {
@@ -155,25 +165,20 @@ export async function exportResumeToPptx(
       fill: { color: accent },
       line: { color: accent, width: 0 },
     });
-    chartSlide.addText(
-      isHybrid
-        ? 'Executive Hybrid — Custom Snapshot'
-        : 'Executive Snapshot — Experience & Skills',
-      {
-        x: 0.65,
-        y: 0.35,
-        w: 8.7,
-        h: 0.45,
-        fontFace: 'Calibri',
-        fontSize: 22,
-        bold: true,
-        color: '0F172A',
-      }
-    );
+    chartSlide.addText('Executive Snapshot — Experience & Skills', {
+      x: 0.65,
+      y: 0.35,
+      w: 8.7,
+      h: 0.45,
+      fontFace: 'Calibri',
+      fontSize: 22,
+      bold: true,
+      color: '0F172A',
+    });
 
-    const drawHybridPptxChart = (
-      data: NonNullable<typeof leftHybrid>,
-      chartType: 'pie' | 'bar',
+    const drawExecPptxChart = (
+      data: typeof leftData,
+      chartType: HybridChartType,
       x: number,
       titleX: number,
       w: number
@@ -193,9 +198,9 @@ export async function exportResumeToPptx(
       const values = data.items.map((d) => d.value);
       const colors = data.items.map((d) => cleanHex(d.color));
 
-      if (chartType === 'pie') {
+      if (chartType === 'pie' || chartType === 'donut') {
         chartSlide.addChart(
-          pptx.ChartType.doughnut,
+          chartType === 'pie' ? pptx.ChartType.pie : pptx.ChartType.doughnut,
           [{ name: data.title, labels, values }],
           {
             x,
@@ -227,23 +232,26 @@ export async function exportResumeToPptx(
       }
     };
 
-    if (isHybrid && leftHybrid && rightHybrid) {
-      drawHybridPptxChart(leftHybrid, hybridCfg.leftChartType, 0.55, 0.65, 4.2);
-      drawHybridPptxChart(rightHybrid, hybridCfg.rightChartType, 5.05, 5.15, 4.35);
+    if (isAnyExec) {
+      drawExecPptxChart(leftData, hybridCfg.leftChartType, 0.55, 0.65, 4.2);
+      drawExecPptxChart(rightData, hybridCfg.rightChartType, 5.05, 5.15, 4.35);
     } else {
       if (expBreakdown) {
-        chartSlide.addText(`EXPERIENCE ALLOCATION (${expBreakdown.spanYears} YRS TOTAL)`, {
-          x: 0.65,
-          y: 0.95,
-          w: 4.1,
-          h: 0.25,
-          fontFace: 'Calibri',
-          fontSize: 9.5,
-          bold: true,
-          color: accent,
-        });
+        chartSlide.addText(
+          `EXPERIENCE ALLOCATION (${expBreakdown.spanYears} YRS TOTAL)`,
+          {
+            x: 0.65,
+            y: 0.95,
+            w: 4.1,
+            h: 0.25,
+            fontFace: 'Calibri',
+            fontSize: 9.5,
+            bold: true,
+            color: accent,
+          }
+        );
         chartSlide.addChart(
-          pptx.ChartType.doughnut,
+          pptx.ChartType.pie,
           [
             {
               name: 'Years',

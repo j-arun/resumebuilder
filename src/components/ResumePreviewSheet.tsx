@@ -1,8 +1,20 @@
 import { useState } from 'react';
-import { GripVertical } from 'lucide-react';
 import {
-  DEFAULT_HYBRID_CONFIG,
+  Award,
+  Briefcase,
+  Cpu,
+  FileText,
+  FolderKanban,
+  GraduationCap,
+  GripVertical,
+  Layers,
+} from 'lucide-react';
+import {
   SECTION_META,
+  getDefaultHybridConfigForTemplate,
+  getDefaultSectionStylesForTemplate,
+  type HybridChartSource,
+  type HybridChartType,
   type ResumeData,
   type SectionKey,
   type TemplateId,
@@ -15,12 +27,22 @@ import {
 } from '@/src/lib/analytics';
 import {
   CareerTimelineChart,
-  ExperienceDonutChart,
   GenericBarChart,
   GenericPieChart,
+  GenericSolidPieChart,
   ProfilePhotoFrame,
-  SkillsYearsBarChart,
 } from '@/src/components/ExecutiveCharts';
+
+const SECTION_ICONS: Record<SectionKey, typeof FileText> = {
+  contact: FileText,
+  summary: FileText,
+  skills: Cpu,
+  experience: Briefcase,
+  projects: FolderKanban,
+  education: GraduationCap,
+  certifications: Award,
+  other: Layers,
+};
 
 interface ResumePreviewSheetProps {
   resumeData: ResumeData;
@@ -93,22 +115,30 @@ export function ResumePreviewSheet({
   const isExecVisual = templateId === 'executive-visual';
   const isExecBoardroom = templateId === 'executive-boardroom';
   const isExecHybrid = templateId === 'executive-hybrid';
-  const hybridCfg = layout.hybridConfig ?? DEFAULT_HYBRID_CONFIG;
+  const isAnyExecVisual = isExecVisual || isExecBoardroom || isExecHybrid;
 
-  const expBreakdown =
-    isExecVisual || isExecBoardroom || isExecHybrid
-      ? computeExperienceBreakdown(resumeData.experience.items, accent)
-      : null;
-  const rankedSkillYears =
-    isExecVisual || isExecBoardroom || isExecHybrid
-      ? getRankedSkillYears(resumeData, 8)
-      : [];
-  const hybridLeftData = isExecHybrid
-    ? buildHybridChartData(hybridCfg.leftSource, resumeData, accent)
+  const chartCfg =
+    layout.hybridConfig ?? getDefaultHybridConfigForTemplate(templateId);
+  const styles =
+    layout.sectionStyles ?? getDefaultSectionStylesForTemplate(templateId);
+
+  const expBreakdown = isAnyExecVisual
+    ? computeExperienceBreakdown(resumeData.experience.items, accent)
     : null;
-  const hybridRightData = isExecHybrid
-    ? buildHybridChartData(hybridCfg.rightSource, resumeData, accent)
+  const rankedSkillYears = isAnyExecVisual
+    ? getRankedSkillYears(resumeData, 8)
+    : [];
+  const leftChartData = isAnyExecVisual
+    ? buildHybridChartData(chartCfg.leftSource, resumeData, accent)
     : null;
+  const rightChartData = isAnyExecVisual
+    ? buildHybridChartData(chartCfg.rightSource, resumeData, accent)
+    : null;
+
+  const skillMetaMap = new Map(
+    rankedSkillYears.map((s) => [s.name.toLowerCase(), s])
+  );
+  const maxSkillYears = Math.max(1, ...rankedSkillYears.map((s) => s.years));
 
   const densityCls =
     layout.density === 'compact'
@@ -117,8 +147,118 @@ export function ResumePreviewSheet({
         ? { gap: 'space-y-6', pad: 'p-11', text: 'text-[12.5px] leading-[1.6]' }
         : { gap: 'space-y-4.5', pad: 'p-9', text: 'text-[11.5px] leading-[1.52]' };
 
+  const renderExecChart = (
+    source: HybridChartSource,
+    chartType: HybridChartType,
+    data: NonNullable<typeof leftChartData>,
+    emptyText: string
+  ) => {
+    if (chartType === 'timeline' && source === 'experience-timeline' && expBreakdown) {
+      return <CareerTimelineChart breakdown={expBreakdown} />;
+    }
+    if (chartType === 'timeline' && expBreakdown && source === 'experience-company') {
+      return <CareerTimelineChart breakdown={expBreakdown} />;
+    }
+    if (chartType === 'pie') {
+      return <GenericSolidPieChart items={data.items} emptyText={emptyText} />;
+    }
+    if (chartType === 'donut') {
+      return (
+        <GenericPieChart
+          items={data.items}
+          totalLabel={data.totalLabel}
+          totalValue={data.totalValue}
+          emptyText={emptyText}
+        />
+      );
+    }
+    return <GenericBarChart items={data.items} emptyText={emptyText} />;
+  };
+
   const renderSectionBody = (key: SectionKey, inSidebar: boolean) => {
     if (key === 'summary') {
+      if (isAnyExecVisual && styles.summaryStyle === 'card') {
+        return (
+          <div className="rounded-md border border-slate-200 bg-slate-50/75 p-4">
+            <p className={`${densityCls.text} text-slate-700`}>
+              {resumeData.summary.text}
+            </p>
+            {(expBreakdown ||
+              resumeData.projects.items.length > 0 ||
+              resumeData.skills.groups.length > 0) && (
+              <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1.5 border-t border-slate-200/90 pt-2.5 text-[10.5px] text-slate-600 tabular-nums">
+                {expBreakdown && (
+                  <span>
+                    <strong className="font-semibold text-slate-900">
+                      {expBreakdown.spanYears} yrs
+                    </strong>{' '}
+                    experience
+                  </span>
+                )}
+                {resumeData.experience.items.length > 0 && (
+                  <span>
+                    <strong className="font-semibold text-slate-900">
+                      {resumeData.experience.items.length}
+                    </strong>{' '}
+                    roles
+                  </span>
+                )}
+                {resumeData.projects.items.length > 0 && (
+                  <span>
+                    <strong className="font-semibold text-slate-900">
+                      {resumeData.projects.items.length}
+                    </strong>{' '}
+                    projects
+                  </span>
+                )}
+                {resumeData.skills.groups.length > 0 && (
+                  <span>
+                    <strong className="font-semibold text-slate-900">
+                      {resumeData.skills.groups.length}
+                    </strong>{' '}
+                    skill domains
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+        );
+      }
+
+      if (isAnyExecVisual && styles.summaryStyle === 'split') {
+        const highlights = resumeData.skills.groups
+          .slice(0, 3)
+          .map((g) => g.category);
+        return (
+          <div className="grid gap-4 sm:grid-cols-[1.65fr_1fr] items-start">
+            <p className={`${densityCls.text} text-slate-700`}>
+              {resumeData.summary.text}
+            </p>
+            {highlights.length > 0 && (
+              <div className="border-t border-slate-200 pt-2.5 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-4 space-y-1.5">
+                <p
+                  className="text-[9.5px] font-semibold uppercase tracking-wider"
+                  style={{ color: accent }}
+                >
+                  Core Focus
+                </p>
+                <ul className="space-y-1 text-[10.5px] text-slate-700">
+                  {highlights.map((h, i) => (
+                    <li key={i} className="flex items-center gap-1.5">
+                      <span
+                        className="h-1.5 w-1.5 rounded-full shrink-0"
+                        style={{ backgroundColor: accent }}
+                      />
+                      <span>{h}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        );
+      }
+
       return (
         <p className={`${densityCls.text} text-slate-700`}>
           {resumeData.summary.text}
@@ -127,6 +267,89 @@ export function ResumePreviewSheet({
     }
 
     if (key === 'skills') {
+      if (isAnyExecVisual && styles.skillsStyle === 'tiles') {
+        return (
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            {resumeData.skills.groups.map((group, i) => (
+              <div
+                key={i}
+                className="rounded-md border border-slate-200 bg-slate-50/55 px-3 py-2.5"
+              >
+                <p
+                  className="text-[10.5px] font-semibold uppercase tracking-wide"
+                  style={{ color: accent }}
+                >
+                  {group.category}
+                </p>
+                <p className="mt-1 text-[11px] leading-relaxed text-slate-700">
+                  {group.items.join(' · ')}
+                </p>
+              </div>
+            ))}
+          </div>
+        );
+      }
+
+      if (isAnyExecVisual && styles.skillsStyle === 'bars') {
+        return (
+          <div className="space-y-2.5">
+            {resumeData.skills.groups.map((group, i) => {
+              const tracked = group.items
+                .map((name) => skillMetaMap.get(name.toLowerCase()) ?? null)
+                .filter((x): x is NonNullable<typeof x> => Boolean(x));
+
+              return (
+                <div key={i} className="space-y-1">
+                  <div className="flex flex-wrap items-baseline gap-x-2 text-[11.5px] leading-snug">
+                    <span className="font-semibold text-slate-900">
+                      {group.category}:
+                    </span>
+                    <span className="text-slate-700">
+                      {group.items.join(' · ')}
+                    </span>
+                  </div>
+                  {tracked.length > 0 && (
+                    <div className="grid gap-x-4 gap-y-1 sm:grid-cols-2 pt-0.5">
+                      {tracked.slice(0, 4).map((t) => {
+                        const widthPct =
+                          typeof t.pct === 'number' && t.pct > 0
+                            ? Math.min(100, Math.max(8, t.pct))
+                            : Math.min(
+                                100,
+                                Math.max(10, Math.round((t.years / maxSkillYears) * 100))
+                              );
+                        return (
+                          <div
+                            key={t.name}
+                            className="grid grid-cols-[84px_1fr_52px] items-center gap-2 text-[10px]"
+                          >
+                            <span className="truncate text-slate-700">
+                              {t.name}
+                            </span>
+                            <div className="h-1.5 overflow-hidden rounded-sm bg-slate-100">
+                              <div
+                                className="h-full rounded-sm"
+                                style={{
+                                  width: `${widthPct}%`,
+                                  backgroundColor: accent,
+                                }}
+                              />
+                            </div>
+                            <span className="text-right text-slate-500 tabular-nums">
+                              {t.pct ? `${t.pct}%` : `${t.years}y`}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        );
+      }
+
       return (
         <div className={inSidebar ? 'space-y-2.5' : 'space-y-1.5'}>
           {resumeData.skills.groups.map((group, i) => (
@@ -160,6 +383,99 @@ export function ResumePreviewSheet({
     }
 
     if (key === 'experience') {
+      if (isAnyExecVisual && styles.experienceStyle === 'timeline') {
+        return (
+          <div className="relative space-y-4 pl-5">
+            <span
+              className="pointer-events-none absolute left-[6px] top-1.5 bottom-1.5 w-px bg-slate-200"
+              aria-hidden="true"
+            />
+            {resumeData.experience.items.map((item, i) => (
+              <div key={i} className="relative">
+                <span
+                  className="absolute -left-[18px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-white ring-1 ring-slate-300"
+                  style={{
+                    backgroundColor: i === 0 ? accent : '#94a3b8',
+                  }}
+                />
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <p className="text-[12px] font-semibold text-slate-900">
+                    {item.role || 'Role'}
+                    {item.company ? ` — ${item.company}` : ''}
+                  </p>
+                  {item.dates && (
+                    <span className="text-[10.5px] font-medium text-slate-500 tabular-nums shrink-0">
+                      {item.dates}
+                    </span>
+                  )}
+                </div>
+                {item.location && (
+                  <p className="text-[10.5px] text-slate-500">{item.location}</p>
+                )}
+                {item.bullets.length > 0 && (
+                  <ul className="mt-1.5 list-disc space-y-1 pl-4 text-slate-700">
+                    {item.bullets.map((b, bi) => (
+                      <li key={bi} className={densityCls.text}>
+                        {b}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ))}
+          </div>
+        );
+      }
+
+      if (isAnyExecVisual && styles.experienceStyle === 'cards') {
+        return (
+          <div className="space-y-3">
+            {resumeData.experience.items.map((item, i) => (
+              <div
+                key={i}
+                className="rounded-md border border-slate-200 bg-white p-3.5"
+              >
+                <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-100 pb-2">
+                  <div className="min-w-0">
+                    <p className="text-[12px] font-semibold text-slate-900">
+                      {item.role || 'Role'}
+                      {item.company ? (
+                        <span className="font-medium text-slate-600">
+                          {' '}
+                          · {item.company}
+                        </span>
+                      ) : null}
+                    </p>
+                    {item.location && (
+                      <p className="text-[10.5px] text-slate-500">
+                        {item.location}
+                      </p>
+                    )}
+                  </div>
+                  {item.dates && (
+                    <span
+                      className="text-[10.5px] font-medium tabular-nums shrink-0"
+                      style={{ color: accent }}
+                    >
+                      {item.dates}
+                    </span>
+                  )}
+                </div>
+                {item.bullets.length > 0 && (
+                  <ul className="mt-2 list-disc space-y-1 pl-4 text-slate-700">
+                    {item.bullets.map((b, bi) => (
+                      <li key={bi} className={densityCls.text}>
+                        {b}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ))}
+          </div>
+        );
+      }
+
       return (
         <div className="space-y-3.5">
           {resumeData.experience.items.map((item, i) => (
@@ -180,7 +496,11 @@ export function ResumePreviewSheet({
                 )}
               </div>
               {item.location && (
-                <p className="text-[10.5px] italic text-slate-500">
+                <p
+                  className={`text-[10.5px] text-slate-500 ${
+                    isAnyExecVisual ? '' : 'italic'
+                  }`}
+                >
                   {item.location}
                 </p>
               )}
@@ -200,6 +520,138 @@ export function ResumePreviewSheet({
     }
 
     if (key === 'projects') {
+      if (isAnyExecVisual && styles.projectsStyle === 'grid') {
+        return (
+          <div className="grid gap-3 sm:grid-cols-2">
+            {resumeData.projects.items.map((proj, i) => (
+              <div
+                key={i}
+                className="flex flex-col rounded-md border border-slate-200 bg-slate-50/55 p-3.5"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    {styles.showIcons && (
+                      <FolderKanban
+                        className="h-3.5 w-3.5 shrink-0"
+                        style={{ color: accent }}
+                      />
+                    )}
+                    <p className="text-[11.5px] font-semibold text-slate-900 truncate">
+                      {proj.name || 'Project'}
+                    </p>
+                  </div>
+                  {proj.domain && (
+                    <span className="text-[9.5px] font-medium text-slate-500 shrink-0">
+                      {proj.domain}
+                    </span>
+                  )}
+                </div>
+                {proj.role && (
+                  <p className="mt-0.5 text-[10.5px] text-slate-500">
+                    {proj.role}
+                  </p>
+                )}
+                {proj.techStack.length > 0 && (
+                  <p
+                    className="mt-1 text-[10px] font-medium"
+                    style={{ color: accent }}
+                  >
+                    {proj.techStack.join(' · ')}
+                  </p>
+                )}
+                {(proj.responsibilities.length > 0 ||
+                  proj.outcomes.length > 0) && (
+                  <ul className="mt-2 list-disc space-y-1 pl-3.5 text-[10.5px] leading-snug text-slate-700">
+                    {proj.responsibilities.slice(0, 2).map((r, ri) => (
+                      <li key={`r-${ri}`}>{r}</li>
+                    ))}
+                    {proj.outcomes.slice(0, 2).map((o, oi) => (
+                      <li key={`o-${oi}`}>
+                        <span className="font-semibold text-slate-900">
+                          Outcome:{' '}
+                        </span>
+                        {o}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ))}
+          </div>
+        );
+      }
+
+      if (isAnyExecVisual && styles.projectsStyle === 'case-study') {
+        return (
+          <div className="space-y-3">
+            {resumeData.projects.items.map((proj, i) => (
+              <div
+                key={i}
+                className="rounded-md border border-slate-200 bg-white overflow-hidden"
+              >
+                <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-100 bg-slate-50/75 px-3.5 py-2">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    {styles.showIcons && (
+                      <FolderKanban
+                        className="h-3.5 w-3.5 shrink-0"
+                        style={{ color: accent }}
+                      />
+                    )}
+                    <p className="text-[11.5px] font-semibold text-slate-900">
+                      {proj.name || 'Project'}
+                      {proj.domain && (
+                        <span className="ml-1.5 text-[10px] font-normal text-slate-500">
+                          · {proj.domain}
+                        </span>
+                      )}
+                    </p>
+                  </div>
+                  {proj.role && (
+                    <span className="text-[10.5px] font-medium text-slate-600 shrink-0">
+                      {proj.role}
+                    </span>
+                  )}
+                </div>
+                <div className="grid gap-3 p-3.5 sm:grid-cols-[1.45fr_1fr]">
+                  <div className="space-y-1.5">
+                    {proj.techStack.length > 0 && (
+                      <p
+                        className="text-[10px] font-medium"
+                        style={{ color: accent }}
+                      >
+                        {proj.techStack.join(' · ')}
+                      </p>
+                    )}
+                    {proj.responsibilities.length > 0 && (
+                      <ul className="list-disc space-y-0.5 pl-4 text-[11px] leading-snug text-slate-700">
+                        {proj.responsibilities.map((r, ri) => (
+                          <li key={ri}>{r}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                  {proj.outcomes.length > 0 && (
+                    <div className="rounded bg-slate-50 p-2.5 space-y-1 border border-slate-100">
+                      <p
+                        className="text-[9.5px] font-semibold uppercase tracking-wider"
+                        style={{ color: accent }}
+                      >
+                        Key Outcomes
+                      </p>
+                      <ul className="space-y-1 text-[10.5px] leading-snug text-slate-800">
+                        {proj.outcomes.map((o, oi) => (
+                          <li key={oi}>• {o}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        );
+      }
+
       return (
         <div className="space-y-3">
           {resumeData.projects.items.map((proj, i) => (
@@ -257,6 +709,77 @@ export function ResumePreviewSheet({
     }
 
     if (key === 'education') {
+      if (isAnyExecVisual && styles.credentialsStyle === 'split-grid') {
+        return (
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            {resumeData.education.items.map((edu, i) => (
+              <div
+                key={i}
+                className="flex items-start gap-2.5 rounded-md border border-slate-200 bg-slate-50/55 p-3"
+              >
+                {styles.showIcons && (
+                  <GraduationCap
+                    className="mt-0.5 h-4 w-4 shrink-0"
+                    style={{ color: accent }}
+                  />
+                )}
+                <div className="min-w-0">
+                  <p className="text-[11.5px] font-semibold text-slate-900">
+                    {edu.degree || edu.institution || 'Education'}
+                  </p>
+                  <p className="mt-0.5 text-[10.5px] text-slate-600 tabular-nums">
+                    {[edu.institution, edu.location, edu.dates]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </p>
+                  {edu.details.length > 0 && (
+                    <p className="mt-0.5 text-[10.5px] text-slate-500">
+                      {edu.details.join(' · ')}
+                    </p>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        );
+      }
+
+      if (isAnyExecVisual && styles.credentialsStyle === 'rows') {
+        return (
+          <div className="space-y-2">
+            {resumeData.education.items.map((edu, i) => (
+              <div
+                key={i}
+                className="flex items-start justify-between gap-3 rounded-md border border-slate-200 px-3 py-2"
+              >
+                <div className="flex items-start gap-2 min-w-0">
+                  {styles.showIcons && (
+                    <GraduationCap
+                      className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                      style={{ color: accent }}
+                    />
+                  )}
+                  <div className="min-w-0">
+                    <p className="text-[11.5px] font-semibold text-slate-900">
+                      {edu.degree || edu.institution || 'Education'}
+                    </p>
+                    <p className="text-[10.5px] text-slate-600">
+                      {[edu.institution, edu.location].filter(Boolean).join(' · ')}
+                      {edu.details.length > 0 ? ` — ${edu.details.join(', ')}` : ''}
+                    </p>
+                  </div>
+                </div>
+                {edu.dates && (
+                  <span className="text-[10.5px] text-slate-500 tabular-nums shrink-0">
+                    {edu.dates}
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+        );
+      }
+
       return (
         <div className="space-y-2.5">
           {resumeData.education.items.map((edu, i) => (
@@ -264,13 +787,17 @@ export function ResumePreviewSheet({
               <p className="text-[11.5px] font-semibold text-slate-900">
                 {edu.degree || edu.institution || 'Education'}
               </p>
-              <p className="text-[10.5px] text-slate-600">
+              <p className="text-[10.5px] text-slate-600 tabular-nums">
                 {[edu.institution, edu.location, edu.dates]
                   .filter(Boolean)
                   .join(' · ')}
               </p>
               {edu.details.length > 0 && (
-                <p className="text-[10.5px] italic text-slate-500">
+                <p
+                  className={`text-[10.5px] text-slate-500 ${
+                    isAnyExecVisual ? '' : 'italic'
+                  }`}
+                >
                   {edu.details.join(' · ')}
                 </p>
               )}
@@ -281,6 +808,68 @@ export function ResumePreviewSheet({
     }
 
     if (key === 'certifications') {
+      if (isAnyExecVisual && styles.credentialsStyle === 'split-grid') {
+        return (
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            {resumeData.certifications.items.map((cert, i) => (
+              <div
+                key={i}
+                className="flex items-start gap-2.5 rounded-md border border-slate-200 bg-slate-50/55 p-3"
+              >
+                {styles.showIcons && (
+                  <Award
+                    className="mt-0.5 h-4 w-4 shrink-0"
+                    style={{ color: accent }}
+                  />
+                )}
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold text-slate-900">
+                    {cert.name || 'Certification'}
+                  </p>
+                  <p className="mt-0.5 text-[10px] text-slate-600 tabular-nums">
+                    {[cert.issuer, cert.date].filter(Boolean).join(' · ')}
+                    {cert.credentialId ? ` · ID: ${cert.credentialId}` : ''}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        );
+      }
+
+      if (isAnyExecVisual && styles.credentialsStyle === 'rows') {
+        return (
+          <div className="space-y-1.5">
+            {resumeData.certifications.items.map((cert, i) => (
+              <div
+                key={i}
+                className="flex items-center justify-between gap-3 rounded-md border border-slate-200 px-3 py-2 text-[11px]"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  {styles.showIcons && (
+                    <Award
+                      className="h-3.5 w-3.5 shrink-0"
+                      style={{ color: accent }}
+                    />
+                  )}
+                  <span className="truncate font-semibold text-slate-900">
+                    {cert.name || 'Certification'}
+                  </span>
+                  {cert.issuer && (
+                    <span className="truncate text-slate-500">
+                      · {cert.issuer}
+                    </span>
+                  )}
+                </div>
+                <span className="text-[10.5px] text-slate-500 tabular-nums shrink-0">
+                  {cert.date || cert.credentialId || ''}
+                </span>
+              </div>
+            ))}
+          </div>
+        );
+      }
+
       return (
         <ul className="space-y-1.5 text-[11px] text-slate-700">
           {resumeData.certifications.items.map((cert, i) => (
@@ -289,13 +878,17 @@ export function ResumePreviewSheet({
                 {cert.name || 'Certification'}
               </span>
               {(cert.issuer || cert.date) && (
-                <span className="text-slate-600">
+                <span className="text-slate-600 tabular-nums">
                   {' '}
                   — {[cert.issuer, cert.date].filter(Boolean).join(', ')}
                 </span>
               )}
               {cert.credentialId && (
-                <span className="font-mono text-[10px] text-slate-500">
+                <span
+                  className={`text-[10px] text-slate-500 tabular-nums ${
+                    isAnyExecVisual ? '' : 'font-mono'
+                  }`}
+                >
                   {' '}
                   ({cert.credentialId})
                 </span>
@@ -324,6 +917,56 @@ export function ResumePreviewSheet({
     }
 
     return null;
+  };
+
+  const renderSectionHeading = (key: SectionKey) => {
+    const Icon = SECTION_ICONS[key];
+
+    if (isAnyExecVisual) {
+      const headingStyle = styles.headingStyle;
+      return (
+        <h3
+          className={`mb-2.5 flex items-center gap-2 text-[11px] font-bold tracking-[0.07em] uppercase ${
+            headingStyle === 'underline'
+              ? 'border-b pb-1.5'
+              : headingStyle === 'rail'
+                ? 'pl-2.5 border-l-2'
+                : ''
+          }`}
+          style={{
+            color: accent,
+            borderColor: headingStyle === 'underline' ? '#e2e8f0' : accent,
+          }}
+        >
+          {styles.showIcons && (
+            <Icon
+              className="h-3.5 w-3.5 shrink-0"
+              style={{ color: accent }}
+            />
+          )}
+          <span>{SECTION_META[key].label}</span>
+        </h3>
+      );
+    }
+
+    return (
+      <h3
+        className={`mb-2 text-[11px] font-bold tracking-[0.08em] uppercase ${
+          isTechnical ? 'font-mono' : ''
+        } ${isMinimal ? 'text-slate-900' : 'border-b pb-1'}`}
+        style={
+          isMinimal
+            ? undefined
+            : {
+                color: accent,
+                borderColor: isTechnical ? '#cbd5e1' : accent,
+                borderBottomWidth: isExecutive ? '1.5px' : '1px',
+              }
+        }
+      >
+        {SECTION_META[key].label}
+      </h3>
+    );
   };
 
   const renderSectionBlock = (
@@ -389,27 +1032,45 @@ export function ResumePreviewSheet({
             <GripVertical className="h-3.5 w-3.5" />
           </span>
         )}
-        <h3
-          className={`mb-2 text-[11px] font-bold tracking-[0.08em] uppercase ${
-            isTechnical ? 'font-mono' : ''
-          } ${
-            isMinimal
-              ? 'text-slate-900'
-              : 'border-b pb-1'
-          }`}
-          style={
-            isMinimal
-              ? undefined
-              : {
-                  color: accent,
-                  borderColor: isTechnical ? '#cbd5e1' : accent,
-                  borderBottomWidth: isExecutive ? '1.5px' : '1px',
-                }
-          }
-        >
-          {SECTION_META[key].label}
-        </h3>
+        {renderSectionHeading(key)}
         {renderSectionBody(key, zone === 'sidebar')}
+      </div>
+    );
+  };
+
+  const renderExecChartsBox = () => {
+    if (!leftChartData || !rightChartData) return null;
+    return (
+      <div className="grid gap-5 rounded-md border border-slate-200 bg-slate-50/60 p-4 sm:grid-cols-2">
+        <div>
+          <h3
+            className="mb-2.5 text-[10px] font-bold uppercase tracking-[0.08em]"
+            style={{ color: accent }}
+          >
+            {leftChartData.title}
+          </h3>
+          {renderExecChart(
+            chartCfg.leftSource,
+            chartCfg.leftChartType,
+            leftChartData,
+            'Add dates, skills, or project domains in the wizard to render this chart.'
+          )}
+        </div>
+
+        <div className="sm:border-l sm:border-slate-200 sm:pl-5">
+          <h3
+            className="mb-2.5 text-[10px] font-bold uppercase tracking-[0.08em]"
+            style={{ color: accent }}
+          >
+            {rightChartData.title}
+          </h3>
+          {renderExecChart(
+            chartCfg.rightSource,
+            chartCfg.rightChartType,
+            rightChartData,
+            'Add skill years & % weights in the left panel to render this chart.'
+          )}
+        </div>
       </div>
     );
   };
@@ -524,133 +1185,7 @@ export function ResumePreviewSheet({
             {layout.mainOrder.map((key) => renderSectionBlock(key, 'main'))}
           </main>
         </div>
-      ) : isExecHybrid && hybridLeftData && hybridRightData ? (
-        <div className="min-h-[960px]">
-          {/* Executive Hybrid: Boardroom dark banner + right-hand portrait */}
-          <header
-            className="flex items-center justify-between gap-6 px-9 py-7 text-white"
-            style={{ backgroundColor: accent }}
-          >
-            <div className="min-w-0 flex-1">
-              <h1 className="text-3xl font-bold tracking-tight text-white">
-                {resumeData.contact.fullName || 'Your Name'}
-              </h1>
-              {resumeData.contact.headline && (
-                <p className="mt-1 text-sm font-medium text-white/85">
-                  {resumeData.contact.headline}
-                </p>
-              )}
-              {contactItems.length > 0 && (
-                <p className="mt-3 text-[11px] leading-relaxed text-white/75">
-                  {contactItems.join('  ·  ')}
-                </p>
-              )}
-            </div>
-            <ProfilePhotoFrame
-              photoDataUrl={resumeData.photoDataUrl}
-              fullName={resumeData.contact.fullName}
-              accentColor={accent}
-              size="lg"
-              darkSurface
-              interactiveUpload={Boolean(onRequestPhotoUpload)}
-              onUploadClick={onRequestPhotoUpload}
-            />
-          </header>
-
-          {/* Fact-derived at-a-glance strip */}
-          <div className="grid grid-cols-4 border-b border-slate-200 bg-slate-50/90 divide-x divide-slate-200">
-            <div className="px-5 py-3">
-              <p className="text-[9.5px] font-medium uppercase tracking-wider text-slate-500">
-                Career Span
-              </p>
-              <p className="mt-0.5 text-base font-bold text-slate-900 tabular-nums">
-                {expBreakdown ? `${expBreakdown.spanYears} yrs` : '—'}
-              </p>
-            </div>
-            <div className="px-5 py-3">
-              <p className="text-[9.5px] font-medium uppercase tracking-wider text-slate-500">
-                Roles Held
-              </p>
-              <p className="mt-0.5 text-base font-bold text-slate-900 tabular-nums">
-                {resumeData.experience.items.length}
-              </p>
-            </div>
-            <div className="px-5 py-3">
-              <p className="text-[9.5px] font-medium uppercase tracking-wider text-slate-500">
-                Key Projects
-              </p>
-              <p className="mt-0.5 text-base font-bold text-slate-900 tabular-nums">
-                {resumeData.projects.items.length}
-              </p>
-            </div>
-            <div className="px-5 py-3">
-              <p className="text-[9.5px] font-medium uppercase tracking-wider text-slate-500">
-                Certifications
-              </p>
-              <p className="mt-0.5 text-base font-bold text-slate-900 tabular-nums">
-                {resumeData.certifications.items.length}
-              </p>
-            </div>
-          </div>
-
-          <div className={`${densityCls.pad} ${densityCls.gap}`}>
-            {/* Customizable Hybrid Charts: Left = Skills/Domains, Right = Experience Pie/Timeline */}
-            <div className="grid gap-5 rounded-md border border-slate-200 bg-slate-50/60 p-4 sm:grid-cols-2">
-              <div>
-                <h3
-                  className="mb-2.5 text-[10px] font-bold uppercase tracking-[0.08em]"
-                  style={{ color: accent }}
-                >
-                  {hybridLeftData.title}
-                </h3>
-                {hybridCfg.leftChartType === 'pie' ? (
-                  <GenericPieChart
-                    items={hybridLeftData.items}
-                    totalLabel={hybridLeftData.totalLabel}
-                    totalValue={hybridLeftData.totalValue}
-                    emptyText="Add skill years/weight or project domains in the template panel."
-                  />
-                ) : (
-                  <GenericBarChart
-                    items={hybridLeftData.items}
-                    emptyText="Add skill years/weight or project domains in the template panel."
-                  />
-                )}
-              </div>
-
-              <div className="sm:border-l sm:border-slate-200 sm:pl-5">
-                <h3
-                  className="mb-2.5 text-[10px] font-bold uppercase tracking-[0.08em]"
-                  style={{ color: accent }}
-                >
-                  {hybridRightData.title}
-                </h3>
-                {hybridCfg.rightSource === 'experience-timeline' &&
-                hybridCfg.rightChartType === 'bar' &&
-                expBreakdown ? (
-                  <CareerTimelineChart breakdown={expBreakdown} />
-                ) : hybridCfg.rightChartType === 'pie' ? (
-                  <GenericPieChart
-                    items={hybridRightData.items}
-                    totalLabel={hybridRightData.totalLabel}
-                    totalValue={hybridRightData.totalValue}
-                    emptyText="Add dates to experience entries to chart tenure share."
-                  />
-                ) : (
-                  <GenericBarChart
-                    items={hybridRightData.items}
-                    emptyText="Add dates to experience entries to chart tenure."
-                  />
-                )}
-              </div>
-            </div>
-
-            {[...layout.mainOrder, ...layout.sidebarOrder].map((key) =>
-              renderSectionBlock(key, 'main')
-            )}
-          </div>
-        </div>
-      ) : isExecBoardroom ? (
+      ) : isExecHybrid || isExecBoardroom ? (
         <div className="min-h-[960px]">
           {/* Deep executive banner with right-hand portrait */}
           <header
@@ -667,7 +1202,7 @@ export function ResumePreviewSheet({
                 </p>
               )}
               {contactItems.length > 0 && (
-                <p className="mt-3 text-[11px] leading-relaxed text-white/75">
+                <p className="mt-3 text-[11px] leading-relaxed text-white/75 tabular-nums">
                   {contactItems.join('  ·  ')}
                 </p>
               )}
@@ -720,33 +1255,7 @@ export function ResumePreviewSheet({
           </div>
 
           <div className={`${densityCls.pad} ${densityCls.gap}`}>
-            {/* Visual Executive Snapshot: Career Timeline + Skills by Years */}
-            {(expBreakdown || rankedSkillYears.length > 0) && (
-              <div className="grid gap-5 rounded-md border border-slate-200 bg-slate-50/60 p-4 sm:grid-cols-2">
-                <div>
-                  <h3 className="mb-2.5 text-[10px] font-bold uppercase tracking-[0.08em] text-slate-600">
-                    Career Tenure Timeline
-                  </h3>
-                  {expBreakdown ? (
-                    <CareerTimelineChart breakdown={expBreakdown} />
-                  ) : (
-                    <p className="text-[10.5px] italic text-slate-400">
-                      Add start/end dates to experience entries to display timeline.
-                    </p>
-                  )}
-                </div>
-                <div className="sm:border-l sm:border-slate-200 sm:pl-5">
-                  <h3 className="mb-2.5 text-[10px] font-bold uppercase tracking-[0.08em] text-slate-600">
-                    Technical Skills (Years)
-                  </h3>
-                  <SkillsYearsBarChart
-                    skills={rankedSkillYears}
-                    accentColor={accent}
-                  />
-                </div>
-              </div>
-            )}
-
+            {renderExecChartsBox()}
             {[...layout.mainOrder, ...layout.sidebarOrder].map((key) =>
               renderSectionBlock(key, 'main')
             )}
@@ -756,8 +1265,8 @@ export function ResumePreviewSheet({
         <div className={`min-h-[960px] ${densityCls.pad}`}>
           {/* Executive Brief masthead with right-hand portrait */}
           <header
-            className="flex items-center justify-between gap-6 border-b-2 pb-5 mb-5"
-            style={{ borderColor: accent }}
+            className="flex items-center justify-between gap-6 border-b pb-5 mb-5"
+            style={{ borderColor: '#e2e8f0' }}
           >
             <div className="min-w-0 flex-1">
               <h1 className="text-3xl font-bold tracking-tight text-slate-900">
@@ -772,7 +1281,7 @@ export function ResumePreviewSheet({
                 </p>
               )}
               {contactItems.length > 0 && (
-                <p className="mt-2 text-[11px] leading-relaxed text-slate-600">
+                <p className="mt-2 text-[11px] leading-relaxed text-slate-600 tabular-nums">
                   {contactItems.join('  ·  ')}
                 </p>
               )}
@@ -787,41 +1296,7 @@ export function ResumePreviewSheet({
             />
           </header>
 
-          {/* Visual charts row: Experience Pie/Donut + Skills by Years */}
-          {(expBreakdown || rankedSkillYears.length > 0) && (
-            <div className="mb-5 grid gap-5 rounded-md border border-slate-200 bg-slate-50/70 p-4 sm:grid-cols-2">
-              <div>
-                <h3
-                  className="mb-2.5 text-[10px] font-bold uppercase tracking-[0.08em]"
-                  style={{ color: accent }}
-                >
-                  Relevant Experience Breakdown
-                </h3>
-                {expBreakdown ? (
-                  <ExperienceDonutChart
-                    breakdown={expBreakdown}
-                    accentColor={accent}
-                  />
-                ) : (
-                  <p className="text-[10.5px] italic text-slate-400">
-                    Add dates to experience entries to chart tenure share.
-                  </p>
-                )}
-              </div>
-              <div className="sm:border-l sm:border-slate-200 sm:pl-5">
-                <h3
-                  className="mb-2.5 text-[10px] font-bold uppercase tracking-[0.08em]"
-                  style={{ color: accent }}
-                >
-                  Core Technical Skills (Years)
-                </h3>
-                <SkillsYearsBarChart
-                  skills={rankedSkillYears}
-                  accentColor={accent}
-                />
-              </div>
-            </div>
-          )}
+          <div className="mb-5">{renderExecChartsBox()}</div>
 
           <div className={densityCls.gap}>
             {[...layout.mainOrder, ...layout.sidebarOrder].map((key) =>
