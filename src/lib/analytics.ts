@@ -1,4 +1,8 @@
-import type { ExperienceItem, ResumeData } from '@/src/types/resume';
+import type {
+  ExperienceItem,
+  ResumeData,
+  RoleExperienceGroup,
+} from '@/src/types/resume';
 
 export interface ParsedDateRange {
   startYear: number;
@@ -216,6 +220,9 @@ export interface RoleExperienceSegment {
   stintCount: number;
   isCurrent: boolean;
   color: string;
+  note?: string;
+  isCustomGroup?: boolean;
+  experienceIndices?: number[];
 }
 
 export interface RoleExperienceBreakdown {
@@ -225,6 +232,7 @@ export interface RoleExperienceBreakdown {
   spanYears: number;
   minYear: number;
   maxYear: number;
+  hasCustomGroups: boolean;
 }
 
 function normalizeRoleKey(raw: string): string {
@@ -264,12 +272,97 @@ function mergeIntervalYears(intervals: Array<[number, number]>): number {
 }
 
 /**
- * Aggregates resume experience entries by ROLE rather than organization,
- * summing non-overlapping tenure when the same role is held across multiple companies.
+ * Deterministic keyword-based role clustering helper (runs locally, no LLM call).
+ * Groups related titles such as Architect, Domain Architect, Principal Technical
+ * Architect, and Solution Architect together into a single role-family group.
+ */
+export function suggestRoleGroups(
+  items: ExperienceItem[]
+): RoleExperienceGroup[] {
+  const rules: Array<{ label: string; pattern: RegExp }> = [
+    {
+      label: 'Architecture',
+      pattern: /\b(architect|architecture)\b/i,
+    },
+    {
+      label: 'Product & Strategy',
+      pattern: /\b(product\s+(?:manager|owner|lead|director|head)|strategy|vp\s+product)\b/i,
+    },
+    {
+      label: 'Engineering Leadership',
+      pattern: /\b(engineering\s+manager|vp\s+engineering|cto|director\s+of\s+engineering|head\s+of\s+engineering|tech(?:nical)?\s+lead|team\s+lead)\b/i,
+    },
+    {
+      label: 'Software Engineering',
+      pattern: /\b(engineer|developer|programmer|sde|swe|devops|sre|full[\s-]?stack|back[\s-]?end|front[\s-]?end)\b/i,
+    },
+    {
+      label: 'Data & Analytics',
+      pattern: /\b(data\s+scien|data\s+analyst|bi\s+developer|analytics|machine\s+learning|ml\s+engineer|ai\s+engineer)\b/i,
+    },
+    {
+      label: 'Sales & Marketing',
+      pattern: /\b(marketing|sales|account\s+executive|growth|brand|business\s+development)\b/i,
+    },
+    {
+      label: 'Consulting & Delivery',
+      pattern: /\b(consultant|delivery\s+manager|program\s+manager|project\s+manager|scrum\s+master|agile\s+coach)\b/i,
+    },
+    {
+      label: 'Management & Operations',
+      pattern: /\b(manager|director|head\s+of|vice\s+president|\bvp\b|executive|operations)\b/i,
+    },
+  ];
+
+  const grouped = new Map<string, number[]>();
+  const used = new Set<number>();
+
+  items.forEach((item, idx) => {
+    const title = (item.role || '').trim();
+    if (!title || !parseDateRange(item.dates)) return;
+    const rule = rules.find((r) => r.pattern.test(title));
+    if (rule) {
+      const list = grouped.get(rule.label) ?? [];
+      list.push(idx);
+      grouped.set(rule.label, list);
+      used.add(idx);
+    }
+  });
+
+  // Only emit suggested groups that combine >= 1 dated role; leave unmatched roles
+  // to create single-role groups only if at least one multi-role cluster was found
+  const multiOrAny = Array.from(grouped.entries()).map(([label, indices], i) => ({
+    id: `grp-${Date.now()}-${i}-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+    label,
+    experienceIndices: indices,
+    note: '',
+  }));
+
+  // Add remaining dated roles as individual editable groups so user sees everything
+  items.forEach((item, idx) => {
+    if (used.has(idx)) return;
+    if (!parseDateRange(item.dates)) return;
+    const label = cleanRoleDisplay(item.role || '') || `Role ${idx + 1}`;
+    multiOrAny.push({
+      id: `grp-${Date.now()}-single-${idx}`,
+      label,
+      experienceIndices: [idx],
+      note: '',
+    });
+  });
+
+  return multiOrAny;
+}
+
+/**
+ * Aggregates resume experience entries by user-defined role groups (when provided)
+ * or by normalized role title, summing non-overlapping tenure cleanly.
+ * Organization names are intentionally kept out of the displayed chart labels.
  */
 export function computeRoleBreakdown(
   items: ExperienceItem[],
-  accentColor = '#0f4c5c'
+  accentColor = '#0f4c5c',
+  roleGroups?: RoleExperienceGroup[]
 ): RoleExperienceBreakdown | null {
   type Bucket = {
     key: string;
@@ -280,6 +373,9 @@ export function computeRoleBreakdown(
     companies: Set<string>;
     stintCount: number;
     isCurrent: boolean;
+    note?: string;
+    isCustomGroup?: boolean;
+    experienceIndices: number[];
   };
 
   const buckets = new Map<string, Bucket>();
@@ -287,13 +383,77 @@ export function computeRoleBreakdown(
   let minYear = Infinity;
   let maxYear = -Infinity;
 
-  for (const item of items) {
+  const validCustomGroups = (roleGroups ?? []).filter(
+    (g) => g.label.trim().length > 0 && g.experienceIndices.length > 0
+  );
+  const assignedIndices = new Set<number>();
+
+  // 1. Build buckets for user-clubbed role groups first
+  if (validCustomGroups.length > 0) {
+    for (const grp of validCustomGroups) {
+      const uniqueIndices = Array.from(
+        new Set(
+          grp.experienceIndices.filter(
+            (i) => Number.isInteger(i) && i >= 0 && i < items.length
+          )
+        )
+      );
+      if (uniqueIndices.length === 0) continue;
+
+      const intervals: Array<[number, number]> = [];
+      let gMin = Infinity;
+      let gMax = -Infinity;
+      const companies = new Set<string>();
+      let stintCount = 0;
+      let isCurrent = false;
+
+      for (const idx of uniqueIndices) {
+        const item = items[idx];
+        const range = parseDateRange(item.dates);
+        if (!range) continue;
+        assignedIndices.add(idx);
+        const interval: [number, number] = [
+          range.startYear + range.startMonth / 12,
+          range.endYear + (range.endMonth + 1) / 12,
+        ];
+        intervals.push(interval);
+        allIntervals.push(interval);
+        gMin = Math.min(gMin, range.startYear);
+        gMax = Math.max(gMax, range.endYear);
+        minYear = Math.min(minYear, range.startYear);
+        maxYear = Math.max(maxYear, range.endYear);
+        if (item.company?.trim()) companies.add(item.company.trim());
+        stintCount += 1;
+        isCurrent = isCurrent || range.isCurrent;
+      }
+
+      if (intervals.length === 0) continue;
+      const key = `group:${grp.id}`;
+      buckets.set(key, {
+        key,
+        role: grp.label.trim(),
+        intervals,
+        startYear: gMin,
+        endYear: gMax,
+        companies,
+        stintCount,
+        isCurrent,
+        note: grp.note?.trim() || undefined,
+        isCustomGroup: true,
+        experienceIndices: uniqueIndices,
+      });
+    }
+  }
+
+  // 2. Include any remaining ungrouped dated experience entries grouped by exact role
+  items.forEach((item, idx) => {
+    if (assignedIndices.has(idx)) return;
     const range = parseDateRange(item.dates);
-    if (!range) continue;
+    if (!range) return;
 
     const displayRole = cleanRoleDisplay(item.role || '');
     const key = normalizeRoleKey(displayRole);
-    if (!key) continue;
+    if (!key) return;
 
     const interval: [number, number] = [
       range.startYear + range.startMonth / 12,
@@ -311,6 +471,7 @@ export function computeRoleBreakdown(
       if (item.company?.trim()) existing.companies.add(item.company.trim());
       existing.stintCount += 1;
       existing.isCurrent = existing.isCurrent || range.isCurrent;
+      existing.experienceIndices.push(idx);
     } else {
       buckets.set(key, {
         key,
@@ -321,9 +482,11 @@ export function computeRoleBreakdown(
         companies: new Set(item.company?.trim() ? [item.company.trim()] : []),
         stintCount: 1,
         isCurrent: range.isCurrent,
+        isCustomGroup: false,
+        experienceIndices: [idx],
       });
     }
-  }
+  });
 
   if (buckets.size === 0) return null;
 
@@ -351,6 +514,9 @@ export function computeRoleBreakdown(
       stintCount: entry.stintCount,
       isCurrent: entry.isCurrent,
       color: palette[idx % palette.length],
+      note: entry.note,
+      isCustomGroup: entry.isCustomGroup,
+      experienceIndices: entry.experienceIndices,
     }));
 
   const colorByKey = new Map(rolesByTenure.map((r) => [r.key, r.color]));
@@ -368,6 +534,9 @@ export function computeRoleBreakdown(
       stintCount: entry.stintCount,
       isCurrent: entry.isCurrent,
       color: colorByKey.get(entry.key) ?? palette[0],
+      note: entry.note,
+      isCustomGroup: entry.isCustomGroup,
+      experienceIndices: entry.experienceIndices,
     }));
 
   return {
@@ -377,6 +546,7 @@ export function computeRoleBreakdown(
     spanYears,
     minYear,
     maxYear,
+    hasCustomGroups: validCustomGroups.length > 0,
   };
 }
 
@@ -386,13 +556,15 @@ export interface DetectedRoleOption {
   years: number;
   pct: number;
   companies: string[];
+  note?: string;
 }
 
 export function getDetectedRoleOptions(
   items: ExperienceItem[],
-  accentColor = '#0f4c5c'
+  accentColor = '#0f4c5c',
+  roleGroups?: RoleExperienceGroup[]
 ): DetectedRoleOption[] {
-  const rb = computeRoleBreakdown(items, accentColor);
+  const rb = computeRoleBreakdown(items, accentColor, roleGroups);
   if (!rb) return [];
   return rb.rolesByTenure.map((r) => ({
     role: r.role,
@@ -400,6 +572,7 @@ export function getDetectedRoleOptions(
     years: r.years,
     pct: r.pct,
     companies: r.companies,
+    note: r.note,
   }));
 }
 
@@ -437,7 +610,11 @@ export function buildHybridChartData(
 ): { title: string; items: ChartDatum[]; totalLabel?: string; totalValue?: string } {
   const palette = tintPalette(accentColor);
   const exp = computeExperienceBreakdown(resume.experience.items, accentColor);
-  const roleExp = computeRoleBreakdown(resume.experience.items, accentColor);
+  const roleExp = computeRoleBreakdown(
+    resume.experience.items,
+    accentColor,
+    resume.roleGroups
+  );
   const ranked = getRankedSkillYears(resume, 4);
 
   if (source === 'skills-years') {
@@ -520,17 +697,24 @@ export function buildHybridChartData(
         : roleExp.rolesByTenure;
     let visible = baseList.slice(0, 4);
 
-    // If user selected a specific role from the dropdown outside top 4, keep it visible
+    // If user selected a specific role/group from the dropdown outside top 4, keep it visible
     if (focusRole) {
       const focusKey = normalizeRoleKey(focusRole);
-      const found = baseList.find((r) => r.key === focusKey);
-      if (found && !visible.some((r) => r.key === focusKey)) {
+      const found = baseList.find(
+        (r) =>
+          normalizeRoleKey(r.role) === focusKey || r.key === focusRole
+      );
+      if (found && !visible.some((r) => r.key === found.key)) {
         visible = [found, ...visible.slice(0, 3)];
       }
     }
 
     const focusedEntry = focusRole
-      ? baseList.find((r) => r.key === normalizeRoleKey(focusRole))
+      ? baseList.find(
+          (r) =>
+            normalizeRoleKey(r.role) === normalizeRoleKey(focusRole) ||
+            r.key === focusRole
+        )
       : null;
 
     return {
@@ -543,12 +727,8 @@ export function buildHybridChartData(
         value: r.years,
         displayValue: `${r.years}y · ${r.pct}%`,
         color: r.color,
-        sublabel:
-          r.companies.length === 1
-            ? r.companies[0]
-            : r.companies.length > 1
-              ? `${r.companies.length} orgs`
-              : undefined,
+        // Intentionally omit organization names here; only show user's short group note if added
+        sublabel: r.note || undefined,
       })),
       totalLabel: focusedEntry ? 'selected' : 'total',
       totalValue: focusedEntry

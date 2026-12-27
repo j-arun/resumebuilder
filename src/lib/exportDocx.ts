@@ -737,6 +737,16 @@ export async function exportResumeToDocx(
                         size: 17,
                         color: '475569',
                       }),
+                      ...(it.sublabel
+                        ? [
+                            new TextRun({
+                              text: ` — ${it.sublabel}`,
+                              font,
+                              size: 16,
+                              color: '64748B',
+                            }),
+                          ]
+                        : []),
                     ],
                   })
               )
@@ -896,7 +906,7 @@ export async function exportResumeToDocx(
         },
         children: [
           new TextRun({
-            text: `SELECTED PROJECT PORTFOLIO — ${(resume.contact.fullName || 'RESUME').toUpperCase()}`,
+            text: `KEY PROJECTS PORTFOLIO — ${(resume.contact.fullName || 'RESUME').toUpperCase()}`,
             bold: true,
             font,
             size: 26,

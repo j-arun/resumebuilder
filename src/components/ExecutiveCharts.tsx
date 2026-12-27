@@ -235,12 +235,6 @@ export function CareerTimelineChart({
       }
     }
     rows = list.map((r) => {
-      const orgHint =
-        r.companies.length === 1
-          ? r.companies[0]
-          : r.companies.length > 1
-            ? `${r.companies.length} orgs`
-            : '';
       const isMatch =
         !normalizedFocus ||
         r.role.trim().toLowerCase() === normalizedFocus ||
@@ -248,7 +242,7 @@ export function CareerTimelineChart({
       return {
         key: r.key,
         primary: r.role,
-        secondary: orgHint,
+        secondary: '',
         startYear: r.startYear,
         endYear: r.endYear,
         years: r.years,

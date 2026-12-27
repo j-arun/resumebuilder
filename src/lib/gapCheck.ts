@@ -112,6 +112,28 @@ export function detectMissingFields(
   if (!hidden.has('experience')) {
     resume.experience.items.forEach((item, index) => {
       const refName = item.role || item.company || `Experience #${index + 1}`;
+      if (!item.role) {
+        questions.push({
+          id: `experience.${index}.role`,
+          sectionKey: 'experience',
+          label: `${refName} — Role Title`,
+          prompt: `What job title should appear for "${refName}"?`,
+          inputType: 'text',
+          placeholder: 'e.g. Senior Product Manager',
+          target: { kind: 'experience', index, field: 'role' },
+        });
+      }
+      if (!item.company) {
+        questions.push({
+          id: `experience.${index}.company`,
+          sectionKey: 'experience',
+          label: `${refName} — Company`,
+          prompt: `What company or organization applies to "${refName}"?`,
+          inputType: 'text',
+          placeholder: 'e.g. Acme Systems',
+          target: { kind: 'experience', index, field: 'company' },
+        });
+      }
       if (!item.dates) {
         questions.push({
           id: `experience.${index}.dates`,
@@ -164,6 +186,17 @@ export function detectMissingFields(
     }
     resume.projects.items.forEach((proj, index) => {
       const refName = proj.name || `Project #${index + 1}`;
+      if (!proj.name) {
+        questions.push({
+          id: `projects.${index}.name`,
+          sectionKey: 'projects',
+          label: `${refName} — Name`,
+          prompt: `What title or name should appear for Project #${index + 1}?`,
+          inputType: 'text',
+          placeholder: 'e.g. Cloud Billing Platform Modernization',
+          target: { kind: 'projects', index, field: 'name' },
+        });
+      }
       if (!proj.domain) {
         questions.push({
           id: `projects.${index}.domain`,
@@ -214,6 +247,28 @@ export function detectMissingFields(
   if (!hidden.has('education')) {
     resume.education.items.forEach((edu, index) => {
       const refName = edu.institution || edu.degree || `Education #${index + 1}`;
+      if (!edu.degree) {
+        questions.push({
+          id: `education.${index}.degree`,
+          sectionKey: 'education',
+          label: `${refName} — Degree`,
+          prompt: `What degree or program was completed at "${refName}"?`,
+          inputType: 'text',
+          placeholder: 'e.g. B.S. in Computer Science',
+          target: { kind: 'education', index, field: 'degree' },
+        });
+      }
+      if (!edu.institution) {
+        questions.push({
+          id: `education.${index}.institution`,
+          sectionKey: 'education',
+          label: `${refName} — Institution`,
+          prompt: `Which school or institution awarded "${refName}"?`,
+          inputType: 'text',
+          placeholder: 'e.g. University of Texas at Austin',
+          target: { kind: 'education', index, field: 'institution' },
+        });
+      }
       if (!edu.dates) {
         questions.push({
           id: `education.${index}.dates`,

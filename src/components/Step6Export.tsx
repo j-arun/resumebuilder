@@ -34,6 +34,7 @@ interface Step6ExportProps {
   selectedTemplate: TemplateId;
   layout: TemplateLayout;
   openGapCount: number;
+  skippedGapCount?: number;
   latestPublishedVersion: number | null;
   totalPublishedCount: number;
   onPublishVersion: (format: PublishedFormat) => Promise<PublishedResumeRecord | null>;
@@ -48,6 +49,7 @@ export function Step6Export({
   selectedTemplate,
   layout,
   openGapCount,
+  skippedGapCount = 0,
   latestPublishedVersion,
   totalPublishedCount,
   onPublishVersion,
@@ -325,13 +327,15 @@ export function Step6Export({
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          {openGapCount > 0 && (
+          {(openGapCount > 0 || skippedGapCount > 0) && (
             <button
               type="button"
               onClick={onReviewGaps}
               className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900 hover:bg-amber-100 tabular-nums"
             >
-              Review {openGapCount} open {openGapCount === 1 ? 'gap' : 'gaps'}
+              {openGapCount > 0
+                ? `Review ${openGapCount} open ${openGapCount === 1 ? 'gap' : 'gaps'}`
+                : `Revisit ${skippedGapCount} skipped ${skippedGapCount === 1 ? 'gap' : 'gaps'}`}
             </button>
           )}
           <button

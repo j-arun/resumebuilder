@@ -1483,7 +1483,8 @@ export function exportResumeToPdf(
     );
     const roleBreakdown = computeRoleBreakdown(
       resume.experience.items,
-      layout.accentColor
+      layout.accentColor,
+      resume.roleGroups
     );
     const focusRole = hybridCfg.focusRole ?? null;
     const rankedSkills = getRankedSkillYears(resume, 8);
@@ -1564,27 +1565,14 @@ export function exportResumeToPdf(
       return cy;
     };
 
-    const drawFlushRightPhoto = (topY: number, bandH: number, maxWidth: number) => {
+    const drawHeaderPhoto = (topY: number, bandH: number) => {
       if (!resume.photoDataUrl) return;
       try {
-        const props = doc.getImageProperties(resume.photoDataUrl);
-        const aspect = props.width && props.height ? props.width / props.height : 1;
-        let drawH = bandH;
-        let drawW = drawH * aspect;
-        if (drawW > maxWidth) {
-          drawW = maxWidth;
-          drawH = drawW / aspect;
-        }
-        const drawY = topY + (bandH - drawH) / 2;
+        const size = Math.min(68, Math.max(54, bandH - 18));
+        const px = pageWidth - marginX - size;
+        const py = topY + (bandH - size) / 2;
         const imgFormat = resume.photoDataUrl.startsWith('data:image/png') ? 'PNG' : 'JPEG';
-        doc.addImage(
-          resume.photoDataUrl,
-          imgFormat,
-          pageWidth - drawW,
-          drawY,
-          drawW,
-          drawH
-        );
+        doc.addImage(resume.photoDataUrl, imgFormat, px, py, size, size);
       } catch {
         // Ignore malformed image data gracefully
       }
@@ -1621,7 +1609,7 @@ export function exportResumeToPdf(
 
       drawHeaderContacts(marginX, 62 + extraLineH, textMaxW, true, false, 'helvetica');
 
-      drawFlushRightPhoto(0, bannerH, pageWidth - marginX - textMaxW - 12);
+      drawHeaderPhoto(0, bannerH);
 
       // Metric strip
       const stripY = bannerH;
@@ -1688,7 +1676,7 @@ export function exportResumeToPdf(
       );
 
       const ruleY = Math.max(contactBottom + 2, 84 + extraLineH);
-      drawFlushRightPhoto(5, ruleY - 5, pageWidth - marginX - textMaxW - 12);
+      drawHeaderPhoto(5, ruleY - 5);
 
       doc.setDrawColor(226, 232, 240);
       doc.setLineWidth(0.8);
@@ -1752,12 +1740,7 @@ export function exportResumeToPdf(
           }
           segs = list.map((r) => ({
             primary: r.role,
-            secondary:
-              r.companies.length === 1
-                ? r.companies[0]
-                : r.companies.length > 1
-                  ? `${r.companies.length} orgs`
-                  : '',
+            secondary: '',
             startYear: r.startYear,
             endYear: r.endYear,
             years: r.years,
@@ -1988,7 +1971,49 @@ export function exportResumeToPdf(
       rankedSkills.length > 0 ||
       resume.projects.items.length > 0
     ) {
-      const boxH = 124;
+      const isLeftRole =
+        hybridCfg.leftSource === 'experience-role' ||
+        hybridCfg.leftSource === 'experience-timeline';
+      const isRightRole =
+        hybridCfg.rightSource === 'experience-role' ||
+        hybridCfg.rightSource === 'experience-timeline';
+      const roleNotes = [
+        ...(isLeftRole
+          ? buildHybridChartData(
+              hybridCfg.leftSource,
+              resume,
+              layout.accentColor,
+              focusRole
+            ).items
+          : []),
+        ...(isRightRole
+          ? buildHybridChartData(
+              hybridCfg.rightSource,
+              resume,
+              layout.accentColor,
+              null
+            ).items
+          : []),
+      ].filter((it) => Boolean(it.sublabel && it.sublabel.trim()));
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.4);
+      const noteTextW = contentW - 36;
+      const wrappedNotes = roleNotes.map((it) => {
+        const line = `${it.label} (${it.displayValue}): ${it.sublabel}`;
+        return {
+          color: it.color,
+          lines: doc.splitTextToSize(line, noteTextW) as string[],
+        };
+      });
+      const notesTotalH = wrappedNotes.reduce(
+        (acc, n) => acc + n.lines.length * 9.5 + 3,
+        0
+      );
+      const baseChartH = 124;
+      const boxH =
+        wrappedNotes.length > 0 ? baseChartH + 10 + notesTotalH + 4 : baseChartH;
+
       doc.setFillColor(248, 250, 252);
       doc.setDrawColor(226, 232, 240);
       doc.setLineWidth(0.7);
@@ -1999,7 +2024,7 @@ export function exportResumeToPdf(
       const rightX = leftX + colW + 18;
 
       doc.setDrawColor(226, 232, 240);
-      doc.line(leftX + colW + 9, y + 10, leftX + colW + 9, y + boxH - 10);
+      doc.line(leftX + colW + 9, y + 10, leftX + colW + 9, y + baseChartH - 10);
 
       drawHybridColumn(
         leftX,
@@ -2017,6 +2042,26 @@ export function exportResumeToPdf(
         hybridCfg.rightChartType,
         null
       );
+
+      if (wrappedNotes.length > 0) {
+        const sepY = y + baseChartH - 2;
+        doc.setDrawColor(226, 232, 240);
+        doc.setLineWidth(0.5);
+        doc.line(marginX + 12, sepY, marginX + contentW - 12, sepY);
+
+        let ny = sepY + 11;
+        for (const n of wrappedNotes) {
+          const [nr, ng, nb] = hexToRgb(n.color);
+          doc.setFillColor(nr, ng, nb);
+          doc.roundedRect(marginX + 12, ny - 5.2, 4.5, 4.5, 0.8, 0.8, 'F');
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(7.4);
+          doc.setTextColor(51, 65, 85);
+          doc.text(n.lines, marginX + 21, ny);
+          ny += n.lines.length * 9.5 + 3;
+        }
+      }
+
       y += boxH + 22;
     }
 
@@ -2246,7 +2291,7 @@ export function exportResumeToPdf(
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(7.5);
       doc.setTextColor(219, 228, 239);
-      doc.text('SELECTED PROJECT PORTFOLIO', pMarginX, 20);
+      doc.text('KEY PROJECTS PORTFOLIO', pMarginX, 20);
 
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(16.5);

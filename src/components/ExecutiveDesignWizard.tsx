@@ -17,10 +17,12 @@ import type {
   ExecutiveHybridConfig,
   ExecutiveSectionStyles,
   ExperienceDisplayStyle,
+  ExperienceItem,
   HeadingDecorationStyle,
   HybridChartSource,
   HybridChartType,
   ProjectsDisplayStyle,
+  RoleExperienceGroup,
   SkillsDisplayStyle,
   SummaryDisplayStyle,
   TemplateId,
@@ -30,6 +32,7 @@ import {
   getDefaultSectionStylesForTemplate,
 } from '@/src/types/resume';
 import type { DetectedRoleOption } from '@/src/lib/analytics';
+import { RoleGroupsWizard } from '@/src/components/RoleGroupsWizard';
 
 type WizardTabId =
   | 'charts'
@@ -78,6 +81,9 @@ interface ExecutiveDesignWizardProps {
   detectedRoles: DetectedRoleOption[];
   detectedSkillCount: number;
   detectedDomainCount: number;
+  experienceItems?: ExperienceItem[];
+  roleGroups?: RoleExperienceGroup[];
+  onChangeRoleGroups?: (next: RoleExperienceGroup[]) => void;
   onChangeHybridConfig: (next: ExecutiveHybridConfig) => void;
   onChangeSectionStyles: (next: ExecutiveSectionStyles) => void;
   onJumpToSkillsEditor?: () => void;
@@ -92,6 +98,9 @@ export function ExecutiveDesignWizard({
   detectedRoles,
   detectedSkillCount,
   detectedDomainCount,
+  experienceItems = [],
+  roleGroups = [],
+  onChangeRoleGroups,
   onChangeHybridConfig,
   onChangeSectionStyles,
   onJumpToSkillsEditor,
@@ -220,6 +229,7 @@ export function ExecutiveDesignWizard({
 
           {/* Step 1: Charts */}
           {activeTab === 'charts' && (
+            <div className="space-y-4">
             <div className="grid gap-4 md:grid-cols-2">
               <div className="rounded-lg border border-slate-200 bg-slate-50/50 p-3.5 space-y-2.5">
                 <div className="flex items-center justify-between">
@@ -250,7 +260,7 @@ export function ExecutiveDesignWizard({
                   detectedRoles.length > 0 && (
                     <div className="space-y-1">
                       <label className="block text-[10.5px] font-medium text-slate-600">
-                        Career role focus (detected from resume)
+                        Career role focus (detected from resume / groups)
                       </label>
                       <select
                         value={hybridConfig.focusRole || ''}
@@ -262,7 +272,7 @@ export function ExecutiveDesignWizard({
                         className="w-full rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 focus:border-slate-900 focus:outline-none"
                       >
                         <option value="">
-                          All detected roles ({detectedRoles.length})
+                          All role groups ({detectedRoles.length})
                         </option>
                         {detectedRoles.map((r) => (
                           <option key={r.key} value={r.role}>
@@ -340,6 +350,20 @@ export function ExecutiveDesignWizard({
                   </button>
                 )}
               </div>
+            </div>
+
+            {onChangeRoleGroups &&
+              (hybridConfig.leftSource === 'experience-role' ||
+                hybridConfig.leftSource === 'experience-timeline' ||
+                hybridConfig.rightSource === 'experience-role' ||
+                hybridConfig.rightSource === 'experience-timeline') && (
+                <RoleGroupsWizard
+                  experienceItems={experienceItems}
+                  roleGroups={roleGroups}
+                  accentColor={accentColor}
+                  onChangeRoleGroups={onChangeRoleGroups}
+                />
+              )}
             </div>
           )}
 

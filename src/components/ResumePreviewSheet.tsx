@@ -233,7 +233,11 @@ export function ResumePreviewSheet({
     ? computeExperienceBreakdown(resumeData.experience.items, accent)
     : null;
   const roleBreakdown = isAnyExecVisual
-    ? computeRoleBreakdown(resumeData.experience.items, accent)
+    ? computeRoleBreakdown(
+        resumeData.experience.items,
+        accent,
+        resumeData.roleGroups
+      )
     : null;
   const focusRole = chartCfg.focusRole ?? null;
   const rankedSkillYears = isAnyExecVisual
@@ -1349,39 +1353,74 @@ export function ResumePreviewSheet({
 
   const renderExecChartsBox = () => {
     if (!leftChartData || !rightChartData) return null;
+    const isLeftRole =
+      chartCfg.leftSource === 'experience-role' ||
+      chartCfg.leftSource === 'experience-timeline';
+    const isRightRole =
+      chartCfg.rightSource === 'experience-role' ||
+      chartCfg.rightSource === 'experience-timeline';
+    const roleNotes = [
+      ...(isLeftRole ? leftChartData.items : []),
+      ...(isRightRole ? rightChartData.items : []),
+    ].filter((it) => Boolean(it.sublabel && it.sublabel.trim()));
+
     return (
-      <div className="break-inside-avoid grid gap-5 rounded-md border border-slate-200 bg-slate-50/60 p-4 sm:grid-cols-2 print:grid-cols-2">
-        <div className="min-w-0">
-          <h3
-            className="mb-2.5 text-[10px] font-bold uppercase tracking-[0.08em]"
-            style={{ color: accent }}
-          >
-            {leftChartData.title}
-          </h3>
-          {renderExecChart(
-            chartCfg.leftSource,
-            chartCfg.leftChartType,
-            leftChartData,
-            'Add role titles and dates in Experience to render this chart.',
-            focusRole
-          )}
+      <div className="break-inside-avoid rounded-md border border-slate-200 bg-slate-50/60 p-4 space-y-3">
+        <div className="grid gap-5 sm:grid-cols-2 print:grid-cols-2">
+          <div className="min-w-0">
+            <h3
+              className="mb-2.5 text-[10px] font-bold uppercase tracking-[0.08em]"
+              style={{ color: accent }}
+            >
+              {leftChartData.title}
+            </h3>
+            {renderExecChart(
+              chartCfg.leftSource,
+              chartCfg.leftChartType,
+              leftChartData,
+              'Add role titles and dates in Experience to render this chart.',
+              focusRole
+            )}
+          </div>
+
+          <div className="min-w-0 sm:border-l sm:border-slate-200 sm:pl-5 print:border-l print:border-slate-200 print:pl-5">
+            <h3
+              className="mb-2.5 text-[10px] font-bold uppercase tracking-[0.08em]"
+              style={{ color: accent }}
+            >
+              {rightChartData.title}
+            </h3>
+            {renderExecChart(
+              chartCfg.rightSource,
+              chartCfg.rightChartType,
+              rightChartData,
+              'Add skill years & % weights in the left panel to render this chart.',
+              null
+            )}
+          </div>
         </div>
 
-        <div className="min-w-0 sm:border-l sm:border-slate-200 sm:pl-5 print:border-l print:border-slate-200 print:pl-5">
-          <h3
-            className="mb-2.5 text-[10px] font-bold uppercase tracking-[0.08em]"
-            style={{ color: accent }}
-          >
-            {rightChartData.title}
-          </h3>
-          {renderExecChart(
-            chartCfg.rightSource,
-            chartCfg.rightChartType,
-            rightChartData,
-            'Add skill years & % weights in the left panel to render this chart.',
-            null
-          )}
-        </div>
+        {roleNotes.length > 0 && (
+          <div className="border-t border-slate-200/90 pt-2.5 space-y-1.5">
+            {roleNotes.map((item, idx) => (
+              <div
+                key={`role-note-${idx}-${item.label}`}
+                className="flex items-start gap-2 text-[10px] leading-snug text-slate-700"
+              >
+                <span
+                  className="mt-1 h-2 w-2 shrink-0 rounded-[2px]"
+                  style={{ backgroundColor: item.color }}
+                />
+                <p className="min-w-0 flex-1">
+                  <strong className="font-semibold text-slate-900">
+                    {item.label} ({item.displayValue}):
+                  </strong>{' '}
+                  {item.sublabel}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     );
   };
@@ -1522,12 +1561,12 @@ export function ResumePreviewSheet({
         </div>
       ) : isExecHybrid || isExecBoardroom ? (
         <div className="min-h-[960px]">
-          {/* Deep executive banner with flush borderless right-hand portrait */}
+          {/* Deep executive banner with right-hand portrait */}
           <header
-            className="flex items-stretch justify-between text-white overflow-hidden"
+            className="flex items-center justify-between gap-6 px-9 py-5 text-white"
             style={{ backgroundColor: accent }}
           >
-            <div className="min-w-0 max-w-[66%] shrink-0 pl-9 pr-4 py-4 flex flex-col justify-center">
+            <div className="min-w-0 flex-1 flex flex-col justify-center">
               <h1 className="text-[28px] font-bold leading-tight tracking-tight text-white">
                 {resumeData.contact.fullName || 'Your Name'}
               </h1>
@@ -1544,7 +1583,6 @@ export function ResumePreviewSheet({
               accentColor={accent}
               size="lg"
               darkSurface
-              flush
               interactiveUpload={Boolean(onRequestPhotoUpload)}
               onUploadClick={onRequestPhotoUpload}
             />
@@ -1595,12 +1633,12 @@ export function ResumePreviewSheet({
         </div>
       ) : isExecVisual ? (
         <div className="min-h-[960px]">
-          {/* Executive Brief masthead: text respects left margin, portrait runs flush to right edge */}
+          {/* Executive Brief masthead with right-hand portrait */}
           <header
-            className="flex items-stretch justify-between gap-4 border-b"
+            className={`flex items-center justify-between gap-6 ${densityCls.padX} pt-5 pb-4 border-b`}
             style={{ borderColor: '#e2e8f0' }}
           >
-            <div className={`min-w-0 max-w-[66%] shrink-0 ${densityCls.padL} pr-4 pt-5 pb-4 flex flex-col justify-center`}>
+            <div className="min-w-0 flex-1 flex flex-col justify-center">
               <h1 className="text-3xl font-bold leading-tight tracking-tight text-slate-900">
                 {resumeData.contact.fullName || 'Your Name'}
               </h1>
@@ -1619,7 +1657,6 @@ export function ResumePreviewSheet({
               fullName={resumeData.contact.fullName}
               accentColor={accent}
               size="lg"
-              flush
               interactiveUpload={Boolean(onRequestPhotoUpload)}
               onUploadClick={onRequestPhotoUpload}
             />
@@ -1731,7 +1768,7 @@ export function ResumePreviewSheet({
               >
                 <div>
                   <p className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-white/75">
-                    Selected Project Portfolio
+                    Key Projects Portfolio
                   </p>
                   <h2 className="mt-0.5 text-xl font-bold tracking-tight text-white">
                     {resumeData.contact.fullName || 'Your Name'}

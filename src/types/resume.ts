@@ -46,9 +46,9 @@ export const SECTION_META: Record<
     description: 'Roles with company, dates, location, and 3–5 action bullets',
   },
   projects: {
-    label: 'Projects',
-    shortLabel: 'Projects',
-    description: 'Project name, domain, role, stack, responsibilities, outcomes',
+    label: 'Key Projects',
+    shortLabel: 'Key Projects',
+    description: 'Curated role-relevant projects (name, domain, role, stack, outcomes)',
   },
   education: {
     label: 'Education',
@@ -196,6 +196,13 @@ export type CertificationsData = z.output<typeof CertificationsSchema>;
 export type OtherItem = z.output<typeof OtherItemSchema>;
 export type OtherData = z.output<typeof OtherSchema>;
 
+export interface RoleExperienceGroup {
+  id: string;
+  label: string;
+  experienceIndices: number[];
+  note?: string;
+}
+
 export interface ResumeData {
   contact: ContactData;
   summary: SummaryData;
@@ -207,6 +214,7 @@ export interface ResumeData {
   other: OtherData;
   photoDataUrl?: string | null;
   skillYears?: SkillExperienceEntry[];
+  roleGroups?: RoleExperienceGroup[];
 }
 
 export interface SkillExperienceEntry {

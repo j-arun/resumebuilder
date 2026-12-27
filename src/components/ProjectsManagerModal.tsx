@@ -81,7 +81,7 @@ export function ProjectsManagerModal({
     setTab('manage');
   };
 
-  const handleSaveDraft = () => {
+  const buildDraftItem = (): ProjectItem | null => {
     const cleanName = (draft.name ?? '').trim();
     const respList = draftResp
       .split(/\r?\n/)
@@ -96,9 +96,9 @@ export function ProjectsManagerModal({
       .map((s) => s.trim())
       .filter(Boolean);
 
-    if (!cleanName && respList.length === 0) return;
+    if (!cleanName && respList.length === 0) return null;
 
-    const item: ProjectItem = {
+    return {
       name: cleanName || 'Untitled Project',
       domain: (draft.domain ?? '').trim() || null,
       role: (draft.role ?? '').trim() || null,
@@ -106,6 +106,11 @@ export function ProjectsManagerModal({
       responsibilities: respList,
       outcomes: outList,
     };
+  };
+
+  const handleSaveDraft = () => {
+    const item = buildDraftItem();
+    if (!item) return;
 
     const next = [...projects];
     if (editingIndex !== null && editingIndex >= 0 && editingIndex < next.length) {
@@ -115,6 +120,18 @@ export function ProjectsManagerModal({
     }
     onSaveProjects(next);
     resetDraft();
+  };
+
+  const handleDone = () => {
+    if (tab === 'manage' && editingIndex !== null) {
+      const item = buildDraftItem();
+      if (item && editingIndex >= 0 && editingIndex < projects.length) {
+        const next = [...projects];
+        next[editingIndex] = item;
+        onSaveProjects(next);
+      }
+    }
+    onClose();
   };
 
   const handleDelete = (idx: number) => {
@@ -142,18 +159,18 @@ export function ProjectsManagerModal({
 
   return (
     <div
-      className="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-900/35 p-4 backdrop-blur-md"
+      className="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-3 sm:p-5 backdrop-blur-md"
       onClick={onClose}
     >
       <div
-        className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border bg-white/88 backdrop-blur-2xl border-white/80 shadow-2xl"
+        className="flex h-[90vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border bg-white/95 backdrop-blur-2xl border-white/80 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
-          <div className="flex items-center gap-2.5">
-            <FolderKanban className="h-5 w-5 text-slate-800" />
-            <div>
+        {/* Header with prominent Done button on top */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-6 py-4">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <FolderKanban className="h-5 w-5 shrink-0 text-slate-800" />
+            <div className="min-w-0">
               <h2 className="text-base font-semibold text-slate-900">
                 Projects
               </h2>
@@ -162,14 +179,23 @@ export function ProjectsManagerModal({
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close project manager"
-            className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-800"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleDone}
+              className="rounded-md bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+            >
+              Done
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close project manager"
+              className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-800"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
         {/* Tabs */}
@@ -177,7 +203,7 @@ export function ProjectsManagerModal({
           <button
             type="button"
             onClick={() => setTab('manage')}
-            className={`inline-flex items-center gap-1.5 rounded-t-md border-b-2 px-3 py-2 text-xs font-medium transition-colors ${
+            className={`inline-flex items-center gap-1.5 rounded-t-md border-b-2 px-3.5 py-2 text-xs font-medium transition-colors ${
               tab === 'manage'
                 ? 'border-slate-900 bg-white text-slate-900'
                 : 'border-transparent text-slate-600 hover:text-slate-900'
@@ -189,7 +215,7 @@ export function ProjectsManagerModal({
           <button
             type="button"
             onClick={() => setTab('paste')}
-            className={`inline-flex items-center gap-1.5 rounded-t-md border-b-2 px-3 py-2 text-xs font-medium transition-colors ${
+            className={`inline-flex items-center gap-1.5 rounded-t-md border-b-2 px-3.5 py-2 text-xs font-medium transition-colors ${
               tab === 'paste'
                 ? 'border-slate-900 bg-white text-slate-900'
                 : 'border-transparent text-slate-600 hover:text-slate-900'
@@ -201,11 +227,11 @@ export function ProjectsManagerModal({
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto p-6">
+        <div className="flex-1 min-h-0 overflow-hidden">
           {tab === 'manage' ? (
-            <div className="grid gap-6 md:grid-cols-[1.05fr_1fr]">
-              {/* Existing list */}
-              <div className="space-y-2.5">
+            <div className="grid h-full min-h-0 md:grid-cols-[300px_1fr] lg:grid-cols-[320px_1fr]">
+              {/* Existing list sidebar */}
+              <div className="flex min-h-0 flex-col border-b border-slate-200 bg-slate-50/60 p-4 md:border-b-0 md:border-r overflow-y-auto space-y-2.5">
                 <div className="flex items-center justify-between">
                   <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                     Current Projects ({projects.length})
@@ -222,7 +248,7 @@ export function ProjectsManagerModal({
                 </div>
 
                 {projects.length === 0 ? (
-                  <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center">
+                  <div className="rounded-lg border border-dashed border-slate-300 bg-white px-4 py-8 text-center">
                     <p className="text-xs font-medium text-slate-700">
                       No projects yet
                     </p>
@@ -237,7 +263,7 @@ export function ProjectsManagerModal({
                         key={`${p.name ?? 'proj'}-${idx}`}
                         className={`rounded-lg border p-3 transition-colors ${
                           editingIndex === idx
-                            ? 'border-slate-900 bg-slate-50'
+                            ? 'border-slate-900 bg-white shadow-xs ring-1 ring-slate-900/10'
                             : 'border-slate-200 bg-white hover:border-slate-300'
                         }`}
                       >
@@ -252,7 +278,7 @@ export function ProjectsManagerModal({
                             </p>
                             <p className="mt-0.5 truncate text-[11px] text-slate-500">
                               {[p.domain, p.role].filter(Boolean).join(' · ') ||
-                                'Click to add domain, summary & outcomes'}
+                                'Click to edit summary & outcomes'}
                             </p>
                           </button>
                           <div className="flex items-center gap-0.5 shrink-0">
@@ -290,14 +316,42 @@ export function ProjectsManagerModal({
                 )}
               </div>
 
-              {/* Add/Edit form */}
-              <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-4 space-y-3">
-                <h3 className="text-xs font-semibold text-slate-900">
-                  {editingIndex !== null ? 'Edit Project' : 'Add New Project'}
-                </h3>
+              {/* Spacious Add/Edit editor */}
+              <div className="min-h-0 overflow-y-auto p-6 space-y-5 bg-white">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                  <div>
+                    <h3 className="text-sm font-semibold text-slate-900">
+                      {editingIndex !== null
+                        ? `Edit Project ${editingIndex + 1} of ${projects.length}`
+                        : 'Add New Project'}
+                    </h3>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      Changes to an edited project are saved when you click Save Changes or Done above.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {editingIndex !== null && (
+                      <button
+                        type="button"
+                        onClick={resetDraft}
+                        className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                      >
+                        Cancel
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={handleSaveDraft}
+                      disabled={!(draft.name ?? '').trim() && !draftResp.trim()}
+                      className="rounded-md bg-slate-900 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-40"
+                    >
+                      {editingIndex !== null ? 'Save Changes' : 'Add Project'}
+                    </button>
+                  </div>
+                </div>
 
                 <div>
-                  <label className="block text-[11px] font-medium text-slate-600">
+                  <label className="block text-xs font-medium text-slate-700">
                     Project Name
                   </label>
                   <input
@@ -305,13 +359,13 @@ export function ProjectsManagerModal({
                     value={draft.name ?? ''}
                     onChange={(e) => setDraft({ ...draft, name: e.target.value })}
                     placeholder="e.g. Global Order Routing Engine"
-                    className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:border-slate-900 focus:outline-none"
+                    className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:border-slate-900 focus:outline-none"
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid gap-4 sm:grid-cols-2">
                   <div>
-                    <label className="block text-[11px] font-medium text-slate-600">
+                    <label className="block text-xs font-medium text-slate-700">
                       Domain
                     </label>
                     <input
@@ -321,11 +375,11 @@ export function ProjectsManagerModal({
                         setDraft({ ...draft, domain: e.target.value })
                       }
                       placeholder="e.g. FinTech / Cloud"
-                      className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:border-slate-900 focus:outline-none"
+                      className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-medium text-slate-600">
+                    <label className="block text-xs font-medium text-slate-700">
                       Your Role
                     </label>
                     <input
@@ -333,56 +387,65 @@ export function ProjectsManagerModal({
                       value={draft.role ?? ''}
                       onChange={(e) => setDraft({ ...draft, role: e.target.value })}
                       placeholder="e.g. Lead Architect"
-                      className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:border-slate-900 focus:outline-none"
+                      className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-medium text-slate-600">
-                    Project Summary / Responsibilities (one per line)
+                  <label className="block text-xs font-medium text-slate-700">
+                    Project Summary / Responsibilities{' '}
+                    <span className="font-normal text-slate-400">
+                      (one bullet per line)
+                    </span>
                   </label>
                   <textarea
-                    rows={3}
+                    rows={7}
                     value={draftResp}
                     onChange={(e) => setDraftResp(e.target.value)}
                     placeholder="Brief overview of what the project solved and what you owned..."
-                    className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:border-slate-900 focus:outline-none"
+                    className="mt-1.5 w-full resize-y rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm leading-relaxed text-slate-900 focus:border-slate-900 focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-medium text-slate-600">
-                    Key Outcomes / Business Impact (one per line)
+                  <label className="block text-xs font-medium text-slate-700">
+                    Key Outcomes / Business Impact{' '}
+                    <span className="font-normal text-slate-400">
+                      (one bullet per line)
+                    </span>
                   </label>
                   <textarea
-                    rows={2}
+                    rows={5}
                     value={draftOutcomes}
                     onChange={(e) => setDraftOutcomes(e.target.value)}
                     placeholder="e.g. Cut latency by 45%, saved $180k/year"
-                    className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:border-slate-900 focus:outline-none"
+                    className="mt-1.5 w-full resize-y rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm leading-relaxed text-slate-900 focus:border-slate-900 focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-medium text-slate-600">
-                    Tech Stack (comma-separated)
+                  <label className="block text-xs font-medium text-slate-700">
+                    Tech Stack{' '}
+                    <span className="font-normal text-slate-400">
+                      (comma-separated)
+                    </span>
                   </label>
                   <input
                     type="text"
                     value={draftTech}
                     onChange={(e) => setDraftTech(e.target.value)}
                     placeholder="e.g. Kubernetes, Go, Kafka, PostgreSQL"
-                    className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:border-slate-900 focus:outline-none"
+                    className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
                   />
                 </div>
 
-                <div className="flex items-center gap-2 pt-1">
+                <div className="flex items-center gap-2 pt-2">
                   <button
                     type="button"
                     onClick={handleSaveDraft}
                     disabled={!(draft.name ?? '').trim() && !draftResp.trim()}
-                    className="flex-1 rounded-md bg-slate-900 px-3 py-2 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-40"
+                    className="rounded-md bg-slate-900 px-5 py-2.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-40"
                   >
                     {editingIndex !== null ? 'Save Changes' : 'Add Project'}
                   </button>
@@ -390,7 +453,7 @@ export function ProjectsManagerModal({
                     <button
                       type="button"
                       onClick={resetDraft}
-                      className="rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                      className="rounded-md border border-slate-300 bg-white px-4 py-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
                     >
                       Cancel
                     </button>
@@ -399,7 +462,7 @@ export function ProjectsManagerModal({
               </div>
             </div>
           ) : (
-            <div className="space-y-4">
+            <div className="h-full overflow-y-auto p-6 space-y-4">
               <div>
                 <p className="text-xs text-slate-600">
                   Paste your separate list of projects below (separated by blank lines or{' '}
@@ -411,11 +474,11 @@ export function ProjectsManagerModal({
                   <span className="font-semibold text-slate-800">Tech</span> labels for best formatting.
                 </p>
                 <textarea
-                  rows={8}
+                  rows={12}
                   value={pasteText}
                   onChange={(e) => setPasteText(e.target.value)}
                   placeholder={SAMPLE_PASTE_PLACEHOLDER}
-                  className="mt-2.5 w-full rounded-lg border border-slate-300 bg-white p-3 text-xs leading-relaxed text-slate-800 focus:border-slate-900 focus:outline-none"
+                  className="mt-2.5 w-full resize-y rounded-lg border border-slate-300 bg-white p-3.5 text-sm leading-relaxed text-slate-800 focus:border-slate-900 focus:outline-none"
                 />
               </div>
 
@@ -446,11 +509,11 @@ export function ProjectsManagerModal({
                     </div>
                   </div>
 
-                  <div className="grid gap-2 sm:grid-cols-2">
+                  <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                     {parsedPreview.map((p, i) => (
                       <div
                         key={`prev-${i}`}
-                        className="rounded border border-slate-200 bg-white p-2.5 text-[11px]"
+                        className="rounded border border-slate-200 bg-white p-2.5 text-xs"
                       >
                         <p className="font-semibold text-slate-900">{p.name}</p>
                         {(p.domain || p.role) && (
@@ -470,17 +533,6 @@ export function ProjectsManagerModal({
               )}
             </div>
           )}
-        </div>
-
-        {/* Footer */}
-        <div className="flex items-center justify-end border-t border-slate-200 bg-slate-50 px-6 py-3">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-md bg-slate-900 px-4 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
-          >
-            Done
-          </button>
         </div>
       </div>
     </div>

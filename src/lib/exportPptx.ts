@@ -241,6 +241,30 @@ export async function exportResumeToPptx(
     if (isAnyExec) {
       drawExecPptxChart(leftData, hybridCfg.leftChartType, 0.55, 0.65, 4.2);
       drawExecPptxChart(rightData, hybridCfg.rightChartType, 5.05, 5.15, 4.35);
+      const roleNotes = [
+        ...(hybridCfg.leftSource === 'experience-role' ||
+        hybridCfg.leftSource === 'experience-timeline'
+          ? leftData.items
+          : []),
+        ...(hybridCfg.rightSource === 'experience-role' ||
+        hybridCfg.rightSource === 'experience-timeline'
+          ? rightData.items
+          : []),
+      ]
+        .filter((it) => Boolean(it.sublabel && it.sublabel.trim()))
+        .map((it) => `${it.label} (${it.displayValue}): ${it.sublabel}`);
+      if (roleNotes.length > 0) {
+        chartSlide.addText(roleNotes.join('\n'), {
+          x: 0.65,
+          y: 4.98,
+          w: 8.75,
+          h: 0.55,
+          fontFace: 'Calibri',
+          fontSize: 9.5,
+          color: '475569',
+          valign: 'top',
+        });
+      }
     } else {
       if (expBreakdown) {
         chartSlide.addText(
@@ -483,7 +507,7 @@ export async function exportResumeToPptx(
     });
 
     slide.addText(
-      `PROJECT ${idx + 1}${proj.domain ? `  ·  ${proj.domain.toUpperCase()}` : ''}`,
+      `KEY PROJECT ${idx + 1}${proj.domain ? `  ·  ${proj.domain.toUpperCase()}` : ''}`,
       {
         x: 0.65,
         y: 0.38,

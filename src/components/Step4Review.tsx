@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  AlertCircle,
   ArrowRight,
   CheckCircle2,
   Loader2,
@@ -138,23 +139,43 @@ export function Step4Review({
 
       {tab === 'gaps' ? (
         <div className="mt-5 max-w-3xl space-y-3">
+          {questions.length > 0 && (
+            <p className="text-xs text-slate-500">
+              Every visible template section is checked fresh each time you reopen this resume. Items skipped here only stay hidden during the current session.
+            </p>
+          )}
           {openQuestions.length === 0 ? (
             <div className="rounded-lg border border-slate-200 bg-white px-6 py-12 text-center">
               <CheckCircle2 className="mx-auto h-7 w-7 text-emerald-600" />
               <p className="mt-3 text-sm font-semibold text-slate-900">
-                All template details are addressed
+                {skippedQuestionIds.length > 0
+                  ? 'All remaining details skipped for this session'
+                  : 'All template details are addressed'}
               </p>
               <p className="mt-1 text-xs text-slate-500">
-                No unanswered questions remain. Continue to Template &amp; Layout to arrange sections and inspect the live resume preview.
+                {skippedQuestionIds.length > 0
+                  ? `${skippedQuestionIds.length} skipped ${skippedQuestionIds.length === 1 ? 'item' : 'items'} will be re-checked before publishing and the next time you open this resume.`
+                  : 'No unanswered questions remain. Continue to Template & Layout to arrange sections and inspect the live resume preview.'}
               </p>
-              <button
-                type="button"
-                onClick={onContinue}
-                className="mt-4 inline-flex items-center gap-2 rounded-md bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-800"
-              >
-                <span>Open Template Preview</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </button>
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                {skippedQuestionIds.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={onRestoreSkipped}
+                    className="rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    Revisit {skippedQuestionIds.length} skipped
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={onContinue}
+                  className="inline-flex items-center gap-2 rounded-md bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-800"
+                >
+                  <span>Open Template Preview</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
             </div>
           ) : (
             openQuestions.map((q) => {
@@ -231,7 +252,45 @@ export function Step4Review({
           )}
         </div>
       ) : (
-        <div className="mt-5 grid gap-5 lg:grid-cols-[190px_1fr_1.15fr]">
+        <div className="mt-5 space-y-4">
+          {questions.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3">
+              <div className="flex items-center gap-2.5 text-xs text-amber-950">
+                <AlertCircle className="h-4 w-4 shrink-0 text-amber-700" />
+                <span className="tabular-nums">
+                  {openQuestions.length > 0 ? (
+                    <>
+                      <strong>{openQuestions.length}</strong> missing{' '}
+                      {openQuestions.length === 1 ? 'detail' : 'details'} detected
+                      {skippedQuestionIds.length > 0
+                        ? ` (${skippedQuestionIds.length} more skipped this session)`
+                        : ''}
+                      . Review before moving to Template &amp; Publish.
+                    </>
+                  ) : (
+                    <>
+                      <strong>{skippedQuestionIds.length}</strong>{' '}
+                      {skippedQuestionIds.length === 1 ? 'detail was' : 'details were'}{' '}
+                      skipped this session and will be re-checked on reopen.
+                    </>
+                  )}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  if (openQuestions.length === 0) onRestoreSkipped();
+                  setTab('gaps');
+                }}
+                className="rounded-md border border-amber-300 bg-white px-3 py-1.5 text-xs font-medium text-amber-900 hover:bg-amber-100/50 transition-colors"
+              >
+                {openQuestions.length > 0
+                  ? `Answer Missing Details (${openQuestions.length})`
+                  : `Revisit Skipped (${skippedQuestionIds.length})`}
+              </button>
+            </div>
+          )}
+          <div className="grid gap-5 lg:grid-cols-[190px_1fr_1.15fr]">
           {/* Section picker */}
           <aside className="flex lg:flex-col gap-1 overflow-x-auto pb-1">
             {SECTION_ORDER.map((key) => {
@@ -988,6 +1047,7 @@ export function Step4Review({
               )}
             </div>
           </section>
+          </div>
         </div>
       )}
     </div>

@@ -48,6 +48,7 @@ import { Step3Process } from '@/src/components/Step3Process';
 import { Step4Review } from '@/src/components/Step4Review';
 import { Step5Template } from '@/src/components/Step5Template';
 import { Step6Export } from '@/src/components/Step6Export';
+import { PrePublishGapModal } from '@/src/components/PrePublishGapModal';
 
 export default function App() {
   const [settings, setSettings] = useState<LLMSettings>(DEFAULT_LLM_SETTINGS);
@@ -85,6 +86,7 @@ export default function App() {
     getDefaultLayoutForTemplate('classic')
   );
   const [skippedQuestionIds, setSkippedQuestionIds] = useState<string[]>([]);
+  const [showPrePublishGate, setShowPrePublishGate] = useState(false);
 
   const persistTimerRef = useRef<number | null>(null);
 
@@ -127,7 +129,8 @@ export default function App() {
         sectionStatuses: statuses,
         selectedTemplate,
         templateLayout: layout,
-        skippedQuestionIds,
+        // Never suppress discrepancies permanently across sessions/reopens
+        skippedQuestionIds: [],
         currentStep,
         createdAt,
         updatedAt: Date.now(),
@@ -175,10 +178,30 @@ export default function App() {
     return missingQuestions.filter((q) => !skipped.has(q.id));
   }, [missingQuestions, skippedQuestionIds]);
 
+  const skippedInCurrentCount = useMemo(() => {
+    const skipped = new Set(skippedQuestionIds);
+    return missingQuestions.filter((q) => skipped.has(q.id)).length;
+  }, [missingQuestions, skippedQuestionIds]);
+
   const goToStep = (step: number) => {
     setCurrentStep(step);
     setMaxReachedStep((prev) => Math.max(prev, step));
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const requestPublishStep = () => {
+    if (missingQuestions.length > 0 && currentStep !== 6) {
+      setShowPrePublishGate(true);
+      return;
+    }
+    goToStep(6);
+  };
+
+  const revisitAllGaps = () => {
+    setSkippedQuestionIds([]);
+    setShowPrePublishGate(false);
+    setStep4InitialTab('gaps');
+    goToStep(4);
   };
 
   const handleSaveSettings = async (next: LLMSettings) => {
@@ -225,11 +248,20 @@ export default function App() {
     setStatuses(record.sectionStatuses || createInitialSectionStatuses());
     const tpl = record.selectedTemplate || 'classic';
     setSelectedTemplate(tpl);
-    setLayout(normalizeTemplateLayout(tpl, record.templateLayout));
-    setSkippedQuestionIds(record.skippedQuestionIds || []);
+    const normalizedLayout = normalizeTemplateLayout(tpl, record.templateLayout);
+    const freshGaps = detectMissingFields(record.resumeData, normalizedLayout);
+    setLayout(normalizedLayout);
+    // Always re-check discrepancies fresh on reopen, even if skipped previously
+    setSkippedQuestionIds([]);
     const targetStep = Math.max(2, Math.min(6, record.currentStep || 2));
     setMaxReachedStep(Math.max(targetStep, 4));
-    setCurrentStep(targetStep);
+    if (targetStep === 6 && freshGaps.length > 0) {
+      setCurrentStep(5);
+      setShowPrePublishGate(true);
+    } else {
+      setShowPrePublishGate(false);
+      setCurrentStep(targetStep);
+    }
   };
 
   const getFullSourceText = () => {
@@ -484,11 +516,23 @@ export default function App() {
       matchingDraft?.sectionStatuses || createInitialSectionStatuses()
     );
     setSelectedTemplate(record.templateId);
-    setLayout(normalizeTemplateLayout(record.templateId, record.templateLayout));
-    setSkippedQuestionIds(matchingDraft?.skippedQuestionIds || []);
+    const normalizedLayout = normalizeTemplateLayout(
+      record.templateId,
+      record.templateLayout
+    );
+    const freshGaps = detectMissingFields(record.resumeData, normalizedLayout);
+    setLayout(normalizedLayout);
+    // Always re-check discrepancies fresh on reopen, even if skipped previously
+    setSkippedQuestionIds([]);
     setStep4InitialTab('review');
     setMaxReachedStep(6);
-    setCurrentStep(targetStep);
+    if (targetStep === 6 && freshGaps.length > 0) {
+      setCurrentStep(5);
+      setShowPrePublishGate(true);
+    } else {
+      setShowPrePublishGate(false);
+      setCurrentStep(targetStep);
+    }
   };
 
   const handleDeletePublished = async (id: string) => {
@@ -528,6 +572,10 @@ export default function App() {
           maxReachedStep={maxReachedStep}
           missingCount={openQuestions.length}
           onSelectStep={(step) => {
+            if (step === 6) {
+              requestPublishStep();
+              return;
+            }
             if (step === 4) setStep4InitialTab('review');
             goToStep(step);
           }}
@@ -609,6 +657,7 @@ export default function App() {
             selectedTemplate={selectedTemplate}
             layout={layout}
             openQuestions={openQuestions}
+            skippedGapCount={skippedInCurrentCount}
             onSelectTemplate={handleSelectTemplate}
             onChangeLayout={setLayout}
             onUpdateResume={(next) => setResumeData(next)}
@@ -616,12 +665,9 @@ export default function App() {
             onResetLayout={() =>
               setLayout(getDefaultLayoutForTemplate(selectedTemplate))
             }
-            onAnswerMissingClick={() => {
-              setStep4InitialTab('gaps');
-              goToStep(4);
-            }}
+            onAnswerMissingClick={revisitAllGaps}
             onBack={() => goToStep(4)}
-            onContinue={() => goToStep(6)}
+            onContinue={requestPublishStep}
           />
         )}
 
@@ -631,6 +677,7 @@ export default function App() {
             selectedTemplate={selectedTemplate}
             layout={layout}
             openGapCount={openQuestions.length}
+            skippedGapCount={skippedInCurrentCount}
             latestPublishedVersion={latestVersionForCurrent}
             totalPublishedCount={publishedRecords.length}
             onPublishVersion={handlePublishVersion}
@@ -638,15 +685,24 @@ export default function App() {
               setSavedDrawerTab('published');
               setSavedOpen(true);
             }}
-            onReviewGaps={() => {
-              setStep4InitialTab('gaps');
-              goToStep(4);
-            }}
+            onReviewGaps={revisitAllGaps}
             onBack={() => goToStep(5)}
             onChangeLayout={setLayout}
           />
         )}
       </main>
+
+      <PrePublishGapModal
+        open={showPrePublishGate}
+        questions={missingQuestions}
+        skippedQuestionIds={skippedQuestionIds}
+        onClose={() => setShowPrePublishGate(false)}
+        onReviewGaps={revisitAllGaps}
+        onContinueAnyway={() => {
+          setShowPrePublishGate(false);
+          goToStep(6);
+        }}
+      />
 
       <SettingsModal
         open={settingsOpen}

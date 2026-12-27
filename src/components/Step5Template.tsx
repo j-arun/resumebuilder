@@ -45,6 +45,7 @@ interface Step5TemplateProps {
   selectedTemplate: TemplateId;
   layout: TemplateLayout;
   openQuestions: MissingFieldQuestion[];
+  skippedGapCount?: number;
   onSelectTemplate: (templateId: TemplateId) => void;
   onChangeLayout: (next: TemplateLayout) => void;
   onUpdateResume: (next: ResumeData) => void;
@@ -60,6 +61,7 @@ export function Step5Template({
   selectedTemplate,
   layout,
   openQuestions,
+  skippedGapCount = 0,
   onSelectTemplate,
   onChangeLayout,
   onUpdateResume,
@@ -105,7 +107,8 @@ export function Step5Template({
   );
   const detectedRoles = getDetectedRoleOptions(
     resumeData.experience.items,
-    layout.accentColor
+    layout.accentColor,
+    resumeData.roleGroups
   );
   const detectedDomainsCount = new Set(
     resumeData.projects.items
@@ -463,13 +466,26 @@ export function Step5Template({
         </div>
       </div>
 
-      {openQuestions.length > 0 && (
+      {(openQuestions.length > 0 || skippedGapCount > 0) && (
         <div className="no-print mt-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3">
           <div className="flex items-center gap-2.5 text-xs text-amber-950">
             <AlertCircle className="h-4 w-4 text-amber-700 shrink-0" />
-            <span>
-              <strong className="tabular-nums">{openQuestions.length}</strong>{' '}
-              missing {openQuestions.length === 1 ? 'detail' : 'details'} detected for your active template sections.
+            <span className="tabular-nums">
+              {openQuestions.length > 0 ? (
+                <>
+                  <strong>{openQuestions.length}</strong> missing{' '}
+                  {openQuestions.length === 1 ? 'detail' : 'details'} detected for your active template sections
+                  {skippedGapCount > 0
+                    ? ` (${skippedGapCount} more skipped this session)`
+                    : ''}
+                  .
+                </>
+              ) : (
+                <>
+                  <strong>{skippedGapCount}</strong> template{' '}
+                  {skippedGapCount === 1 ? 'discrepancy was' : 'discrepancies were'} skipped this session — you will be prompted again before publishing.
+                </>
+              )}
             </span>
           </div>
           <button
@@ -477,7 +493,9 @@ export function Step5Template({
             onClick={onAnswerMissingClick}
             className="rounded-md border border-amber-300 bg-white px-3 py-1.5 text-xs font-medium text-amber-900 hover:bg-amber-100/50 transition-colors"
           >
-            Answer missing questions
+            {openQuestions.length > 0
+              ? 'Answer missing questions'
+              : `Revisit ${skippedGapCount} skipped`}
           </button>
         </div>
       )}
@@ -958,6 +976,11 @@ export function Step5Template({
               detectedRoles={detectedRoles}
               detectedSkillCount={skillYears.length}
               detectedDomainCount={detectedDomainsCount}
+              experienceItems={resumeData.experience.items}
+              roleGroups={resumeData.roleGroups ?? []}
+              onChangeRoleGroups={(nextGroups) =>
+                onUpdateResume({ ...resumeData, roleGroups: nextGroups })
+              }
               onChangeHybridConfig={handleChangeHybridConfig}
               onChangeSectionStyles={handleChangeSectionStyles}
               onJumpToSkillsEditor={() =>
