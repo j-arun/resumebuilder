@@ -58,6 +58,142 @@ function hexToRgb(hex: string): [number, number, number] {
   return [30, 41, 59];
 }
 
+/**
+ * Draws crisp, infinite-resolution vector icons matching the canvas Lucide icons
+ * (works natively in free Adobe Acrobat Reader, Preview, Chrome, and Edge).
+ */
+function drawPdfIcon(
+  doc: jsPDF,
+  key: SectionKey,
+  x: number,
+  y: number,
+  size: number,
+  rgb: [number, number, number]
+): void {
+  const px = (u: number) => x + (u / 24) * size;
+  const py = (v: number) => y + (v / 24) * size;
+  const sw = Math.max(0.55, size * 0.082);
+
+  doc.setDrawColor(rgb[0], rgb[1], rgb[2]);
+  doc.setLineWidth(sw);
+  doc.setLineCap('round');
+  doc.setLineJoin('round');
+
+  if (key === 'projects') {
+    // Lucide FolderKanban: crisp folder silhouette + 3 kanban columns inside
+    const s = size / 24;
+    doc.lines(
+      [
+        [18 * s, 0],
+        [2 * s, 2 * s],
+        [0, 11 * s],
+        [-2 * s, 2 * s],
+        [-16 * s, 0],
+        [-2 * s, -2 * s],
+        [0, -13 * s],
+        [2 * s, -2 * s],
+        [6 * s, 0],
+        [2 * s, 2 * s],
+      ],
+      px(2),
+      py(5),
+      [1, 1],
+      'S',
+      false
+    );
+    // Clean inner divider/bars matching kanban motif
+    doc.line(px(8), py(11), px(8), py(16.5));
+    doc.line(px(12), py(11), px(12), py(14));
+    doc.line(px(16), py(11), px(16), py(16.5));
+  } else if (key === 'education') {
+    // Lucide GraduationCap: mortarboard diamond + lower cap band + tassel
+    const s = size / 24;
+    doc.lines(
+      [
+        [10 * s, -4.5 * s],
+        [10 * s, 4.5 * s],
+        [-10 * s, 4.5 * s],
+        [-10 * s, -4.5 * s],
+      ],
+      px(2),
+      py(9.5),
+      [1, 1],
+      'S',
+      true
+    );
+    // Lower head band
+    doc.lines(
+      [
+        [0, 4.5 * s],
+        [6 * s, 2.5 * s],
+        [6 * s, -2.5 * s],
+        [0, -4.5 * s],
+      ],
+      px(6),
+      py(12.2),
+      [1, 1],
+      'S',
+      false
+    );
+    // Tassel
+    doc.line(px(22), py(9.5), px(22), py(16));
+  } else if (key === 'skills') {
+    // Lucide Cpu: chip outline + inner core + side pins
+    doc.roundedRect(px(5.5), py(5.5), (13 / 24) * size, (13 / 24) * size, (2 / 24) * size, (2 / 24) * size, 'S');
+    doc.roundedRect(px(9), py(9), (6 / 24) * size, (6 / 24) * size, (0.8 / 24) * size, (0.8 / 24) * size, 'S');
+    // Top & bottom pins
+    doc.line(px(9.5), py(2), px(9.5), py(5.5));
+    doc.line(px(14.5), py(2), px(14.5), py(5.5));
+    doc.line(px(9.5), py(18.5), px(9.5), py(22));
+    doc.line(px(14.5), py(18.5), px(14.5), py(22));
+    // Left & right pins
+    doc.line(px(2), py(9.5), px(5.5), py(9.5));
+    doc.line(px(2), py(14.5), px(5.5), py(14.5));
+    doc.line(px(18.5), py(9.5), px(22), py(9.5));
+    doc.line(px(18.5), py(14.5), px(22), py(14.5));
+  } else if (key === 'experience') {
+    // Lucide Briefcase: body + top handle + center latch line
+    doc.roundedRect(px(2.5), py(7), (19 / 24) * size, (13.5 / 24) * size, (2 / 24) * size, (2 / 24) * size, 'S');
+    doc.roundedRect(px(8.5), py(3.5), (7 / 24) * size, (3.5 / 24) * size, (1 / 24) * size, (1 / 24) * size, 'S');
+    doc.line(px(2.5), py(12.5), px(21.5), py(12.5));
+    doc.line(px(12), py(11.3), px(12), py(13.8));
+  } else if (key === 'certifications') {
+    // Lucide Award: medal circle + two bottom ribbons
+    doc.circle(px(12), py(8.5), (5.5 / 24) * size, 'S');
+    doc.line(px(9), py(13.2), px(7.2), py(21.5));
+    doc.line(px(7.2), py(21.5), px(12), py(18.8));
+    doc.line(px(12), py(18.8), px(16.8), py(21.5));
+    doc.line(px(16.8), py(21.5), px(15), py(13.2));
+  } else if (key === 'other') {
+    // Lucide Layers: three stacked chevrons
+    const s = size / 24;
+    doc.lines(
+      [
+        [9.5 * s, -4.5 * s],
+        [9.5 * s, 4.5 * s],
+        [-9.5 * s, 4.5 * s],
+        [-9.5 * s, -4.5 * s],
+      ],
+      px(2.5),
+      py(7.5),
+      [1, 1],
+      'S',
+      true
+    );
+    doc.lines([[9.5 * s, 4.5 * s], [9.5 * s, -4.5 * s]], px(2.5), py(12), [1, 1], 'S', false);
+    doc.lines([[9.5 * s, 4.5 * s], [9.5 * s, -4.5 * s]], px(2.5), py(16.5), [1, 1], 'S', false);
+  } else {
+    // Lucide FileText (summary/contact)
+    doc.roundedRect(px(4.5), py(2.5), (15 / 24) * size, (19 / 24) * size, (1.8 / 24) * size, (1.8 / 24) * size, 'S');
+    doc.line(px(8.5), py(8.5), px(15.5), py(8.5));
+    doc.line(px(8.5), py(12.5), px(15.5), py(12.5));
+    doc.line(px(8.5), py(16.5), px(13), py(16.5));
+  }
+
+  doc.setLineCap('butt');
+  doc.setLineJoin('miter');
+}
+
 function getContactLines(resume: ResumeData): string[] {
   const c = resume.contact;
   return [
@@ -298,64 +434,81 @@ export function exportResumeToPdf(
         ? SECTION_META[key].label.toUpperCase()
         : SECTION_META[key].label;
 
+    const showIcons = execStyles ? execStyles.showIcons !== false : true;
+    const iconRgb: [number, number, number] = accentGroup.isMonochrome ? [ar, ag, ab] : [sr, sg, sb];
+
     if (headingStyle === 'rule') {
       doc.setFont(baseFont, 'bold');
       doc.setFontSize(10 * fontScale);
       doc.setTextColor(ar, ag, ab);
-      doc.text(titleText.toUpperCase(), x, y);
+      if (showIcons) {
+        drawPdfIcon(doc, key, x, y - 7.8, 8.8, iconRgb);
+      }
+      doc.text(titleText.toUpperCase(), showIcons ? x + 12 : x, y);
       y += 4;
       doc.setDrawColor(ar, ag, ab);
-      doc.setLineWidth(templateId === 'executive' ? 1.2 : 0.7);
+      doc.setLineWidth(templateId === 'executive' ? 1.1 : 0.65);
       doc.line(x, y, x + width, y);
       y += 14;
     } else if (headingStyle === 'mono') {
       doc.setFont('courier', 'bold');
       doc.setFontSize(9.5 * fontScale);
       doc.setTextColor(ar, ag, ab);
-      doc.text(titleText, x, y);
+      if (showIcons) {
+        drawPdfIcon(doc, key, x, y - 7.6, 8.4, iconRgb);
+      }
+      doc.text(titleText, showIcons ? x + 11.5 : x, y);
       y += 4;
       doc.setDrawColor(203, 213, 225);
-      doc.setLineWidth(0.7);
+      doc.setLineWidth(0.6);
       doc.line(x, y, x + width, y);
       y += 14;
     } else if (headingStyle === 'sidebar') {
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(9 * fontScale);
       doc.setTextColor(ar, ag, ab);
-      doc.text(titleText.toUpperCase(), x, y);
+      if (showIcons) {
+        drawPdfIcon(doc, key, x, y - 7.2, 8.0, [ar, ag, ab]);
+      }
+      doc.text(titleText.toUpperCase(), showIcons ? x + 11 : x, y);
       y += 4;
       doc.setDrawColor(ar, ag, ab);
-      doc.setLineWidth(0.6);
+      doc.setLineWidth(0.55);
       doc.line(x, y, x + width, y);
       y += 13;
     } else if (headingStyle === 'clean') {
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(9.8 * fontScale);
       doc.setTextColor(ar, ag, ab);
-      doc.text(titleText.toUpperCase(), x, y);
+      if (showIcons) {
+        drawPdfIcon(doc, key, x, y - 7.7, 8.8, iconRgb);
+      }
+      doc.text(titleText.toUpperCase(), showIcons ? x + 12 : x, y);
       y += 4;
       doc.setDrawColor(br, bg, bb);
-      doc.setLineWidth(0.6);
+      doc.setLineWidth(0.55);
       doc.line(x, y, x + width, y);
-      y += 12;
+      y += 13;
     } else if (headingStyle === 'rail') {
-      doc.setFillColor(
-        accentGroup.isMonochrome ? ar : sr,
-        accentGroup.isMonochrome ? ag : sg,
-        accentGroup.isMonochrome ? ab : sb
-      );
-      doc.rect(x, y - 8, 2.5, 10, 'F');
+      doc.setFillColor(iconRgb[0], iconRgb[1], iconRgb[2]);
+      doc.rect(x, y - 8, 2.5, 10.5, 'F');
+      if (showIcons) {
+        drawPdfIcon(doc, key, x + 6.5, y - 7.7, 8.6, iconRgb);
+      }
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(9.8 * fontScale);
       doc.setTextColor(ar, ag, ab);
-      doc.text(titleText.toUpperCase(), x + 7, y);
-      y += 13;
+      doc.text(titleText.toUpperCase(), showIcons ? x + 18.5 : x + 7, y);
+      y += 14;
     } else {
+      if (showIcons) {
+        drawPdfIcon(doc, key, x, y - 7.5, 8.4, iconRgb);
+      }
       doc.setFont(baseFont, 'bold');
       doc.setFontSize(9.6 * fontScale);
       doc.setTextColor(15, 23, 42);
-      doc.text(titleText.toUpperCase(), x, y);
-      y += 13;
+      doc.text(titleText.toUpperCase(), showIcons ? x + 11.5 : x, y);
+      y += 14;
     }
 
     // SUMMARY
@@ -1024,19 +1177,22 @@ export function exportResumeToPdf(
             const cx = x + idx * (cardW + colGap);
             const m = measured[idx];
 
-            // Card fill, soft border, bold top accent bar
+            // Card fill, soft hairline border, rounded corners, accent top bar
             doc.setFillColor(tr, tg, tb);
-            doc.setDrawColor(br, bg, bb);
-            doc.setLineWidth(0.65);
-            doc.roundedRect(cx, rowTop, cardW, rowH, 2.5, 2.5, 'FD');
+            doc.setDrawColor(226, 232, 240);
+            doc.setLineWidth(0.5);
+            doc.roundedRect(cx, rowTop, cardW, rowH, 4, 4, 'FD');
             doc.setFillColor(ar, ag, ab);
-            doc.rect(cx + 0.3, rowTop + 0.3, cardW - 0.6, 2.6, 'F');
+            doc.rect(cx + 0.5, rowTop + 0.4, cardW - 1, 2.2, 'F');
 
-            // Eyebrow & right domain badge
+            // Eyebrow icon + label & right domain badge
+            if (showIcons) {
+              drawPdfIcon(doc, 'projects', cx + pad, rowTop + pad - 1.2, 7.6, iconRgb);
+            }
             doc.setFont('helvetica', 'bold');
             doc.setFontSize(6.6 * fontScale);
             doc.setTextColor(ar, ag, ab);
-            doc.text(m.eyebrow, cx + pad, rowTop + pad + 5);
+            doc.text(m.eyebrow, cx + pad + (showIcons ? 10 : 0), rowTop + pad + 5);
 
             if (m.domainLines.length > 0) {
               const widestDom = m.domainLines.reduce(
@@ -1154,7 +1310,7 @@ export function exportResumeToPdf(
             }
           });
 
-          y = rowTop + rowH + 10;
+          y = rowTop + rowH + 15;
         }
         return y + sectionGap * 1.0;
       }
@@ -1253,33 +1409,33 @@ export function exportResumeToPdf(
           y = ensureSpace(y, Math.min(totalH + 10, pageHeight - 96));
           const cardTop = y - 6;
 
-          // Card surface & left accent stripe
+          // Soft card surface & accent stripe (matches airy canvas cards)
           doc.setFillColor(255, 255, 255);
-          doc.setDrawColor(br, bg, bb);
-          doc.setLineWidth(0.7);
-          doc.roundedRect(x, cardTop, width, totalH, 3, 3, 'FD');
+          doc.setDrawColor(226, 232, 240);
+          doc.setLineWidth(0.55);
+          doc.roundedRect(x, cardTop, width, totalH, 4, 4, 'FD');
 
           doc.setFillColor(tr, tg, tb);
-          doc.rect(x + 0.5, cardTop + 0.5, width - 1, headerH, 'F');
-          doc.setDrawColor(br, bg, bb);
-          doc.line(x, cardTop + headerH, x + width, cardTop + headerH);
+          doc.roundedRect(x + 0.4, cardTop + 0.4, width - 0.8, headerH, 3.6, 3.6, 'F');
+          doc.setDrawColor(226, 232, 240);
+          doc.setLineWidth(0.4);
+          doc.line(x + 3, cardTop + headerH, x + width - 0.5, cardTop + headerH);
 
-          doc.setFillColor(
-            accentGroup.isMonochrome ? ar : sr,
-            accentGroup.isMonochrome ? ag : sg,
-            accentGroup.isMonochrome ? ab : sb
-          );
-          doc.rect(x, cardTop + 1, 3, totalH - 2, 'F');
+          doc.setFillColor(iconRgb[0], iconRgb[1], iconRgb[2]);
+          doc.rect(x, cardTop + 1.5, 2.6, totalH - 3, 'F');
 
-          // Eyebrow & wrapped project heading
-          let hy = cardTop + 11.5;
+          // Eyebrow icon & wrapped project heading
+          let hy = cardTop + 11.8;
+          if (showIcons) {
+            drawPdfIcon(doc, 'projects', x + innerPad, hy - 6.3, 7.6, iconRgb);
+          }
           doc.setFont('helvetica', 'bold');
           doc.setFontSize(7.0 * fontScale);
           doc.setTextColor(ar, ag, ab);
-          for (const el of eyebrowLines) {
-            doc.text(el, x + innerPad, hy);
+          eyebrowLines.forEach((el, eIdx) => {
+            doc.text(el, x + innerPad + (showIcons && eIdx === 0 ? 10 : 0), hy);
             hy += eyebrowLH;
-          }
+          });
 
           doc.setFont(baseFont, 'bold');
           doc.setFontSize(9.4 * fontScale);
@@ -1369,7 +1525,7 @@ export function exportResumeToPdf(
             }
           }
 
-          y = cardTop + totalH + 10;
+          y = cardTop + totalH + 16;
           continue;
         }
 
@@ -1461,28 +1617,27 @@ export function exportResumeToPdf(
         y = ensureSpace(y, Math.min(cardH + 8, pageHeight - 96));
         const cardTop = y - 6;
 
-        // Card background, soft border, and accent bar
+        // Soft card surface, subtle hairline border, and accent bar
         doc.setFillColor(tr, tg, tb);
-        doc.setDrawColor(br, bg, bb);
-        doc.setLineWidth(0.65);
-        doc.roundedRect(x, cardTop, width, cardH, 2.5, 2.5, 'FD');
+        doc.setDrawColor(226, 232, 240);
+        doc.setLineWidth(0.5);
+        doc.roundedRect(x, cardTop, width, cardH, 3.5, 3.5, 'FD');
 
-        doc.setFillColor(
-          accentGroup.isMonochrome ? ar : sr,
-          accentGroup.isMonochrome ? ag : sg,
-          accentGroup.isMonochrome ? ab : sb
-        );
-        doc.rect(x, cardTop + 0.5, 2.6, cardH - 1, 'F');
+        doc.setFillColor(iconRgb[0], iconRgb[1], iconRgb[2]);
+        doc.rect(x, cardTop + 1.2, 2.5, cardH - 2.4, 'F');
 
-        // Eyebrow & ALL wrapped lines of project heading
+        // Eyebrow icon & ALL wrapped lines of project heading
         let cy = cardTop + padY + 6;
+        if (showIcons) {
+          drawPdfIcon(doc, 'projects', x + padX, cy - 6.2, 7.6, iconRgb);
+        }
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(6.9 * fontScale);
         doc.setTextColor(ar, ag, ab);
-        for (const el of eyebrowLines) {
-          doc.text(el, x + padX, cy);
+        eyebrowLines.forEach((el, eIdx) => {
+          doc.text(el, x + padX + (showIcons && eIdx === 0 ? 10 : 0), cy);
           cy += eyebrowLH;
-        }
+        });
 
         doc.setFont(baseFont, 'bold');
         doc.setFontSize(9.6 * fontScale);
@@ -1559,7 +1714,7 @@ export function exportResumeToPdf(
           }
         }
 
-        y = cardTop + cardH + 10;
+        y = cardTop + cardH + 15;
       }
       return y + sectionGap * 0.95;
     }
@@ -1576,11 +1731,12 @@ export function exportResumeToPdf(
         for (let i = 0; i < resume.education.items.length; i += 2) {
           const pair = resume.education.items.slice(i, i + 2);
           const measured = pair.map((edu) => {
+            const eduInnerW = cardW - pad * 2 - (showIcons ? 14 : 4);
             doc.setFont('helvetica', 'bold');
             doc.setFontSize(8.8 * fontScale);
             const degLines = doc.splitTextToSize(
               edu.degree || edu.institution || 'Education',
-              cardW - pad * 2 - 4
+              eduInnerW
             ) as string[];
             doc.setFont('helvetica', 'normal');
             doc.setFontSize(7.9 * fontScale);
@@ -1588,13 +1744,13 @@ export function exportResumeToPdf(
               .filter(Boolean)
               .join(' · ');
             const subLines = sub
-              ? (doc.splitTextToSize(sub, cardW - pad * 2 - 4) as string[])
+              ? (doc.splitTextToSize(sub, eduInnerW) as string[])
               : [];
             const detLines =
               edu.details.length > 0
                 ? (doc.splitTextToSize(
                     edu.details.join(' · '),
-                    cardW - pad * 2 - 4
+                    eduInnerW
                   ) as string[])
                 : [];
             const h =
@@ -1624,23 +1780,27 @@ export function exportResumeToPdf(
             doc.rect(cx, rowTop + 0.5, 2.4, rowH - 1, 'F');
 
             let ty = rowTop + pad + 6;
+            const eduPadLeft = showIcons ? pad + 13 : pad + 3;
+            if (showIcons) {
+              drawPdfIcon(doc, 'education', cx + pad + 2, ty - 6.4, 8.2, iconRgb);
+            }
             doc.setFont('helvetica', 'bold');
             doc.setFontSize(8.8 * fontScale);
             doc.setTextColor(15, 23, 42);
             for (const dl of m.degLines) {
-              doc.text(dl, cx + pad + 3, ty);
+              doc.text(dl, cx + eduPadLeft, ty);
               ty += 10.6;
             }
             doc.setFont('helvetica', 'normal');
             doc.setFontSize(7.9 * fontScale);
             doc.setTextColor(71, 85, 105);
             for (const sl of m.subLines) {
-              doc.text(sl, cx + pad + 3, ty);
+              doc.text(sl, cx + eduPadLeft, ty);
               ty += 9.8;
             }
             doc.setTextColor(100, 116, 139);
             for (const det of m.detLines) {
-              doc.text(det, cx + pad + 3, ty);
+              doc.text(det, cx + eduPadLeft, ty);
               ty += 9.5;
             }
           });
@@ -1665,10 +1825,14 @@ export function exportResumeToPdf(
           );
           doc.rect(x, rowTop + 0.5, 2.2, rowH - 1, 'F');
 
+          if (showIcons) {
+            drawPdfIcon(doc, 'education', x + 9, rowTop + 6.3, 8.2, iconRgb);
+          }
+          const eduRowTextX = showIcons ? x + 20.5 : x + 10;
           doc.setFont('helvetica', 'bold');
           doc.setFontSize(9 * fontScale);
           doc.setTextColor(15, 23, 42);
-          doc.text(edu.degree || edu.institution || 'Education', x + 10, rowTop + 12.5);
+          doc.text(edu.degree || edu.institution || 'Education', eduRowTextX, rowTop + 12.5);
 
           if (edu.dates) {
             doc.setFont('helvetica', 'normal');
@@ -1688,8 +1852,8 @@ export function exportResumeToPdf(
             doc.setFont('helvetica', 'normal');
             doc.setFontSize(8.1 * fontScale);
             doc.setTextColor(100, 116, 139);
-            const subLine = doc.splitTextToSize(sub, width - 20) as string[];
-            doc.text(subLine[0], x + 10, rowTop + 24);
+            const subLine = doc.splitTextToSize(sub, width - (showIcons ? 31 : 20)) as string[];
+            doc.text(subLine[0], eduRowTextX, rowTop + 24);
           }
 
           y = rowTop + rowH + 7;
@@ -1761,11 +1925,12 @@ export function exportResumeToPdf(
             const credText = cert.credentialId
               ? formatCredentialId(cert.credentialId)
               : '';
+            const certInnerW = cardW - pad * 2 - (showIcons ? 14 : 4);
             doc.setFont('helvetica', 'bold');
             doc.setFontSize(8.5 * fontScale);
             const nameLines = doc.splitTextToSize(
               cert.name || 'Certification',
-              cardW - pad * 2 - 4
+              certInnerW
             ) as string[];
             const sub = [cert.issuer, cert.date, credText]
               .filter(Boolean)
@@ -1773,7 +1938,7 @@ export function exportResumeToPdf(
             doc.setFont('helvetica', 'normal');
             doc.setFontSize(7.8 * fontScale);
             const subLines = sub
-              ? (doc.splitTextToSize(sub, cardW - pad * 2 - 4) as string[])
+              ? (doc.splitTextToSize(sub, certInnerW) as string[])
               : [];
             const h = pad * 2 + nameLines.length * 10.2 + subLines.length * 9.5 + 2;
             return { nameLines, subLines, h };
@@ -1797,18 +1962,22 @@ export function exportResumeToPdf(
             doc.rect(cx, rowTop + 0.5, 2.4, rowH - 1, 'F');
 
             let ty = rowTop + pad + 6;
+            const certPadLeft = showIcons ? pad + 13 : pad + 3;
+            if (showIcons) {
+              drawPdfIcon(doc, 'certifications', cx + pad + 2, ty - 6.4, 8.2, iconRgb);
+            }
             doc.setFont('helvetica', 'bold');
             doc.setFontSize(8.5 * fontScale);
             doc.setTextColor(15, 23, 42);
             for (const nl of m.nameLines) {
-              doc.text(nl, cx + pad + 3, ty);
+              doc.text(nl, cx + certPadLeft, ty);
               ty += 10.2;
             }
             doc.setFont('helvetica', 'normal');
             doc.setFontSize(7.8 * fontScale);
             doc.setTextColor(71, 85, 105);
             for (const sl of m.subLines) {
-              doc.text(sl, cx + pad + 3, ty);
+              doc.text(sl, cx + certPadLeft, ty);
               ty += 9.5;
             }
           });
@@ -1841,10 +2010,13 @@ export function exportResumeToPdf(
             .join(' · ');
           const rightLabel = [cert.date, credText].filter(Boolean).join(' · ');
 
+          if (showIcons) {
+            drawPdfIcon(doc, 'certifications', x + 9, rowTop + 7.2, 8.0, iconRgb);
+          }
           doc.setFont('helvetica', 'bold');
           doc.setFontSize(8.6 * fontScale);
           doc.setTextColor(15, 23, 42);
-          doc.text(mainLabel, x + 10, rowTop + 14);
+          doc.text(mainLabel, showIcons ? x + 20 : x + 10, rowTop + 14);
 
           if (rightLabel) {
             doc.setFont('helvetica', 'normal');
@@ -3157,29 +3329,30 @@ export function exportResumeToPdf(
         py = drawPortfolioHeader() + 18;
       }
 
-      // Card outline + left accent bar
+      // Soft card outline + left accent bar
       doc.setFillColor(255, 255, 255);
       doc.setDrawColor(226, 232, 240);
-      doc.setLineWidth(0.8);
-      doc.roundedRect(pMarginX, py, pContentW, cardH, 3, 3, 'FD');
+      doc.setLineWidth(0.55);
+      doc.roundedRect(pMarginX, py, pContentW, cardH, 4, 4, 'FD');
 
-      // Card header strip
+      // Soft card header strip
       doc.setFillColor(248, 250, 252);
-      doc.roundedRect(pMarginX + 0.4, py + 0.4, pContentW - 0.8, headerH, 2.5, 2.5, 'F');
+      doc.roundedRect(pMarginX + 0.4, py + 0.4, pContentW - 0.8, headerH, 3.6, 3.6, 'F');
       doc.setDrawColor(226, 232, 240);
-      doc.setLineWidth(0.6);
-      doc.line(pMarginX, py + headerH, pMarginX + pContentW, py + headerH);
+      doc.setLineWidth(0.4);
+      doc.line(pMarginX + 3, py + headerH, pMarginX + pContentW - 0.5, py + headerH);
 
       // Left accent bar spanning full card height
       doc.setFillColor(ar, ag, ab);
-      doc.rect(pMarginX, py + 1.2, 3, cardH - 2.4, 'F');
+      doc.rect(pMarginX, py + 1.5, 2.8, cardH - 3, 'F');
 
-      // Eyebrow label
-      let hy = py + 12;
+      // Eyebrow icon + label
+      let hy = py + 12.2;
+      drawPdfIcon(doc, 'projects', pMarginX + pad, hy - 6.4, 8.0, [ar, ag, ab]);
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(7.0);
       doc.setTextColor(ar, ag, ab);
-      doc.text(projNumLabel, pMarginX + pad, hy);
+      doc.text(projNumLabel, pMarginX + pad + 10.5, hy);
       hy += eyebrowLH;
 
       // ALL wrapped lines of project heading
@@ -3285,7 +3458,7 @@ export function exportResumeToPdf(
         }
       }
 
-      py += cardH + 14;
+      py += cardH + 18;
     }
   }
 

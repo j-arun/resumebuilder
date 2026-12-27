@@ -390,7 +390,7 @@ export function Step6Export({
                 PDF (Selectable Text)
               </h2>
               <p className="mt-1 text-xs leading-relaxed text-slate-500">
-                Vector text PDF matching your chosen template, accent color, and dragged section order. ATS parsers can read every word.
+                Selectable, ATS-friendly vector PDF with section icons and spaced project cards (free in Acrobat Reader). Use <strong>Print / Save Exact View</strong> for identical canvas webfonts.
               </p>
             </div>
             <div className="flex flex-col gap-2">
