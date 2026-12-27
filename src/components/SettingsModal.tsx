@@ -2,16 +2,26 @@ import { useEffect, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
+  ExternalLink,
   Loader2,
   RefreshCw,
   X,
 } from 'lucide-react';
 import type { LLMSettings } from '@/src/types/resume';
 import { fetchLocalModels, testLocalConnection } from '@/src/lib/llm';
+import {
+  PROFILE_DEFINITIONS,
+  PROFILE_ORDER,
+  buildProfileUrl,
+  type ProfileId,
+} from '@/src/lib/profiles';
 
 interface SettingsModalProps {
   open: boolean;
   settings: LLMSettings;
+  multiProfileEnabled: boolean;
+  activeProfile: ProfileId;
+  onToggleMultiProfile: (enabled: boolean) => void;
   onClose: () => void;
   onSave: (next: LLMSettings) => void;
 }
@@ -19,6 +29,9 @@ interface SettingsModalProps {
 export function SettingsModal({
   open,
   settings,
+  multiProfileEnabled,
+  activeProfile,
+  onToggleMultiProfile,
   onClose,
   onSave,
 }: SettingsModalProps) {
@@ -108,14 +121,28 @@ export function SettingsModal({
       >
         <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
           <div>
-            <h2
-              id="settings-title"
-              className="text-base font-semibold text-slate-900"
-            >
-              Local LLM Settings
-            </h2>
+            <div className="flex items-center gap-2">
+              <h2
+                id="settings-title"
+                className="text-base font-semibold text-slate-900"
+              >
+                Local LLM Settings
+              </h2>
+              {multiProfileEnabled && (
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 text-[10px] font-semibold ${PROFILE_DEFINITIONS[activeProfile].badgeClass}`}
+                >
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${PROFILE_DEFINITIONS[activeProfile].dotClass}`}
+                  />
+                  {PROFILE_DEFINITIONS[activeProfile].label}
+                </span>
+              )}
+            </div>
             <p className="mt-0.5 text-xs text-slate-500">
-              Switch your private endpoint or model anytime. Calls stay directly between this browser and your engine.
+              {multiProfileEnabled
+                ? `Saved only for the ${PROFILE_DEFINITIONS[activeProfile].label} profile workspace. Calls stay directly between this browser and your engine.`
+                : 'Switch your private endpoint or model anytime. Calls stay directly between this browser and your engine.'}
             </p>
           </div>
           <button
@@ -252,6 +279,62 @@ export function SettingsModal({
             <p className="text-[11px] text-slate-500">
               Stored only inside this browser&apos;s IndexedDB. Sent only to the endpoint configured above.
             </p>
+          </div>
+
+          <div className="rounded-md border border-slate-200 bg-slate-50 p-3.5 space-y-3">
+            <div className="flex items-start justify-between gap-4">
+              <div className="space-y-1">
+                <p className="text-sm font-medium text-slate-900">
+                  Comparative LLM Testing (Light / Medium / Strong)
+                </p>
+                <p className="text-xs leading-relaxed text-slate-600">
+                  This section is for testing how well different local LLMs interpret your resume and comparing generated content and extracted skills side by side as a comparative study. It is turned off by default for normal use (single workspace on <span className="font-semibold text-slate-800">Strong</span>).
+                </p>
+                <p className="text-[11px] leading-relaxed text-slate-500">
+                  Each profile uses its own separate local database and LLM settings—so running or changing a model in <span className="font-medium text-slate-700">Light</span> or <span className="font-medium text-slate-700">Medium</span> will never overwrite or impact your <span className="font-medium text-slate-700">Strong</span> profile.
+                </p>
+              </div>
+              <label className="relative inline-flex cursor-pointer items-center shrink-0 mt-0.5">
+                <input
+                  type="checkbox"
+                  checked={multiProfileEnabled}
+                  onChange={(e) => onToggleMultiProfile(e.target.checked)}
+                  className="sr-only peer"
+                />
+                <div className="h-5 w-9 rounded-full bg-slate-300 peer-checked:bg-slate-900 transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:h-4 after:w-4 after:rounded-full after:bg-white after:transition-transform peer-checked:after:translate-x-4" />
+              </label>
+            </div>
+
+            {multiProfileEnabled && (
+              <div className="border-t border-slate-200 pt-2.5">
+                <p className="text-[11px] font-medium text-slate-600 mb-2">
+                  Open an isolated profile in a separate tab:
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  {PROFILE_ORDER.map((pid) => {
+                    const def = PROFILE_DEFINITIONS[pid];
+                    const isCurrent = pid === activeProfile;
+                    return (
+                      <a
+                        key={pid}
+                        href={buildProfileUrl(pid)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                          isCurrent
+                            ? `${def.badgeClass} hover:opacity-90`
+                            : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+                        }`}
+                      >
+                        <span className={`h-1.5 w-1.5 rounded-full ${def.dotClass}`} />
+                        <span>{def.label}</span>
+                        <ExternalLink className="h-3 w-3 opacity-60" />
+                      </a>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
 
           {status && (

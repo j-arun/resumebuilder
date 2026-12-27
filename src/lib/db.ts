@@ -10,6 +10,11 @@ import {
   type TemplateId,
   type TemplateLayout,
 } from '@/src/types/resume';
+import {
+  DEFAULT_PROFILE_ID,
+  PROFILE_DEFINITIONS,
+  type ProfileId,
+} from '@/src/lib/profiles';
 
 interface SettingsEntry {
   id: 'llm';
@@ -22,8 +27,8 @@ class ResumeStudioDB extends Dexie {
   settings!: Table<SettingsEntry, string>;
   published!: Table<PublishedResumeRecord, string>;
 
-  constructor() {
-    super('LocalResumeStudioDB');
+  constructor(dbName: string) {
+    super(dbName);
     this.version(1).stores({
       resumes: 'fileHash, fileName, updatedAt, createdAt',
       settings: 'id',
@@ -36,7 +41,29 @@ class ResumeStudioDB extends Dexie {
   }
 }
 
-export const db = new ResumeStudioDB();
+const dbInstances = new Map<ProfileId, ResumeStudioDB>();
+let activeProfileId: ProfileId = DEFAULT_PROFILE_ID;
+
+export function getActiveProfileId(): ProfileId {
+  return activeProfileId;
+}
+
+export function setActiveProfileId(profileId: ProfileId): void {
+  activeProfileId = profileId;
+}
+
+export function getDbForProfile(
+  profileId: ProfileId = activeProfileId
+): ResumeStudioDB {
+  let instance = dbInstances.get(profileId);
+  if (!instance) {
+    instance = new ResumeStudioDB(PROFILE_DEFINITIONS[profileId].dbName);
+    dbInstances.set(profileId, instance);
+  }
+  return instance;
+}
+
+export const db = getDbForProfile(DEFAULT_PROFILE_ID);
 
 export async function computeFileHash(buffer: ArrayBuffer): Promise<string> {
   if (typeof crypto !== 'undefined' && crypto.subtle) {
@@ -67,44 +94,55 @@ export async function computeFileHash(buffer: ArrayBuffer): Promise<string> {
 }
 
 export async function getCachedResume(
-  fileHash: string
+  fileHash: string,
+  profileId?: ProfileId
 ): Promise<CachedResumeRecord | undefined> {
-  return db.resumes.get(fileHash);
+  return getDbForProfile(profileId).resumes.get(fileHash);
 }
 
 export async function saveCachedResume(
-  record: CachedResumeRecord
+  record: CachedResumeRecord,
+  profileId?: ProfileId
 ): Promise<void> {
-  await db.resumes.put({
+  await getDbForProfile(profileId).resumes.put({
     ...record,
     updatedAt: Date.now(),
   });
 }
 
-export async function listCachedResumes(): Promise<CachedResumeRecord[]> {
-  return db.resumes.orderBy('updatedAt').reverse().toArray();
+export async function listCachedResumes(
+  profileId?: ProfileId
+): Promise<CachedResumeRecord[]> {
+  return getDbForProfile(profileId).resumes.orderBy('updatedAt').reverse().toArray();
 }
 
-export async function deleteCachedResume(fileHash: string): Promise<void> {
-  await db.resumes.delete(fileHash);
+export async function deleteCachedResume(
+  fileHash: string,
+  profileId?: ProfileId
+): Promise<void> {
+  await getDbForProfile(profileId).resumes.delete(fileHash);
 }
 
-export async function clearAllCachedResumes(): Promise<void> {
-  await db.resumes.clear();
+export async function clearAllCachedResumes(profileId?: ProfileId): Promise<void> {
+  await getDbForProfile(profileId).resumes.clear();
 }
 
-export async function publishResumeVersion(input: {
-  sourceHash: string;
-  fileName: string;
-  format: PublishedFormat;
-  templateId: TemplateId;
-  templateLayout: TemplateLayout;
-  resumeData: ResumeData;
-  rawBlocks: RawSectionBlock[];
-  extractedText: string;
-  pageCount: number;
-}): Promise<PublishedResumeRecord> {
-  const existing = await db.published
+export async function publishResumeVersion(
+  input: {
+    sourceHash: string;
+    fileName: string;
+    format: PublishedFormat;
+    templateId: TemplateId;
+    templateLayout: TemplateLayout;
+    resumeData: ResumeData;
+    rawBlocks: RawSectionBlock[];
+    extractedText: string;
+    pageCount: number;
+  },
+  profileId?: ProfileId
+): Promise<PublishedResumeRecord> {
+  const targetDb = getDbForProfile(profileId);
+  const existing = await targetDb.published
     .where('sourceHash')
     .equals(input.sourceHash)
     .toArray();
@@ -127,25 +165,33 @@ export async function publishResumeVersion(input: {
     pageCount: input.pageCount,
     publishedAt,
   };
-  await db.published.put(record);
+  await targetDb.published.put(record);
   return record;
 }
 
-export async function listPublishedResumes(): Promise<PublishedResumeRecord[]> {
-  return db.published.orderBy('publishedAt').reverse().toArray();
+export async function listPublishedResumes(
+  profileId?: ProfileId
+): Promise<PublishedResumeRecord[]> {
+  return getDbForProfile(profileId)
+    .published.orderBy('publishedAt')
+    .reverse()
+    .toArray();
 }
 
-export async function deletePublishedResume(id: string): Promise<void> {
-  await db.published.delete(id);
+export async function deletePublishedResume(
+  id: string,
+  profileId?: ProfileId
+): Promise<void> {
+  await getDbForProfile(profileId).published.delete(id);
 }
 
-export async function clearAllPublishedResumes(): Promise<void> {
-  await db.published.clear();
+export async function clearAllPublishedResumes(profileId?: ProfileId): Promise<void> {
+  await getDbForProfile(profileId).published.clear();
 }
 
-export async function loadLLMSettings(): Promise<LLMSettings> {
+export async function loadLLMSettings(profileId?: ProfileId): Promise<LLMSettings> {
   try {
-    const entry = await db.settings.get('llm');
+    const entry = await getDbForProfile(profileId).settings.get('llm');
     if (entry?.value) {
       return {
         ...DEFAULT_LLM_SETTINGS,
@@ -158,10 +204,51 @@ export async function loadLLMSettings(): Promise<LLMSettings> {
   return { ...DEFAULT_LLM_SETTINGS };
 }
 
-export async function saveLLMSettings(settings: LLMSettings): Promise<void> {
-  await db.settings.put({
+export async function saveLLMSettings(
+  settings: LLMSettings,
+  profileId?: ProfileId
+): Promise<void> {
+  await getDbForProfile(profileId).settings.put({
     id: 'llm',
     value: settings,
     updatedAt: Date.now(),
   });
+}
+
+export interface ProfileSnapshot {
+  profileId: ProfileId;
+  settings: LLMSettings;
+  draftCount: number;
+  publishedCount: number;
+  latestDraft: CachedResumeRecord | null;
+  latestPublished: PublishedResumeRecord | null;
+}
+
+export async function loadProfileSnapshot(
+  profileId: ProfileId
+): Promise<ProfileSnapshot> {
+  try {
+    const [settings, drafts, published] = await Promise.all([
+      loadLLMSettings(profileId),
+      listCachedResumes(profileId),
+      listPublishedResumes(profileId),
+    ]);
+    return {
+      profileId,
+      settings,
+      draftCount: drafts.length,
+      publishedCount: published.length,
+      latestDraft: drafts[0] ?? null,
+      latestPublished: published[0] ?? null,
+    };
+  } catch {
+    return {
+      profileId,
+      settings: { ...DEFAULT_LLM_SETTINGS },
+      draftCount: 0,
+      publishedCount: 0,
+      latestDraft: null,
+      latestPublished: null,
+    };
+  }
 }

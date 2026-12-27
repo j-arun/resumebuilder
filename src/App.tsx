@@ -29,7 +29,17 @@ import {
   publishResumeVersion,
   saveCachedResume,
   saveLLMSettings,
+  setActiveProfileId,
 } from '@/src/lib/db';
+import {
+  DEFAULT_PROFILE_ID,
+  buildDefaultUrlWithoutProfile,
+  buildProfileUrl,
+  isMultiProfileEnabled,
+  resolveInitialProfile,
+  setMultiProfileEnabled,
+  type ProfileId,
+} from '@/src/lib/profiles';
 import { combineBlocksForSection, splitIntoSectionBlocks } from '@/src/lib/parser';
 import { scanTextForProjects } from '@/src/lib/projectParser';
 import { processSectionWithLLM } from '@/src/lib/llm';
@@ -42,6 +52,7 @@ import {
 import { TopHeader } from '@/src/components/TopHeader';
 import { WizardStepper } from '@/src/components/WizardStepper';
 import { SettingsModal } from '@/src/components/SettingsModal';
+import { CompareProfilesModal } from '@/src/components/CompareProfilesModal';
 import { SavedResumesDrawer } from '@/src/components/SavedResumesDrawer';
 import {
   Step1Upload,
@@ -55,6 +66,17 @@ import { Step6Export } from '@/src/components/Step6Export';
 import { PrePublishGapModal } from '@/src/components/PrePublishGapModal';
 
 export default function App() {
+  const [multiProfileEnabled, setMultiProfileEnabledState] = useState<boolean>(() =>
+    isMultiProfileEnabled()
+  );
+  const [activeProfile, setActiveProfile] = useState<ProfileId>(() => {
+    const enabled = isMultiProfileEnabled();
+    const initial = resolveInitialProfile(enabled);
+    setActiveProfileId(initial);
+    return initial;
+  });
+  const [compareOpen, setCompareOpen] = useState(false);
+
   const [settings, setSettings] = useState<LLMSettings>(DEFAULT_LLM_SETTINGS);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [savedOpen, setSavedOpen] = useState(false);
@@ -94,27 +116,116 @@ export default function App() {
 
   const persistTimerRef = useRef<number | null>(null);
 
-  const refreshSavedList = useCallback(async () => {
-    try {
-      const [list, published] = await Promise.all([
-        listCachedResumes(),
-        listPublishedResumes(),
-      ]);
-      setSavedRecords(list);
-      setPublishedRecords(published);
-    } catch {
-      // Ignore IndexedDB unavailability in restricted contexts
-    }
-  }, []);
+  const refreshSavedList = useCallback(
+    async (profileId: ProfileId = activeProfile) => {
+      try {
+        const [list, published] = await Promise.all([
+          listCachedResumes(profileId),
+          listPublishedResumes(profileId),
+        ]);
+        setSavedRecords(list);
+        setPublishedRecords(published);
+      } catch {
+        // Ignore IndexedDB unavailability in restricted contexts
+      }
+    },
+    [activeProfile]
+  );
 
   useEffect(() => {
-    loadLLMSettings().then(setSettings);
-    refreshSavedList();
-  }, [refreshSavedList]);
+    setActiveProfileId(activeProfile);
+    let cancelled = false;
+    loadLLMSettings(activeProfile).then((loaded) => {
+      if (!cancelled) setSettings(loaded);
+    });
+    Promise.all([
+      listCachedResumes(activeProfile),
+      listPublishedResumes(activeProfile),
+    ])
+      .then(([list, published]) => {
+        if (!cancelled) {
+          setSavedRecords(list);
+          setPublishedRecords(published);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setSavedRecords([]);
+          setPublishedRecords([]);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeProfile]);
+
+  const switchProfileWorkspace = useCallback(
+    (nextProfile: ProfileId, syncUrl = true) => {
+      if (isProcessing || nextProfile === activeProfile) return;
+      if (persistTimerRef.current) {
+        window.clearTimeout(persistTimerRef.current);
+        persistTimerRef.current = null;
+      }
+      setActiveProfileId(nextProfile);
+      setActiveProfile(nextProfile);
+      setSavedOpen(false);
+      setShowPrePublishGate(false);
+      setActiveFileHash(null);
+      setFileName('');
+      setMimeType('');
+      setFileSize(0);
+      setFileBlob(null);
+      setPageCount(1);
+      setExtractedText('');
+      setUsedColumnHeuristic(false);
+      setCreatedAt(Date.now());
+      setBlocks([]);
+      setResumeData(createEmptyResumeData());
+      setEditedSections([]);
+      setStatuses(createInitialSectionStatuses());
+      setSelectedTemplate('classic');
+      setLayout(getDefaultLayoutForTemplate('classic'));
+      setSkippedQuestionIds([]);
+      setStep4InitialTab('review');
+      setCurrentStep(1);
+      setMaxReachedStep(1);
+      if (syncUrl) {
+        try {
+          window.history.replaceState(null, '', buildProfileUrl(nextProfile));
+        } catch {
+          // Ignore history errors in restricted contexts
+        }
+      }
+    },
+    [activeProfile, isProcessing]
+  );
+
+  const handleToggleMultiProfile = (enabled: boolean) => {
+    setMultiProfileEnabled(enabled);
+    setMultiProfileEnabledState(enabled);
+    if (enabled) {
+      try {
+        window.history.replaceState(null, '', buildProfileUrl(activeProfile));
+      } catch {
+        // Ignore history errors in restricted contexts
+      }
+    } else {
+      setCompareOpen(false);
+      if (activeProfile !== DEFAULT_PROFILE_ID && !isProcessing) {
+        switchProfileWorkspace(DEFAULT_PROFILE_ID, false);
+      }
+      try {
+        window.history.replaceState(null, '', buildDefaultUrlWithoutProfile());
+      } catch {
+        // Ignore history errors in restricted contexts
+      }
+    }
+  };
 
   // Persist current resume record in IndexedDB (debounced) whenever work changes
   useEffect(() => {
     if (!activeFileHash || !fileBlob) return;
+    const targetProfile = activeProfile;
     if (persistTimerRef.current) {
       window.clearTimeout(persistTimerRef.current);
     }
@@ -140,8 +251,8 @@ export default function App() {
         updatedAt: Date.now(),
       };
       try {
-        await saveCachedResume(record);
-        await refreshSavedList();
+        await saveCachedResume(record, targetProfile);
+        await refreshSavedList(targetProfile);
       } catch {
         // Ignore quota errors cleanly
       }
@@ -153,6 +264,7 @@ export default function App() {
       }
     };
   }, [
+    activeProfile,
     activeFileHash,
     fileName,
     mimeType,
@@ -210,7 +322,7 @@ export default function App() {
 
   const handleSaveSettings = async (next: LLMSettings) => {
     setSettings(next);
-    await saveLLMSettings(next);
+    await saveLLMSettings(next, activeProfile);
   };
 
   const handleFreshUpload = (payload: UploadedPayload) => {
@@ -459,41 +571,44 @@ export default function App() {
   };
 
   const handleDeleteSaved = async (hash: string) => {
-    await deleteCachedResume(hash);
+    await deleteCachedResume(hash, activeProfile);
     if (hash === activeFileHash) {
       setActiveFileHash(null);
       setFileBlob(null);
       setCurrentStep(1);
       setMaxReachedStep(1);
     }
-    await refreshSavedList();
+    await refreshSavedList(activeProfile);
   };
 
   const handleClearAllSaved = async () => {
-    await clearAllCachedResumes();
+    await clearAllCachedResumes(activeProfile);
     setActiveFileHash(null);
     setFileBlob(null);
     setCurrentStep(1);
     setMaxReachedStep(1);
-    await refreshSavedList();
+    await refreshSavedList(activeProfile);
   };
 
   const handlePublishVersion = async (
     format: PublishedFormat
   ): Promise<PublishedResumeRecord | null> => {
     const sourceHash = activeFileHash || `resume-${Date.now()}`;
-    const saved = await publishResumeVersion({
-      sourceHash,
-      fileName: fileName || 'resume.pdf',
-      format,
-      templateId: selectedTemplate,
-      templateLayout: layout,
-      resumeData,
-      rawBlocks: blocks,
-      extractedText,
-      pageCount,
-    });
-    await refreshSavedList();
+    const saved = await publishResumeVersion(
+      {
+        sourceHash,
+        fileName: fileName || 'resume.pdf',
+        format,
+        templateId: selectedTemplate,
+        templateLayout: layout,
+        resumeData,
+        rawBlocks: blocks,
+        extractedText,
+        pageCount,
+      },
+      activeProfile
+    );
+    await refreshSavedList(activeProfile);
     return saved;
   };
 
@@ -540,13 +655,13 @@ export default function App() {
   };
 
   const handleDeletePublished = async (id: string) => {
-    await deletePublishedResume(id);
-    await refreshSavedList();
+    await deletePublishedResume(id, activeProfile);
+    await refreshSavedList(activeProfile);
   };
 
   const handleClearPublished = async () => {
-    await clearAllPublishedResumes();
-    await refreshSavedList();
+    await clearAllPublishedResumes(activeProfile);
+    await refreshSavedList(activeProfile);
   };
 
   const handleExportLoadedJsonFromRecord = (
@@ -587,8 +702,8 @@ export default function App() {
 
   const handleImportLoadedJson = async (file: File) => {
     const record = await parseLoadedResumeJson(file);
-    await saveCachedResume(record);
-    await refreshSavedList();
+    await saveCachedResume(record, activeProfile);
+    await refreshSavedList(activeProfile);
     handleLoadCached(record);
   };
 
@@ -605,6 +720,11 @@ export default function App() {
     <div className="min-h-screen text-slate-900">
       <TopHeader
         savedCount={publishedRecords.length + savedRecords.length}
+        multiProfileEnabled={multiProfileEnabled}
+        activeProfile={activeProfile}
+        disableProfileSwitch={isProcessing}
+        onSelectProfile={switchProfileWorkspace}
+        onOpenCompare={() => setCompareOpen(true)}
         onOpenSettings={() => setSettingsOpen(true)}
         onOpenSaved={() => {
           setSavedDrawerTab(publishedRecords.length > 0 ? 'published' : 'drafts');
@@ -758,8 +878,17 @@ export default function App() {
       <SettingsModal
         open={settingsOpen}
         settings={settings}
+        multiProfileEnabled={multiProfileEnabled}
+        activeProfile={activeProfile}
+        onToggleMultiProfile={handleToggleMultiProfile}
         onClose={() => setSettingsOpen(false)}
         onSave={handleSaveSettings}
+      />
+
+      <CompareProfilesModal
+        open={compareOpen && multiProfileEnabled}
+        activeProfile={activeProfile}
+        onClose={() => setCompareOpen(false)}
       />
 
       <SavedResumesDrawer
