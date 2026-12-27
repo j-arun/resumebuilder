@@ -122,8 +122,8 @@ export function ExperienceDonutChart({
   let offsetAcc = 0;
 
   return (
-    <div className="flex items-center gap-4">
-      <div className="relative h-24 w-24 shrink-0">
+    <div className="flex items-center gap-3">
+      <div className="relative h-[88px] w-[88px] shrink-0">
         <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90">
           <circle
             cx="50"
@@ -167,18 +167,18 @@ export function ExperienceDonutChart({
         {visibleSegs.map((seg, i) => (
           <li
             key={`${seg.company}-legend-${i}`}
-            className="flex items-center justify-between gap-2 text-[10.5px]"
+            className="flex items-start justify-between gap-2 text-[10px] leading-tight"
           >
-            <span className="flex items-center gap-1.5 min-w-0">
+            <span className="flex items-start gap-1.5 min-w-0 flex-1">
               <span
-                className="h-2.5 w-2.5 rounded-[2px] shrink-0"
+                className="mt-0.5 h-2.5 w-2.5 rounded-[2px] shrink-0"
                 style={{ backgroundColor: seg.color }}
               />
-              <span className="truncate font-medium text-slate-800">
+              <span className="font-medium text-slate-800 break-words">
                 {seg.company}
               </span>
             </span>
-            <span className="text-[10px] text-slate-500 tabular-nums shrink-0">
+            <span className="text-[9.5px] text-slate-500 tabular-nums shrink-0 whitespace-nowrap">
               {seg.years}y · {seg.pct}%
             </span>
           </li>
@@ -291,167 +291,107 @@ export function CareerTimelineChart({
   }
   if (!ticks.includes(max)) ticks.push(max);
 
-  const svgW = 300;
-  const rowH = 26;
-  const topPad = 4;
-  const axisY = topPad + rows.length * rowH + 2;
-  const svgH = axisY + 14;
-
   return (
     <div className="w-full">
-      <svg
-        viewBox={`0 0 ${svgW} ${svgH}`}
-        className="h-auto w-full overflow-visible"
+      <div
+        className="relative"
         role="img"
         aria-label={`Career tenure timeline from ${min} to ${max}`}
       >
         {/* Subtle vertical year gridlines */}
-        {ticks.map((yr) => {
-          const tx = ((yr - min) / span) * svgW;
-          return (
-            <line
-              key={`grid-${yr}`}
-              x1={tx}
-              y1={0}
-              x2={tx}
-              y2={axisY}
-              stroke="#e2e8f0"
-              strokeWidth="0.75"
-              strokeDasharray={yr === min || yr === max ? undefined : '2 2'}
-            />
-          );
-        })}
-
-        {/* Rows: role (or company) label + duration + rounded Gantt bar */}
-        {rows.map((seg, i) => {
-          const ry = topPad + i * rowH;
-          const barY = ry + 11;
-          const barH = 8.5;
-          const startX = Math.max(0, ((seg.startYear - min) / span) * svgW);
-          const endX = Math.min(
-            svgW,
-            ((Math.max(seg.endYear + 1, seg.startYear + 0.5) - min) / span) * svgW
-          );
-          const barW = Math.max(18, endX - startX);
-          const clampedX = startX + barW > svgW ? svgW - barW : startX;
-          const primaryLabel =
-            seg.primary.length > 26
-              ? `${seg.primary.slice(0, 24)}…`
-              : seg.primary;
-          const secondaryShort =
-            seg.secondary
-              ? seg.secondary.length > 18
-                ? ` · ${seg.secondary.slice(0, 16)}…`
-                : ` · ${seg.secondary}`
-              : '';
-          const yrsLabel = seg.years === 1 ? '1 yr' : `${seg.years} yrs`;
-
-          return (
-            <g
-              key={`${seg.key}-tl-${i}`}
-              opacity={seg.dimmed ? 0.36 : 1}
-            >
-              <text
-                x={0}
-                y={ry + 7.5}
-                fontSize="8.5"
-                fontWeight="600"
-                fill="#0f172a"
-                fontFamily="inherit"
-              >
-                {primaryLabel}
-                {secondaryShort && (
-                  <tspan fontWeight="400" fill="#64748b" fontSize="7.4">
-                    {secondaryShort}
-                  </tspan>
-                )}
-              </text>
-              <text
-                x={svgW}
-                y={ry + 7.5}
-                fontSize="8"
-                fontWeight="600"
-                fill="#334155"
-                textAnchor="end"
-                fontFamily="inherit"
-              >
-                {yrsLabel}
-              </text>
-
-              {/* Background track */}
-              <rect
-                x={0}
-                y={barY}
-                width={svgW}
-                height={barH}
-                rx={2.5}
-                ry={2.5}
-                fill="#eef2f6"
+        <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+          {ticks.map((yr) => {
+            const pct = ((yr - min) / span) * 100;
+            return (
+              <div
+                key={`grid-${yr}`}
+                className="absolute top-0 bottom-0 border-l border-slate-200/90"
+                style={{
+                  left: `${pct}%`,
+                  borderLeftStyle: yr === min || yr === max ? 'solid' : 'dashed',
+                }}
               />
-              {/* Tenure segment bar */}
-              <rect
-                x={clampedX}
-                y={barY}
-                width={barW}
-                height={barH}
-                rx={2.5}
-                ry={2.5}
-                fill={seg.color}
-              />
-              {/* Subtle white dot indicator for current role */}
-              {seg.isCurrent && (
-                <circle
-                  cx={clampedX + barW - 4.25}
-                  cy={barY + barH / 2}
-                  r={1.7}
-                  fill="#ffffff"
-                  fillOpacity="0.9"
-                />
-              )}
-            </g>
-          );
-        })}
+            );
+          })}
+        </div>
 
-        {/* Baseline axis */}
-        <line
-          x1={0}
-          y1={axisY}
-          x2={svgW}
-          y2={axisY}
-          stroke="#cbd5e1"
-          strokeWidth="0.8"
-        />
+        {/* Full-width rows with complete wrapped role/company names */}
+        <div className="relative space-y-2.5 pb-1">
+          {rows.map((seg, i) => {
+            const leftPct = Math.max(0, ((seg.startYear - min) / span) * 100);
+            const rawEndPct = Math.min(
+              100,
+              ((Math.max(seg.endYear + 1, seg.startYear + 0.5) - min) / span) * 100
+            );
+            const widthPct = Math.max(6, rawEndPct - leftPct);
+            const clampedLeft = leftPct + widthPct > 100 ? 100 - widthPct : leftPct;
+            const yrsLabel = seg.years === 1 ? '1 yr' : `${seg.years} yrs`;
 
-        {/* Tick labels */}
+            return (
+              <div
+                key={`${seg.key}-tl-${i}`}
+                className={seg.dimmed ? 'opacity-35' : ''}
+              >
+                <div className="mb-1 flex items-baseline justify-between gap-2 text-[10px] leading-tight">
+                  <span className="min-w-0 font-semibold text-slate-900 break-words">
+                    {seg.primary}
+                    {seg.secondary && (
+                      <span className="font-normal text-slate-500">
+                        {' '}· {seg.secondary}
+                      </span>
+                    )}
+                  </span>
+                  <span className="shrink-0 whitespace-nowrap text-[9.5px] font-semibold text-slate-700 tabular-nums">
+                    {yrsLabel}
+                  </span>
+                </div>
+                <div className="relative h-2.5 w-full overflow-hidden rounded-[3px] bg-slate-200/70">
+                  <div
+                    className="absolute top-0 bottom-0 rounded-[3px] flex items-center justify-end pr-1"
+                    style={{
+                      left: `${clampedLeft}%`,
+                      width: `${widthPct}%`,
+                      backgroundColor: seg.color,
+                    }}
+                  >
+                    {seg.isCurrent && (
+                      <span className="h-1.5 w-1.5 rounded-full bg-white/90" />
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Baseline axis + year ticks */}
+      <div className="relative mt-0.5 border-t border-slate-300 pt-1 h-4">
         {ticks.map((yr, idx) => {
-          const tx = ((yr - min) / span) * svgW;
-          const anchor =
-            idx === 0 ? 'start' : idx === ticks.length - 1 ? 'end' : 'middle';
+          const pct = ((yr - min) / span) * 100;
           const label = ticks.length <= 2 && idx === 1 ? `${max}` : String(yr);
+          const posClass =
+            idx === 0
+              ? 'left-0 translate-x-0 text-left'
+              : idx === ticks.length - 1
+                ? 'right-0 translate-x-0 text-right'
+                : '-translate-x-1/2 text-center';
           return (
-            <g key={`tick-${yr}`}>
-              <line
-                x1={tx}
-                y1={axisY}
-                x2={tx}
-                y2={axisY + 2.5}
-                stroke="#94a3b8"
-                strokeWidth="0.8"
-              />
-              <text
-                x={tx}
-                y={axisY + 10.5}
-                fontSize="7.4"
-                fill="#64748b"
-                textAnchor={anchor}
-                fontFamily="inherit"
-              >
+            <div
+              key={`tick-${yr}`}
+              className={`absolute top-0 ${posClass}`}
+              style={
+                idx === 0 || idx === ticks.length - 1 ? undefined : { left: `${pct}%` }
+              }
+            >
+              <span className="block mx-auto h-1 w-px bg-slate-400" />
+              <span className="mt-0.5 block text-[8.5px] leading-none text-slate-500 tabular-nums">
                 {label}
-              </text>
-            </g>
+              </span>
+            </div>
           );
         })}
-      </svg>
+      </div>
       <div className="sr-only">
         {min}–{mid}–{max}
       </div>
@@ -479,24 +419,25 @@ export function SkillsYearsBarChart({
   const maxYears = Math.max(1, ...skills.map((s) => s.years));
 
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-2">
       {skills.slice(0, 8).map((skill) => {
-        const widthPct = Math.max(10, Math.round((skill.years / maxYears) * 100));
+        const widthPct = Math.max(8, Math.round((skill.years / maxYears) * 100));
         return (
-          <div
-            key={skill.name}
-            className="grid grid-cols-[100px_1fr_36px] items-center gap-2 text-[10.5px]"
-          >
-            <span className="truncate font-medium text-slate-800">
-              {skill.name}
-            </span>
-            <svg viewBox="0 0 100 10" preserveAspectRatio="none" className="h-2.5 w-full">
-              <rect x={0} y={0} width={100} height={10} rx={2} fill="#eef2f6" />
-              <rect x={0} y={0} width={widthPct} height={10} rx={2} fill={accentColor} />
-            </svg>
-            <span className="text-[10px] text-slate-600 tabular-nums text-right">
-              {skill.years}y
-            </span>
+          <div key={skill.name} className="space-y-0.5 text-[10px]">
+            <div className="flex items-baseline justify-between gap-2 leading-tight">
+              <span className="min-w-0 font-medium text-slate-800 break-words">
+                {skill.name}
+              </span>
+              <span className="shrink-0 whitespace-nowrap text-[9.5px] font-semibold text-slate-600 tabular-nums">
+                {skill.years}y
+              </span>
+            </div>
+            <div className="h-2 w-full overflow-hidden rounded-[2px] bg-slate-200/75">
+              <div
+                className="h-full rounded-[2px]"
+                style={{ width: `${widthPct}%`, backgroundColor: accentColor }}
+              />
+            </div>
           </div>
         );
       })}
@@ -566,8 +507,8 @@ export function GenericSolidPieChart({
   });
 
   return (
-    <div className="flex items-center gap-4">
-      <div className="h-[104px] w-[104px] shrink-0">
+    <div className="flex items-center gap-3">
+      <div className="h-[92px] w-[92px] shrink-0">
         <svg viewBox="0 0 100 100" className="h-full w-full">
           {slices.map((s, idx) => {
             const dimmed =
@@ -604,20 +545,20 @@ export function GenericSolidPieChart({
           return (
             <li
               key={`${item.label}-pie-leg-${i}`}
-              className={`flex items-center justify-between gap-2 text-[10px] ${
+              className={`flex items-start justify-between gap-2 text-[10px] leading-tight ${
                 dimmed ? 'opacity-45' : ''
               }`}
             >
-              <span className="flex items-center gap-1.5 min-w-0">
+              <span className="flex items-start gap-1.5 min-w-0 flex-1">
                 <span
-                  className="h-2.5 w-2.5 rounded-full shrink-0"
+                  className="mt-0.5 h-2.5 w-2.5 rounded-full shrink-0"
                   style={{ backgroundColor: item.color }}
                 />
-                <span className="truncate font-medium text-slate-800">
+                <span className="font-medium text-slate-800 break-words">
                   {item.label}
                 </span>
               </span>
-              <span className="text-[9.5px] text-slate-500 tabular-nums shrink-0">
+              <span className="text-[9.5px] text-slate-500 tabular-nums shrink-0 whitespace-nowrap">
                 {item.displayValue}
               </span>
             </li>
@@ -649,8 +590,8 @@ export function GenericPieChart({
   let offsetAcc = 0;
 
   return (
-    <div className="flex items-center gap-4">
-      <div className="relative h-24 w-24 shrink-0">
+    <div className="flex items-center gap-3">
+      <div className="relative h-[88px] w-[88px] shrink-0">
         <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90">
           <circle
             cx="50"
@@ -704,20 +645,20 @@ export function GenericPieChart({
           return (
             <li
               key={`${item.label}-leg-${i}`}
-              className={`flex items-center justify-between gap-2 text-[10px] ${
+              className={`flex items-start justify-between gap-2 text-[10px] leading-tight ${
                 dimmed ? 'opacity-45' : ''
               }`}
             >
-              <span className="flex items-center gap-1.5 min-w-0">
+              <span className="flex items-start gap-1.5 min-w-0 flex-1">
                 <span
-                  className="h-2.5 w-2.5 rounded-[2px] shrink-0"
+                  className="mt-0.5 h-2.5 w-2.5 rounded-[2px] shrink-0"
                   style={{ backgroundColor: item.color }}
                 />
-                <span className="truncate font-medium text-slate-800">
+                <span className="font-medium text-slate-800 break-words">
                   {item.label}
                 </span>
               </span>
-              <span className="text-[9.5px] text-slate-500 tabular-nums shrink-0">
+              <span className="text-[9.5px] text-slate-500 tabular-nums shrink-0 whitespace-nowrap">
                 {item.displayValue}
               </span>
             </li>
@@ -741,7 +682,7 @@ export function GenericBarChart({
   const maxVal = Math.max(1, ...items.map((i) => i.value));
 
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-2">
       {items.slice(0, 4).map((item, idx) => {
         const widthPct = Math.max(8, Math.round((item.value / maxVal) * 100));
         const dimmed =
@@ -749,20 +690,22 @@ export function GenericBarChart({
         return (
           <div
             key={`${item.label}-${idx}`}
-            className={`grid grid-cols-[100px_1fr_62px] items-center gap-2 text-[10.5px] ${
-              dimmed ? 'opacity-40' : ''
-            }`}
+            className={`space-y-0.5 text-[10px] ${dimmed ? 'opacity-40' : ''}`}
           >
-            <span className="truncate font-medium text-slate-800">
-              {item.label}
-            </span>
-            <svg viewBox="0 0 100 10" preserveAspectRatio="none" className="h-2.5 w-full">
-              <rect x={0} y={0} width={100} height={10} rx={2} fill="#eef2f6" />
-              <rect x={0} y={0} width={widthPct} height={10} rx={2} fill={item.color} />
-            </svg>
-            <span className="text-[9.5px] text-slate-600 tabular-nums text-right">
-              {item.displayValue}
-            </span>
+            <div className="flex items-baseline justify-between gap-2 leading-tight">
+              <span className="min-w-0 font-medium text-slate-800 break-words">
+                {item.label}
+              </span>
+              <span className="shrink-0 whitespace-nowrap text-[9.5px] font-semibold text-slate-600 tabular-nums">
+                {item.displayValue}
+              </span>
+            </div>
+            <div className="h-2 w-full overflow-hidden rounded-[2px] bg-slate-200/75">
+              <div
+                className="h-full rounded-[2px]"
+                style={{ width: `${widthPct}%`, backgroundColor: item.color }}
+              />
+            </div>
           </div>
         );
       })}

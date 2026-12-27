@@ -11,6 +11,7 @@ import {
   GripVertical,
   Layers,
   Mail,
+  Pencil,
   Phone,
 } from 'lucide-react';
 import {
@@ -66,6 +67,7 @@ interface ResumePreviewSheetProps {
   onMoveSectionStep?: (key: SectionKey, direction: 'up' | 'down') => void;
   onToggleProjectsPage?: (separate: boolean) => void;
   onReorderProjects?: (fromIndex: number, toIndex: number) => void;
+  onUpdateKeyProjectsDisplay?: (value: string | null) => void;
 }
 
 function getContactItems(resume: ResumeData): string[] {
@@ -124,12 +126,29 @@ export function ResumePreviewSheet({
   onMoveSectionStep,
   onToggleProjectsPage,
   onReorderProjects,
+  onUpdateKeyProjectsDisplay,
 }: ResumePreviewSheetProps) {
   const [draggingKey, setDraggingKey] = useState<SectionKey | null>(null);
   const [dragOverKey, setDragOverKey] = useState<SectionKey | null>(null);
   const [dragOverZone, setDragOverZone] = useState<'main' | 'sidebar' | null>(null);
   const [draggingProjectIdx, setDraggingProjectIdx] = useState<number | null>(null);
   const [dragOverProjectIdx, setDragOverProjectIdx] = useState<number | null>(null);
+  const [editingKeyProjects, setEditingKeyProjects] = useState(false);
+  const [keyProjectsDraft, setKeyProjectsDraft] = useState('');
+
+  const keyProjectsCountText =
+    resumeData.keyProjectsDisplay?.trim() ||
+    String(resumeData.projects.items.length);
+  const hasKeyProjectsMetric =
+    Boolean(resumeData.keyProjectsDisplay?.trim()) ||
+    resumeData.projects.items.length > 0;
+
+  const commitKeyProjectsDraft = () => {
+    const trimmed = keyProjectsDraft.trim();
+    setEditingKeyProjects(false);
+    if (!onUpdateKeyProjectsDisplay) return;
+    onUpdateKeyProjectsDisplay(trimmed.length > 0 ? trimmed : null);
+  };
 
   const canReorderProjects =
     interactiveDrag &&
@@ -467,10 +486,10 @@ export function ResumePreviewSheet({
 
   const densityCls =
     layout.density === 'compact'
-      ? { gap: 'space-y-3.5', pad: 'p-7', padX: 'px-7', padL: 'pl-7', padB: 'pb-7', text: 'text-[11px] leading-[1.45]' }
+      ? { gap: 'space-y-3.5', pad: 'p-6', padX: 'px-6', padL: 'pl-6', padB: 'pb-6', text: 'text-[11px] leading-[1.45]' }
       : layout.density === 'spacious'
-        ? { gap: 'space-y-6', pad: 'p-11', padX: 'px-11', padL: 'pl-11', padB: 'pb-11', text: 'text-[12.5px] leading-[1.6]' }
-        : { gap: 'space-y-4.5', pad: 'p-9', padX: 'px-9', padL: 'pl-9', padB: 'pb-9', text: 'text-[11.5px] leading-[1.52]' };
+        ? { gap: 'space-y-6', pad: 'p-9', padX: 'px-9', padL: 'pl-9', padB: 'pb-9', text: 'text-[12.5px] leading-[1.6]' }
+        : { gap: 'space-y-4.5', pad: 'p-7', padX: 'px-7', padL: 'pl-7', padB: 'pb-7', text: 'text-[11.5px] leading-[1.52]' };
 
   const renderExecChart = (
     source: HybridChartSource,
@@ -542,7 +561,7 @@ export function ResumePreviewSheet({
             </p>
             {(expBreakdown ||
               resumeData.experience.items.length > 0 ||
-              resumeData.projects.items.length > 0 ||
+              hasKeyProjectsMetric ||
               resumeData.certifications.items.length > 0 ||
               resumeData.skills.groups.length > 0) && (
               <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1.5 border-t border-slate-200/90 pt-2.5 text-[10.5px] text-slate-600 tabular-nums">
@@ -562,12 +581,46 @@ export function ResumePreviewSheet({
                     roles
                   </span>
                 )}
-                {resumeData.projects.items.length > 0 && (
-                  <span>
-                    <strong className="font-semibold text-slate-900">
-                      {resumeData.projects.items.length}
-                    </strong>{' '}
-                    {resumeData.projects.items.length === 1
+                {hasKeyProjectsMetric && (
+                  <span className="inline-flex items-center gap-1">
+                    {editingKeyProjects && onUpdateKeyProjectsDisplay ? (
+                      <input
+                        type="text"
+                        autoFocus
+                        value={keyProjectsDraft}
+                        onChange={(e) => setKeyProjectsDraft(e.target.value)}
+                        onBlur={commitKeyProjectsDraft}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') commitKeyProjectsDraft();
+                          if (e.key === 'Escape') setEditingKeyProjects(false);
+                        }}
+                        placeholder={String(resumeData.projects.items.length)}
+                        className="w-12 rounded border border-slate-300 bg-white px-1 py-0 text-[10.5px] font-semibold text-slate-900 tabular-nums focus:border-slate-900 focus:outline-none"
+                      />
+                    ) : onUpdateKeyProjectsDisplay ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setKeyProjectsDraft(
+                            resumeData.keyProjectsDisplay?.trim() ||
+                              String(resumeData.projects.items.length)
+                          );
+                          setEditingKeyProjects(true);
+                        }}
+                        title="Click to edit Key Projects count manually (clear to auto-count)"
+                        className="group/kp inline-flex items-center gap-0.5 rounded px-0.5 hover:bg-slate-200/60"
+                      >
+                        <strong className="font-semibold text-slate-900">
+                          {keyProjectsCountText}
+                        </strong>
+                        <Pencil className="no-print h-2.5 w-2.5 text-slate-400 opacity-0 group-hover/kp:opacity-100 transition-opacity" />
+                      </button>
+                    ) : (
+                      <strong className="font-semibold text-slate-900">
+                        {keyProjectsCountText}
+                      </strong>
+                    )}{' '}
+                    {keyProjectsCountText === '1'
                       ? 'key project'
                       : 'key projects'}
                   </span>
@@ -1658,16 +1711,16 @@ export function ResumePreviewSheet({
 
     return (
       <div
-        className="break-inside-avoid rounded-md border p-4 space-y-3"
+        className="break-inside-avoid rounded-md border p-3.5 space-y-3"
         style={{
           backgroundColor: accentGroup.tintBg,
           borderColor: accentGroup.softBorder,
         }}
       >
-        <div className="grid gap-5 sm:grid-cols-2 print:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2 print:grid-cols-2">
           <div className="min-w-0">
             <h3
-              className="mb-2.5 text-[10px] font-bold uppercase tracking-[0.08em]"
+              className="mb-2 text-[10px] font-bold uppercase tracking-[0.08em]"
               style={{ color: accent }}
             >
               {leftChartData.title}
@@ -1681,7 +1734,7 @@ export function ResumePreviewSheet({
             )}
           </div>
 
-          <div className="min-w-0 sm:border-l sm:border-slate-200 sm:pl-5 print:border-l print:border-slate-200 print:pl-5">
+          <div className="min-w-0 sm:border-l sm:border-slate-200 sm:pl-4 print:border-l print:border-slate-200 print:pl-4">
             <h3
               className="mb-2.5 text-[10px] font-bold uppercase tracking-[0.08em]"
               style={{ color: accent }}
@@ -1780,7 +1833,7 @@ export function ResumePreviewSheet({
               </h1>
               {resumeData.contact.headline && (
                 <p
-                  className="mt-1 max-w-[85%] text-xs font-medium leading-snug break-words line-clamp-2"
+                  className="mt-1 max-w-full text-xs font-medium leading-snug break-words"
                   style={{ color: accent }}
                 >
                   {resumeData.contact.headline}
@@ -1871,7 +1924,7 @@ export function ResumePreviewSheet({
               </h1>
               {resumeData.contact.headline && (
                 <p
-                  className="mt-0.5 max-w-[84%] text-sm font-semibold leading-snug break-words line-clamp-2"
+                  className="mt-0.5 max-w-full text-sm font-semibold leading-snug break-words"
                   style={{ color: accent }}
                 >
                   {resumeData.contact.headline}
@@ -1895,20 +1948,24 @@ export function ResumePreviewSheet({
               {
                 label: 'Career Span',
                 value: expBreakdown ? `${expBreakdown.spanYears} yrs` : '—',
+                editable: false,
               },
               {
                 label: 'Roles Held',
                 value: String(resumeData.experience.items.length),
+                editable: false,
               },
               {
                 label: 'Key Projects',
-                value: String(resumeData.projects.items.length),
+                value: keyProjectsCountText,
+                editable: true,
               },
               ...(resumeData.certifications.items.length > 0
                 ? [
                     {
-                      label: 'Certifications',
+                      label: 'Certs & Awards',
                       value: String(resumeData.certifications.items.length),
+                      editable: false,
                     },
                   ]
                 : []),
@@ -1932,19 +1989,73 @@ export function ResumePreviewSheet({
                     }
                   >
                     <p
-                      className="text-[9.5px] font-medium uppercase tracking-wider"
+                      className="text-[9.5px] font-medium uppercase tracking-wider flex items-center gap-1"
                       style={{
                         color: accentGroup.isMonochrome ? '#4b5563' : secondaryAccent,
                       }}
                     >
-                      {m.label}
+                      <span>{m.label}</span>
+                      {m.editable && onUpdateKeyProjectsDisplay && !editingKeyProjects && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setKeyProjectsDraft(
+                              resumeData.keyProjectsDisplay?.trim() ||
+                                String(resumeData.projects.items.length)
+                            );
+                            setEditingKeyProjects(true);
+                          }}
+                          title="Edit Key Projects count manually (clear to auto-count)"
+                          aria-label="Edit Key Projects count"
+                          className="no-print inline-flex items-center rounded p-0.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700"
+                        >
+                          <Pencil className="h-2.5 w-2.5" />
+                        </button>
+                      )}
                     </p>
-                    <p
-                      className="mt-0.5 text-base font-bold tabular-nums"
-                      style={{ color: accent }}
-                    >
-                      {m.value}
-                    </p>
+                    {m.editable && editingKeyProjects && onUpdateKeyProjectsDisplay ? (
+                      <div className="mt-0.5 flex items-center gap-1.5">
+                        <input
+                          type="text"
+                          autoFocus
+                          value={keyProjectsDraft}
+                          onChange={(e) => setKeyProjectsDraft(e.target.value)}
+                          onBlur={commitKeyProjectsDraft}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') commitKeyProjectsDraft();
+                            if (e.key === 'Escape') setEditingKeyProjects(false);
+                          }}
+                          placeholder={String(resumeData.projects.items.length)}
+                          className="w-20 rounded border border-slate-300 bg-white px-1.5 py-0.5 text-sm font-bold tabular-nums text-slate-900 focus:border-slate-900 focus:outline-none"
+                        />
+                        <span className="no-print text-[9px] text-slate-500">
+                          Enter to save
+                        </span>
+                      </div>
+                    ) : m.editable && onUpdateKeyProjectsDisplay ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setKeyProjectsDraft(
+                            resumeData.keyProjectsDisplay?.trim() ||
+                              String(resumeData.projects.items.length)
+                          );
+                          setEditingKeyProjects(true);
+                        }}
+                        title="Click to edit Key Projects count manually (clear to auto-count)"
+                        className="mt-0.5 block text-left text-base font-bold tabular-nums rounded px-1 -ml-1 hover:bg-slate-200/60"
+                        style={{ color: accent }}
+                      >
+                        {m.value}
+                      </button>
+                    ) : (
+                      <p
+                        className="mt-0.5 text-base font-bold tabular-nums"
+                        style={{ color: accent }}
+                      >
+                        {m.value}
+                      </p>
+                    )}
                   </div>
                 ))}
               </div>
@@ -1971,7 +2082,7 @@ export function ResumePreviewSheet({
               </h1>
               {resumeData.contact.headline && (
                 <p
-                  className="mt-0.5 max-w-[84%] text-sm font-semibold leading-snug break-words line-clamp-2"
+                  className="mt-0.5 max-w-full text-sm font-semibold leading-snug break-words"
                   style={{ color: accent }}
                 >
                   {resumeData.contact.headline}
@@ -2019,7 +2130,7 @@ export function ResumePreviewSheet({
             </h1>
             {resumeData.contact.headline && (
               <p
-                className={`mt-0.5 max-w-[82%] leading-snug break-words line-clamp-2 ${
+                className={`mt-0.5 max-w-[96%] leading-snug break-words ${
                   templateId === 'classic' || isExecutive ? 'mx-auto' : ''
                 } text-sm ${isTechnical ? 'font-mono text-xs' : ''}`}
                 style={{ color: accent }}
@@ -2101,7 +2212,7 @@ export function ResumePreviewSheet({
                     {resumeData.contact.fullName || 'Your Name'}
                   </h2>
                   {resumeData.contact.headline && (
-                    <p className="mt-0.5 max-w-[82%] text-[11px] leading-snug text-white/80 break-words line-clamp-2">
+                    <p className="mt-0.5 max-w-full text-[11px] leading-snug text-white/80 break-words">
                       {resumeData.contact.headline}
                     </p>
                   )}

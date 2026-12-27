@@ -670,6 +670,12 @@ export function Step6Export({
             onMoveSection={onChangeLayout ? moveSection : undefined}
             onMoveSectionStep={onChangeLayout ? moveSectionStep : undefined}
             onReorderProjects={onUpdateResume ? reorderProjects : undefined}
+            onUpdateKeyProjectsDisplay={
+              onUpdateResume
+                ? (value) =>
+                    onUpdateResume({ ...resumeData, keyProjectsDisplay: value })
+                : undefined
+            }
             onToggleProjectsPage={
               onChangeLayout ? handleToggleProjectsPage : undefined
             }

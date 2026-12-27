@@ -161,10 +161,16 @@ function buildSectionBlocks(
       if (expSpanYears) facts.push(`${expSpanYears} yrs experience`);
       if (resume.experience.items.length > 0)
         facts.push(`${resume.experience.items.length} roles`);
-      if (resume.projects.items.length > 0)
+      const keyProjectsCountText =
+        resume.keyProjectsDisplay?.trim() ||
+        String(resume.projects.items.length);
+      if (
+        Boolean(resume.keyProjectsDisplay?.trim()) ||
+        resume.projects.items.length > 0
+      )
         facts.push(
-          `${resume.projects.items.length} ${
-            resume.projects.items.length === 1 ? 'key project' : 'key projects'
+          `${keyProjectsCountText} ${
+            keyProjectsCountText === '1' ? 'key project' : 'key projects'
           }`
         );
       if (resume.certifications.items.length > 0)
@@ -1473,11 +1479,16 @@ export async function exportResumeToDocx(
           value: expBreakdown ? `${expBreakdown.spanYears} yrs` : '—',
         },
         { label: 'ROLES HELD', value: String(resume.experience.items.length) },
-        { label: 'KEY PROJECTS', value: String(resume.projects.items.length) },
+        {
+          label: 'KEY PROJECTS',
+          value:
+            resume.keyProjectsDisplay?.trim() ||
+            String(resume.projects.items.length),
+        },
       ];
       if (resume.certifications.items.length > 0) {
         stripItems.push({
-          label: 'CERTIFICATIONS',
+          label: 'CERTS & AWARDS',
           value: String(resume.certifications.items.length),
         });
       }

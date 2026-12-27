@@ -56,9 +56,9 @@ export const SECTION_META: Record<
     description: 'Degrees, institutions, dates, locations, and honors',
   },
   certifications: {
-    label: 'Certifications',
-    shortLabel: 'Certifications',
-    description: 'Credentials, issuers, dates, and credential IDs',
+    label: 'Certifications & Awards',
+    shortLabel: 'Certs & Awards',
+    description: 'Credentials, licenses, issuers, dates, awards, and honors',
   },
   other: {
     label: 'Other',
@@ -217,6 +217,7 @@ export interface ResumeData {
   photoDataUrl?: string | null;
   skillYears?: SkillExperienceEntry[];
   roleGroups?: RoleExperienceGroup[];
+  keyProjectsDisplay?: string | null;
 }
 
 export interface SkillExperienceEntry {

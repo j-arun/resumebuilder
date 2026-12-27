@@ -141,6 +141,12 @@ export async function parseLoadedResumeJson(
         : rawResume.photoDataUrl === null
           ? null
           : undefined,
+    keyProjectsDisplay:
+      typeof rawResume.keyProjectsDisplay === 'string'
+        ? rawResume.keyProjectsDisplay.trim() || null
+        : rawResume.keyProjectsDisplay === null
+          ? null
+          : undefined,
   };
 
   const selectedTemplate: TemplateId =

@@ -184,7 +184,8 @@ Required JSON schema:
     }
   ]
 }`,
-  certifications: `Extract ALL certifications, licenses, or courses exactly as written.
+  certifications: `Extract ALL certifications, licenses, courses, awards, honors, and recognitions exactly as written.
+- For awards/honors/recognitions, put the award title in "name", the awarding organization/company (if stated) in "issuer", the year/date (if stated) in "date", and any ID/category note in "credentialId" (else null).
 Required JSON schema:
 {
   "items": [
@@ -196,7 +197,7 @@ Required JSON schema:
     }
   ]
 }`,
-  other: `Extract any remaining sections (awards, publications, volunteering, languages, interests) as written, grouped by subheading.
+  other: `Extract any remaining sections (publications, volunteering, languages, interests) as written, grouped by subheading.
 Required JSON schema:
 {
   "items": [

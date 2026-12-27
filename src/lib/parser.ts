@@ -266,12 +266,12 @@ const HEADING_PATTERNS: Array<{ key: SectionKey; regex: RegExp }> = [
   {
     key: 'certifications',
     regex:
-      /^(certifications|certificates|licenses|licenses & certifications|credentials|accreditations|training & certifications|courses & certifications)$/i,
+      /^(?:certifications|certificates|licenses|licenses\s*(?:&|and)\s*certifications|credentials|accreditations|training\s*(?:&|and)\s*certifications|courses\s*(?:&|and)\s*certifications|certifications\s*(?:&|and)\s*awards|awards\s*(?:&|and)\s*certifications|awards|honors|honours|honors\s*(?:&|and)\s*awards|honours\s*(?:&|and)\s*awards|awards\s*(?:&|and)\s*recognition|recognition|achievements\s*(?:&|and)\s*awards|awards\s*(?:&|and)\s*achievements)$/i,
   },
   {
     key: 'other',
     regex:
-      /^(other|additional|additional information|awards|honors|honors & awards|publications|volunteering|volunteer experience|languages|interests|activities|affiliations|references)$/i,
+      /^(other|additional|additional information|publications|volunteering|volunteer experience|languages|interests|activities|affiliations|references)$/i,
   },
 ];
 

@@ -567,9 +567,7 @@ export default function App() {
     }
   };
 
-  const processableSections = SECTION_ORDER.filter(
-    (k) => k !== 'other' && k !== 'certifications'
-  );
+  const processableSections = SECTION_ORDER.filter((k) => k !== 'other');
 
   const handleRunAll = () => runSectionsSequential(processableSections);
 

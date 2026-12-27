@@ -46,9 +46,7 @@ export function Step3Process({
 }: Step3ProcessProps) {
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
-  const processSections = SECTION_ORDER.filter(
-    (k) => k !== 'other' && k !== 'certifications'
-  );
+  const processSections = SECTION_ORDER.filter((k) => k !== 'other');
   const hasActiveSection = processSections.some(
     (k) => statuses[k].status === 'running' || statuses[k].status === 'retrying'
   );
@@ -289,7 +287,7 @@ export function Step3Process({
       </div>
 
       <p className="mt-3 text-xs text-slate-500">
-        Certifications and Other are skipped here to save processing time — add or edit them directly in Step 4 if needed.
+        Certifications &amp; Awards are scanned automatically. Only Other is skipped here to save processing time — add or edit it directly in Step 4 if needed.
       </p>
     </div>
   );

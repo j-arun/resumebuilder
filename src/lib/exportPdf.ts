@@ -23,23 +23,19 @@ import {
 } from '@/src/lib/analytics';
 
 /**
- * Wraps a resume headline/role subtitle using ~82% of the line's available width
- * and caps the output strictly at 2 lines (ellipsizing line 2 if longer).
+ * Wraps a resume headline/role subtitle across multiple full lines without
+ * truncating or adding ellipsis (capped gently at maxLines only for safety).
  */
-function wrapHeadlineTwoLines(
+function wrapHeadlineLines(
   doc: jsPDF,
   text: string,
   fullLineWidth: number,
-  ratio = 0.82
+  ratio = 0.96,
+  maxLines = 4
 ): string[] {
-  const maxW = Math.max(60, fullLineWidth * ratio);
+  const maxW = Math.max(80, fullLineWidth * ratio);
   const rawLines = doc.splitTextToSize(text.trim(), maxW) as string[];
-  if (rawLines.length <= 2) return rawLines;
-  let second = rawLines[1].trim();
-  while (second.length > 3 && doc.getTextWidth(`${second}…`) > maxW) {
-    second = second.slice(0, -1).trimEnd();
-  }
-  return [rawLines[0], `${second}…`];
+  return rawLines.slice(0, maxLines);
 }
 
 type EnsureSpaceFn = (currentY: number, needed: number) => number;
@@ -388,6 +384,11 @@ export function exportResumeToPdf(
     templateId,
     layout
   );
+  const keyProjectsCountText =
+    resume.keyProjectsDisplay?.trim() || String(resume.projects.items.length);
+  const hasKeyProjectsMetric =
+    Boolean(resume.keyProjectsDisplay?.trim()) ||
+    resume.projects.items.length > 0;
 
   const drawWrapped = (
     text: string,
@@ -522,7 +523,7 @@ export function exportResumeToPdf(
         const hasFacts =
           Boolean(expSpanYears) ||
           resume.experience.items.length > 0 ||
-          resume.projects.items.length > 0 ||
+          hasKeyProjectsMetric ||
           resume.certifications.items.length > 0 ||
           resume.skills.groups.length > 0;
         const boxH =
@@ -562,10 +563,10 @@ export function exportResumeToPdf(
           if (expSpanYears) facts.push(`${expSpanYears} yrs experience`);
           if (resume.experience.items.length > 0)
             facts.push(`${resume.experience.items.length} roles`);
-          if (resume.projects.items.length > 0)
+          if (hasKeyProjectsMetric)
             facts.push(
-              `${resume.projects.items.length} ${
-                resume.projects.items.length === 1 ? 'key project' : 'key projects'
+              `${keyProjectsCountText} ${
+                keyProjectsCountText === '1' ? 'key project' : 'key projects'
               }`
             );
           if (resume.certifications.items.length > 0)
@@ -778,7 +779,7 @@ export function exportResumeToPdf(
               const pair = tracked.slice(r, r + 2);
               pair.forEach((t, idx) => {
                 const bx = x + idx * (barColW + colGap);
-                const labelW = 68;
+                const labelW = Math.min(110, Math.max(68, barColW * 0.44));
                 const valW = 28;
                 const trackX = bx + labelW + 4;
                 const trackW = Math.max(36, barColW - labelW - valW - 8);
@@ -791,10 +792,12 @@ export function exportResumeToPdf(
                       );
 
                 doc.setFont('helvetica', 'normal');
-                doc.setFontSize(7.6 * fontScale);
+                doc.setFontSize(7.4 * fontScale);
                 doc.setTextColor(51, 65, 85);
-                const shortName =
-                  t.name.length > 15 ? `${t.name.slice(0, 14)}…` : t.name;
+                let shortName = t.name;
+                while (shortName.length > 4 && doc.getTextWidth(shortName) > labelW) {
+                  shortName = `${shortName.slice(0, -2).trimEnd()}…`;
+                }
                 doc.text(shortName, bx, y + 1);
 
                 // Bar track
@@ -2179,11 +2182,12 @@ export function exportResumeToPdf(
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(9.5 * fontScale);
       doc.setTextColor(ar, ag, ab);
-      const hlLines = wrapHeadlineTwoLines(
+      const hlLines = wrapHeadlineLines(
         doc,
         resume.contact.headline,
         sidebarW - 34,
-        0.85
+        0.98,
+        4
       );
       for (const line of hlLines) {
         doc.text(line, 20, sideY);
@@ -2292,7 +2296,7 @@ export function exportResumeToPdf(
       layout.hybridConfig ?? getDefaultHybridConfigForTemplate(templateId);
     const execStyles =
       layout.sectionStyles ?? getDefaultSectionStylesForTemplate(templateId);
-    const marginX = 40;
+    const marginX = 28;
     const contentW = pageWidth - marginX * 2;
     const bottomMargin = 38;
     const expBreakdown = computeExperienceBreakdown(
@@ -2413,13 +2417,13 @@ export function exportResumeToPdf(
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(10.5 * fontScale);
       doc.setTextColor(ar, ag, ab);
-      const hlLines = wrapHeadlineTwoLines(doc, resume.contact.headline, textMaxW, 0.84);
+      const hlLines = wrapHeadlineLines(doc, resume.contact.headline, textMaxW, 0.98, 4);
       let hly = 46;
       for (const hl of hlLines) {
         doc.text(hl, marginX, hly);
         hly += 13;
       }
-      if (hlLines.length > 1) extraLineH = 13;
+      if (hlLines.length > 1) extraLineH = (hlLines.length - 1) * 13;
     }
 
     const contactBottom = drawHeaderContacts(
@@ -2450,11 +2454,11 @@ export function exportResumeToPdf(
       const metrics: Array<[string, string]> = [
         ['CAREER SPAN', expBreakdown ? `${expBreakdown.spanYears} yrs` : '—'],
         ['ROLES HELD', String(resume.experience.items.length)],
-        ['KEY PROJECTS', String(resume.projects.items.length)],
+        ['KEY PROJECTS', keyProjectsCountText],
       ];
       if (resume.certifications.items.length > 0) {
         metrics.push([
-          'CERTIFICATIONS',
+          'CERTS & AWARDS',
           String(resume.certifications.items.length),
         ]);
       }
@@ -2484,14 +2488,16 @@ export function exportResumeToPdf(
     }
 
     // Visual Snapshot Box with true vector Timeline, Bar, solid Pie, and Donut charts
+    // Pass measureOnly=true to compute exact height so wrapped full role names never overflow.
     const drawHybridColumn = (
       x: number,
       colW: number,
       boxY: number,
       source: HybridChartSource,
       chartType: HybridChartType,
-      activeFocusRole?: string | null
-    ) => {
+      activeFocusRole?: string | null,
+      measureOnly = false
+    ): number => {
       const isRoleSource =
         source === 'experience-role' || source === 'experience-timeline';
       const data = buildHybridChartData(
@@ -2505,10 +2511,12 @@ export function exportResumeToPdf(
           ? activeFocusRole.trim().toLowerCase()
           : '';
 
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(7.4);
-      doc.setTextColor(ar, ag, ab);
-      doc.text(data.title.toUpperCase(), x, boxY + 16);
+      if (!measureOnly) {
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(7.4);
+        doc.setTextColor(ar, ag, ab);
+        doc.text(data.title.toUpperCase(), x, boxY + 15);
+      }
 
       if (chartType === 'timeline' && (roleBreakdown || expBreakdown)) {
         type PdfRow = {
@@ -2569,8 +2577,30 @@ export function exportResumeToPdf(
 
         const span = max - min;
         const rowTop = boxY + 26;
-        const rowStep = 19.5;
-        const axisY = rowTop + segs.length * rowStep + 2;
+
+        // Pre-wrap full role/company names so nothing is ever truncated
+        const laidOut = segs.map((seg) => {
+          const yrsText = seg.years === 1 ? '1 yr' : `${seg.years} yrs`;
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(6.8);
+          const yrsW = doc.getTextWidth(yrsText);
+          const fullLabel = seg.secondary
+            ? `${seg.primary} · ${seg.secondary}`
+            : seg.primary;
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(7.1);
+          const labelLines = doc.splitTextToSize(
+            fullLabel,
+            Math.max(52, colW - yrsW - 8)
+          ) as string[];
+          const labelH = Math.max(1, labelLines.length) * 8.4;
+          return { seg, yrsText, labelLines, labelH, rowAdvance: labelH + 11.5 };
+        });
+
+        const totalRowsH = laidOut.reduce((acc, r) => acc + r.rowAdvance, 0);
+        const axisY = rowTop + totalRowsH + 1;
+        const colHeight = axisY - boxY + 14;
+        if (measureOnly) return colHeight;
 
         // Vertical year gridlines
         const tickCount = Math.min(4, Math.max(2, span));
@@ -2589,7 +2619,7 @@ export function exportResumeToPdf(
         }
 
         let by = rowTop;
-        for (const seg of segs) {
+        for (const { seg, yrsText, labelLines, labelH, rowAdvance } of laidOut) {
           const rawRgb = hexToRgb(seg.color);
           const [sr, sg, sb] = seg.dimmed
             ? mixWithWhite(rawRgb, 0.65)
@@ -2600,39 +2630,17 @@ export function exportResumeToPdf(
           doc.setFont('helvetica', 'bold');
           doc.setFontSize(7.1);
           doc.setTextColor(textRgb[0], textRgb[1], textRgb[2]);
-          const primLbl =
-            seg.primary.length > 24
-              ? `${seg.primary.slice(0, 22)}…`
-              : seg.primary;
-          doc.text(primLbl, x, by + 3);
-          const primW = doc.getTextWidth(primLbl);
-
-          const yrsText = seg.years === 1 ? '1 yr' : `${seg.years} yrs`;
-          doc.setFont('helvetica', 'bold');
-          doc.setFontSize(6.8);
-          const yrsW = doc.getTextWidth(yrsText);
-
-          if (seg.secondary) {
-            doc.setFont('helvetica', 'normal');
-            doc.setFontSize(6.4);
-            doc.setTextColor(seg.dimmed ? 186 : 100, seg.dimmed ? 196 : 116, seg.dimmed ? 208 : 139);
-            const availW = colW - primW - yrsW - 10;
-            if (availW > 28) {
-              let rLbl = ` · ${seg.secondary}`;
-              while (rLbl.length > 6 && doc.getTextWidth(rLbl) > availW) {
-                rLbl = `${rLbl.slice(0, -2)}…`;
-              }
-              doc.text(rLbl, x + primW, by + 3);
-            }
-          }
+          labelLines.forEach((line, lIdx) => {
+            doc.text(line, x, by + 3 + lIdx * 8.4);
+          });
 
           doc.setFont('helvetica', 'bold');
           doc.setFontSize(6.8);
           doc.setTextColor(seg.dimmed ? 148 : 51, seg.dimmed ? 163 : 65, seg.dimmed ? 184 : 85);
           doc.text(yrsText, x + colW, by + 3, { align: 'right' });
 
-          // Rounded track
-          const barY = by + 5.5;
+          // Rounded track placed cleanly beneath wrapped role label
+          const barY = by + labelH - 2.6;
           const barH = 6;
           doc.setFillColor(238, 242, 246);
           doc.roundedRect(x, barY, colW, barH, 2, 2, 'F');
@@ -2655,7 +2663,7 @@ export function exportResumeToPdf(
             doc.circle(clampedX + clampedW - 3.2, barY + barH / 2, 1.3, 'F');
           }
 
-          by += rowStep;
+          by += rowAdvance;
         }
 
         // Bottom axis line + tick labels
@@ -2675,15 +2683,17 @@ export function exportResumeToPdf(
             idx === 0 ? 'left' : idx === ticks.length - 1 ? 'right' : 'center';
           doc.text(String(yr), tx, axisY + 8.5, { align });
         });
-        return;
+        return colHeight;
       }
 
       if (data.items.length === 0) {
-        doc.setFont('helvetica', 'italic');
-        doc.setFontSize(7.4);
-        doc.setTextColor(148, 163, 184);
-        doc.text('Add details in Step 5 to render this chart.', x, boxY + 38);
-        return;
+        if (!measureOnly) {
+          doc.setFont('helvetica', 'italic');
+          doc.setFontSize(7.4);
+          doc.setTextColor(148, 163, 184);
+          doc.text('Add details in Step 5 to render this chart.', x, boxY + 38);
+        }
+        return 70;
       }
 
       const items = data.items.slice(0, 4).map((it) => {
@@ -2698,9 +2708,28 @@ export function exportResumeToPdf(
         return { ...it, _dimmed: false };
       });
       if (chartType === 'pie' || chartType === 'donut') {
-        const pieR = 35;
+        const pieR = 29;
         const pieCx = x + pieR + 2;
-        const pieCy = boxY + 67;
+        const legX = pieCx + pieR + 10;
+        const legW = Math.max(64, x + colW - legX);
+
+        const laidOut = items.map((it) => {
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(7.1);
+          const valW = doc.getTextWidth(it.displayValue);
+          const lblLines = doc.splitTextToSize(
+            it.label,
+            Math.max(42, legW - 8 - valW - 6)
+          ) as string[];
+          const rowH = Math.max(13, lblLines.length * 8.4 + 4.5);
+          return { it, lblLines, rowH };
+        });
+        const totalLegH = laidOut.reduce((acc, r) => acc + r.rowH, 0);
+        const bodyH = Math.max(pieR * 2 + 12, totalLegH + 6);
+        const colHeight = 28 + bodyH;
+        if (measureOnly) return colHeight;
+
+        const pieCy = boxY + 26 + bodyH / 2;
         drawVectorPieChart(
           doc,
           pieCx,
@@ -2713,54 +2742,74 @@ export function exportResumeToPdf(
           data.totalValue
         );
 
-        const legX = pieCx + pieR + 12;
-        const legW = x + colW - legX;
-        let ly = boxY + 42 + Math.max(0, (4 - items.length) * 8);
-        for (const it of items) {
+        let ly = boxY + 28 + Math.max(4, (bodyH - totalLegH) / 2) + 5;
+        for (const { it, lblLines, rowH } of laidOut) {
           const [sr, sg, sb] = hexToRgb(it.color);
           doc.setFillColor(sr, sg, sb);
-          doc.circle(legX + 3, ly - 2.3, 2.5, 'F');
+          doc.circle(legX + 2.8, ly - 2.3, 2.3, 'F');
           doc.setFont('helvetica', 'normal');
-          doc.setFontSize(7.2);
+          doc.setFontSize(7.1);
           doc.setTextColor(it._dimmed ? 148 : 15, it._dimmed ? 163 : 23, it._dimmed ? 184 : 42);
-          const lbl =
-            it.label.length > 16 ? `${it.label.slice(0, 14)}…` : it.label;
-          doc.text(lbl, legX + 8.5, ly);
+          lblLines.forEach((line, lIdx) => {
+            doc.text(line, legX + 8, ly + lIdx * 8.4);
+          });
           doc.setTextColor(it._dimmed ? 186 : 100, it._dimmed ? 196 : 116, it._dimmed ? 208 : 139);
           doc.text(it.displayValue, legX + legW, ly, { align: 'right' });
-          ly += 15.5;
+          ly += rowH;
         }
+        return colHeight;
       } else {
         const isPct = source === 'skills-pct' || source === 'skills-share';
         const maxVal = isPct ? 100 : Math.max(1, ...items.map((it) => it.value));
-        let sy = boxY + 38;
-        for (const it of items) {
-          const barX = x + 76;
-          const valW = isPct ? 44 : 38;
-          const maxBarW = Math.max(30, colW - 76 - valW);
+
+        const laidOut = items.map((it) => {
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(7.1);
+          const valW = doc.getTextWidth(it.displayValue);
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(7.1);
+          const lblLines = doc.splitTextToSize(
+            it.label,
+            Math.max(60, colW - valW - 8)
+          ) as string[];
+          const labelH = Math.max(1, lblLines.length) * 8.4;
+          return { it, lblLines, labelH, rowAdvance: labelH + 11.5 };
+        });
+
+        const totalRowsH = laidOut.reduce((acc, r) => acc + r.rowAdvance, 0);
+        const colHeight = 32 + totalRowsH;
+        if (measureOnly) return colHeight;
+
+        let sy = boxY + 29;
+        for (const { it, lblLines, labelH, rowAdvance } of laidOut) {
           const [sr, sg, sb] = hexToRgb(it.color);
           doc.setFont('helvetica', 'normal');
-          doc.setFontSize(7.2);
+          doc.setFontSize(7.1);
           doc.setTextColor(it._dimmed ? 148 : 15, it._dimmed ? 163 : 23, it._dimmed ? 184 : 42);
-          const lbl =
-            it.label.length > 16 ? `${it.label.slice(0, 14)}…` : it.label;
-          doc.text(lbl, x, sy);
+          lblLines.forEach((line, lIdx) => {
+            doc.text(line, x, sy + lIdx * 8.4);
+          });
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(7);
+          doc.setTextColor(it._dimmed ? 160 : 71, it._dimmed ? 174 : 85, it._dimmed ? 192 : 105);
+          doc.text(it.displayValue, x + colW, sy, { align: 'right' });
+
+          const barY = sy + labelH - 5.2;
           doc.setFillColor(238, 242, 246);
-          doc.roundedRect(barX, sy - 5, maxBarW, 6.5, 2, 2, 'F');
+          doc.roundedRect(x, barY, colW, 6, 2, 2, 'F');
           doc.setFillColor(sr, sg, sb);
           doc.roundedRect(
-            barX,
-            sy - 5,
-            Math.max(4, Math.min(1, it.value / maxVal) * maxBarW),
-            6.5,
+            x,
+            barY,
+            Math.max(4, Math.min(1, it.value / maxVal) * colW),
+            6,
             2,
             2,
             'F'
           );
-          doc.setTextColor(it._dimmed ? 160 : 71, it._dimmed ? 174 : 85, it._dimmed ? 192 : 105);
-          doc.text(it.displayValue, x + colW, sy, { align: 'right' });
-          sy += 18;
+          sy += rowAdvance;
         }
+        return colHeight;
       }
     };
 
@@ -2795,9 +2844,15 @@ export function exportResumeToPdf(
           : []),
       ].filter((it) => Boolean(it.sublabel && it.sublabel.trim()));
 
+      const boxPadX = 10;
+      const colGap = 14;
+      const colW = (contentW - boxPadX * 2 - colGap) / 2;
+      const leftX = marginX + boxPadX;
+      const rightX = leftX + colW + colGap;
+
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(7.4);
-      const noteTextW = contentW - 36;
+      const noteTextW = contentW - boxPadX * 2 - 12;
       const wrappedNotes = roleNotes.map((it) => {
         const line = `${it.label} (${it.displayValue}): ${it.sublabel}`;
         return {
@@ -2809,7 +2864,26 @@ export function exportResumeToPdf(
         (acc, n) => acc + n.lines.length * 9.5 + 3,
         0
       );
-      const baseChartH = 124;
+
+      const leftH = drawHybridColumn(
+        leftX,
+        colW,
+        y,
+        hybridCfg.leftSource,
+        hybridCfg.leftChartType,
+        focusRole,
+        true
+      );
+      const rightH = drawHybridColumn(
+        rightX,
+        colW,
+        y,
+        hybridCfg.rightSource,
+        hybridCfg.rightChartType,
+        null,
+        true
+      );
+      const baseChartH = Math.max(118, leftH, rightH);
       const boxH =
         wrappedNotes.length > 0 ? baseChartH + 10 + notesTotalH + 4 : baseChartH;
 
@@ -2818,12 +2892,13 @@ export function exportResumeToPdf(
       doc.setLineWidth(0.7);
       doc.roundedRect(marginX, y, contentW, boxH, 3, 3, 'FD');
 
-      const colW = (contentW - 42) / 2;
-      const leftX = marginX + 12;
-      const rightX = leftX + colW + 18;
-
       doc.setDrawColor(br, bg, bb);
-      doc.line(leftX + colW + 9, y + 10, leftX + colW + 9, y + baseChartH - 10);
+      doc.line(
+        leftX + colW + colGap / 2,
+        y + 10,
+        leftX + colW + colGap / 2,
+        y + baseChartH - 8
+      );
 
       drawHybridColumn(
         leftX,
@@ -2831,7 +2906,8 @@ export function exportResumeToPdf(
         y,
         hybridCfg.leftSource,
         hybridCfg.leftChartType,
-        focusRole
+        focusRole,
+        false
       );
       drawHybridColumn(
         rightX,
@@ -2839,24 +2915,25 @@ export function exportResumeToPdf(
         y,
         hybridCfg.rightSource,
         hybridCfg.rightChartType,
-        null
+        null,
+        false
       );
 
       if (wrappedNotes.length > 0) {
         const sepY = y + baseChartH - 2;
         doc.setDrawColor(226, 232, 240);
         doc.setLineWidth(0.5);
-        doc.line(marginX + 12, sepY, marginX + contentW - 12, sepY);
+        doc.line(marginX + boxPadX, sepY, marginX + contentW - boxPadX, sepY);
 
         let ny = sepY + 11;
         for (const n of wrappedNotes) {
           const [nr, ng, nb] = hexToRgb(n.color);
           doc.setFillColor(nr, ng, nb);
-          doc.roundedRect(marginX + 12, ny - 5.2, 4.5, 4.5, 0.8, 0.8, 'F');
+          doc.roundedRect(marginX + boxPadX, ny - 5.2, 4.5, 4.5, 0.8, 0.8, 'F');
           doc.setFont('helvetica', 'normal');
           doc.setFontSize(7.4);
           doc.setTextColor(51, 65, 85);
-          doc.text(n.lines, marginX + 21, ny);
+          doc.text(n.lines, marginX + boxPadX + 9, ny);
           ny += n.lines.length * 9.5 + 3;
         }
       }
@@ -2967,11 +3044,12 @@ export function exportResumeToPdf(
       doc.setFont(templateId === 'technical' ? 'courier' : baseFont, 'normal');
       doc.setFontSize(10.5 * fontScale);
       doc.setTextColor(ar, ag, ab);
-      const hlLines = wrapHeadlineTwoLines(
+      const hlLines = wrapHeadlineLines(
         doc,
         resume.contact.headline,
         contentW,
-        0.82
+        0.96,
+        4
       );
       for (const hl of hlLines) {
         doc.text(
@@ -3146,14 +3224,15 @@ export function exportResumeToPdf(
       if (resume.contact.headline) {
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(8.8);
-        pHlLines = wrapHeadlineTwoLines(
+        pHlLines = wrapHeadlineLines(
           doc,
           resume.contact.headline,
           pHeadlineMaxW,
-          0.84
+          0.96,
+          3
         );
       }
-      const hdrH = pHlLines.length > 1 ? 76 : 66;
+      const hdrH = 66 + Math.max(0, pHlLines.length - 1) * 11;
       doc.setFillColor(ar, ag, ab);
       doc.rect(0, 0, pageWidth, hdrH, 'F');
 

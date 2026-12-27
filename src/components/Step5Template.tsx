@@ -1076,6 +1076,9 @@ export function Step5Template({
             onMoveSection={moveSection}
             onMoveSectionStep={moveSectionStep}
             onReorderProjects={reorderProjects}
+            onUpdateKeyProjectsDisplay={(value) =>
+              onUpdateResume({ ...resumeData, keyProjectsDisplay: value })
+            }
             onToggleProjectsPage={(separate) =>
               onChangeLayout({
                 ...layout,
