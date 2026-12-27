@@ -5,6 +5,8 @@ import {
   createEmptyResumeData,
   createInitialSectionStatuses,
   getDefaultLayoutForTemplate,
+  normalizeResumeData,
+  normalizeSectionStatuses,
   normalizeTemplateLayout,
   type CachedResumeRecord,
   type LLMSettings,
@@ -362,13 +364,14 @@ export default function App() {
     setUsedColumnHeuristic(false);
     setCreatedAt(record.createdAt);
     setBlocks(record.rawBlocks);
-    setResumeData(record.resumeData);
+    const hydratedResume = normalizeResumeData(record.resumeData);
+    setResumeData(hydratedResume);
     setEditedSections(record.editedSections || []);
-    setStatuses(record.sectionStatuses || createInitialSectionStatuses());
+    setStatuses(normalizeSectionStatuses(record.sectionStatuses));
     const tpl = record.selectedTemplate || 'classic';
     setSelectedTemplate(tpl);
     const normalizedLayout = normalizeTemplateLayout(tpl, record.templateLayout);
-    const freshGaps = detectMissingFields(record.resumeData, normalizedLayout);
+    const freshGaps = detectMissingFields(hydratedResume, normalizedLayout);
     setLayout(normalizedLayout);
     // Always re-check discrepancies fresh on reopen, even if skipped previously
     setSkippedQuestionIds([]);
@@ -403,12 +406,30 @@ export default function App() {
       }
     }
 
+    if (key === 'awards' && !text.trim() && !settings.mockMode) {
+      const awardHintRe =
+        /\b(award|awards|honor|honors|honour|honours|recognition|recognitions|accolade|commendation|appreciation|spot\s+award|star\s+of\s+the\s+month|employee\s+of\s+the\s+year|best\s+performer)\b/i;
+      const candidateBlocks = blocks
+        .filter((b) => b.sectionKey === 'certifications' || b.sectionKey === 'other')
+        .filter((b) => awardHintRe.test(b.heading) || awardHintRe.test(b.text));
+      if (candidateBlocks.length > 0) {
+        text = candidateBlocks
+          .map((b) => (b.heading ? `${b.heading}\n${b.text}` : b.text))
+          .join('\n\n');
+      } else {
+        const fullText = getFullSourceText();
+        if (awardHintRe.test(fullText)) {
+          text = fullText;
+        }
+      }
+    }
+
     const startedAt = Date.now();
     const startPerf = performance.now();
     setStatuses((prev) => ({
       ...prev,
       [key]: {
-        ...prev[key],
+        ...(prev[key] ?? createInitialSectionStatuses()[key]),
         status: 'running',
         attempts: 1,
         error: null,
@@ -704,17 +725,16 @@ export default function App() {
     setUsedColumnHeuristic(false);
     setCreatedAt(matchingDraft?.createdAt || record.publishedAt);
     setBlocks(structuredClone(record.rawBlocks || []));
-    setResumeData(structuredClone(record.resumeData));
+    const hydratedResume = normalizeResumeData(structuredClone(record.resumeData));
+    setResumeData(hydratedResume);
     setEditedSections(matchingDraft?.editedSections || []);
-    setStatuses(
-      matchingDraft?.sectionStatuses || createInitialSectionStatuses()
-    );
+    setStatuses(normalizeSectionStatuses(matchingDraft?.sectionStatuses));
     setSelectedTemplate(record.templateId);
     const normalizedLayout = normalizeTemplateLayout(
       record.templateId,
       record.templateLayout
     );
-    const freshGaps = detectMissingFields(record.resumeData, normalizedLayout);
+    const freshGaps = detectMissingFields(hydratedResume, normalizedLayout);
     setLayout(normalizedLayout);
     // Always re-check discrepancies fresh on reopen, even if skipped previously
     setSkippedQuestionIds([]);

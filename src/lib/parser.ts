@@ -266,7 +266,12 @@ const HEADING_PATTERNS: Array<{ key: SectionKey; regex: RegExp }> = [
   {
     key: 'certifications',
     regex:
-      /^(?:certifications|certificates|licenses|licenses\s*(?:&|and)\s*certifications|credentials|accreditations|training\s*(?:&|and)\s*certifications|courses\s*(?:&|and)\s*certifications|certifications\s*(?:&|and)\s*awards|awards\s*(?:&|and)\s*certifications|awards|honors|honours|honors\s*(?:&|and)\s*awards|honours\s*(?:&|and)\s*awards|awards\s*(?:&|and)\s*recognition|recognition|achievements\s*(?:&|and)\s*awards|awards\s*(?:&|and)\s*achievements)$/i,
+      /^(?:certifications|certificates|licenses|licenses\s*(?:&|and)\s*certifications|credentials|accreditations|training\s*(?:&|and)\s*certifications|courses\s*(?:&|and)\s*certifications|certifications\s*(?:&|and)\s*awards|awards\s*(?:&|and)\s*certifications)$/i,
+  },
+  {
+    key: 'awards',
+    regex:
+      /^(?:awards|awards\s*(?:&|and)\s*recognition|awards\s*(?:&|and)\s*recognitions|recognition|recognitions|honors|honours|honors\s*(?:&|and)\s*awards|honours\s*(?:&|and)\s*awards|honors\s*(?:&|and)\s*recognition|achievements\s*(?:&|and)\s*awards|awards\s*(?:&|and)\s*achievements|accolades|commendations)$/i,
   },
   {
     key: 'other',

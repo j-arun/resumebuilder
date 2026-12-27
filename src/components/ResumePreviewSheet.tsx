@@ -13,6 +13,7 @@ import {
   Mail,
   Pencil,
   Phone,
+  Trophy,
 } from 'lucide-react';
 import {
   SECTION_META,
@@ -49,6 +50,7 @@ const SECTION_ICONS: Record<SectionKey, typeof FileText> = {
   projects: FolderKanban,
   education: GraduationCap,
   certifications: Award,
+  awards: Trophy,
   other: Layers,
 };
 
@@ -108,6 +110,8 @@ function sectionHasData(resume: ResumeData, key: SectionKey): boolean {
       return resume.education.items.length > 0;
     case 'certifications':
       return resume.certifications.items.length > 0;
+    case 'awards':
+      return (resume.awards?.items?.length ?? 0) > 0;
     case 'other':
       return resume.other.items.length > 0;
     default:
@@ -386,6 +390,7 @@ export function ResumePreviewSheet({
       'education',
       'skills',
       'certifications',
+      'awards',
     ]);
     const usablePagePx = layout.pageSize === 'a4' ? 1024 : 960;
 
@@ -456,6 +461,7 @@ export function ResumePreviewSheet({
     resumeData.education,
     resumeData.skills,
     resumeData.certifications,
+    resumeData.awards,
   ]);
 
   const expBreakdown = isAnyExecVisual
@@ -563,6 +569,7 @@ export function ResumePreviewSheet({
               resumeData.experience.items.length > 0 ||
               hasKeyProjectsMetric ||
               resumeData.certifications.items.length > 0 ||
+              (resumeData.awards?.items?.length ?? 0) > 0 ||
               resumeData.skills.groups.length > 0) && (
               <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1.5 border-t border-slate-200/90 pt-2.5 text-[10.5px] text-slate-600 tabular-nums">
                 {expBreakdown && (
@@ -633,6 +640,14 @@ export function ResumePreviewSheet({
                     {resumeData.certifications.items.length === 1
                       ? 'certification'
                       : 'certifications'}
+                  </span>
+                )}
+                {(resumeData.awards?.items?.length ?? 0) > 0 && (
+                  <span>
+                    <strong className="font-semibold text-slate-900">
+                      {resumeData.awards.items.length}
+                    </strong>{' '}
+                    {resumeData.awards.items.length === 1 ? 'award' : 'awards'}
                   </span>
                 )}
                 {resumeData.skills.groups.length > 0 && (
@@ -1442,6 +1457,105 @@ export function ResumePreviewSheet({
       );
     }
 
+    if (key === 'awards') {
+      const awardItems = resumeData.awards?.items || [];
+      if (isAnyExecVisual && styles.credentialsStyle === 'split-grid') {
+        return (
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            {awardItems.map((award, i) => (
+              <div
+                key={i}
+                className="flex items-start gap-2.5 rounded-md border border-slate-200 bg-slate-50/55 p-3"
+              >
+                {styles.showIcons && (
+                  <Trophy
+                    className="mt-0.5 h-4 w-4 shrink-0"
+                    style={{ color: accent }}
+                  />
+                )}
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold text-slate-900">
+                    {award.title || 'Award'}
+                  </p>
+                  <p className="mt-0.5 text-[10px] text-slate-600 tabular-nums">
+                    {[award.issuer, award.date].filter(Boolean).join(' · ')}
+                  </p>
+                  {award.details && (
+                    <p className="mt-0.5 text-[10px] leading-snug text-slate-600">
+                      {award.details}
+                    </p>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        );
+      }
+
+      if (isAnyExecVisual && styles.credentialsStyle === 'rows') {
+        return (
+          <div className="space-y-1.5">
+            {awardItems.map((award, i) => (
+              <div
+                key={i}
+                className="flex items-start justify-between gap-3 rounded-md border border-slate-200 px-3 py-2 text-[11px]"
+              >
+                <div className="flex items-start gap-2 min-w-0">
+                  {styles.showIcons && (
+                    <Trophy
+                      className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                      style={{ color: accent }}
+                    />
+                  )}
+                  <div className="min-w-0">
+                    <span className="font-semibold text-slate-900">
+                      {award.title || 'Award'}
+                    </span>
+                    {award.issuer && (
+                      <span className="text-slate-500"> · {award.issuer}</span>
+                    )}
+                    {award.details && (
+                      <p className="mt-0.5 text-[10px] leading-snug text-slate-600">
+                        {award.details}
+                      </p>
+                    )}
+                  </div>
+                </div>
+                {award.date && (
+                  <span className="text-[10.5px] text-slate-500 tabular-nums shrink-0">
+                    {award.date}
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+        );
+      }
+
+      return (
+        <ul className="space-y-1.5 text-[11px] text-slate-700">
+          {awardItems.map((award, i) => (
+            <li key={i}>
+              <span className="font-medium text-slate-900">
+                {award.title || 'Award'}
+              </span>
+              {(award.issuer || award.date) && (
+                <span className="text-slate-600 tabular-nums">
+                  {' '}
+                  — {[award.issuer, award.date].filter(Boolean).join(', ')}
+                </span>
+              )}
+              {award.details && (
+                <span className="block text-[10.5px] text-slate-600">
+                  {award.details}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      );
+    }
+
     if (key === 'other') {
       return (
         <div className="space-y-2">
@@ -1963,8 +2077,17 @@ export function ResumePreviewSheet({
               ...(resumeData.certifications.items.length > 0
                 ? [
                     {
-                      label: 'Certs & Awards',
+                      label: 'Certifications',
                       value: String(resumeData.certifications.items.length),
+                      editable: false,
+                    },
+                  ]
+                : []),
+              ...((resumeData.awards?.items?.length ?? 0) > 0
+                ? [
+                    {
+                      label: 'Awards',
+                      value: String(resumeData.awards.items.length),
                       editable: false,
                     },
                   ]
@@ -1973,7 +2096,11 @@ export function ResumePreviewSheet({
             return (
               <div
                 className={`grid ${
-                  bannerMetrics.length === 4 ? 'grid-cols-4' : 'grid-cols-3'
+                  bannerMetrics.length >= 5
+                    ? 'grid-cols-5'
+                    : bannerMetrics.length === 4
+                      ? 'grid-cols-4'
+                      : 'grid-cols-3'
                 } border-b divide-x`}
                 style={{
                   backgroundColor: accentGroup.tintBg,

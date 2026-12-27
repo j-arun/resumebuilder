@@ -184,8 +184,8 @@ Required JSON schema:
     }
   ]
 }`,
-  certifications: `Extract ALL certifications, licenses, courses, awards, honors, and recognitions exactly as written.
-- For awards/honors/recognitions, put the award title in "name", the awarding organization/company (if stated) in "issuer", the year/date (if stated) in "date", and any ID/category note in "credentialId" (else null).
+  certifications: `Extract ONLY formal certifications, licenses, accreditations, and professional courses/credentials exactly as written (for example PMP, AWS Certified, CKA, Scrum Master, Azure, ITIL).
+- STRICT SEPARATION: Do NOT put awards, honors, Spot Awards, Star of the Month, Employee of the Year, appreciation, commendations, or recognitions here — those belong strictly in the separate "awards" section.
 Required JSON schema:
 {
   "items": [
@@ -194,6 +194,20 @@ Required JSON schema:
       "issuer": string | null,
       "date": string | null,
       "credentialId": string | null
+    }
+  ]
+}`,
+  awards: `Extract ONLY awards, honors, recognitions, accolades, and commendations exactly as written (for example Employee of the Year, Excellence Award, Spot Award, Star of the Month, Client Appreciation, Best Performer, Hackathon Winner, Dean's List).
+- STRICT SEPARATION: Do NOT put formal certifications, licenses, accreditations, or training courses here — those belong strictly in the separate "certifications" section.
+- Put the award or recognition name in "title", the granting organization/company/client in "issuer" (else null), the year/date in "date" (else null), and any short context/citation in "details" (else null).
+Required JSON schema:
+{
+  "items": [
+    {
+      "title": string | null,
+      "issuer": string | null,
+      "date": string | null,
+      "details": string | null
     }
   ]
 }`,
@@ -214,6 +228,8 @@ const COMPACT_EXAMPLES: Partial<Record<SectionKey, string>> = {
 {"groups":[{"category":"Languages","items":["Java","SQL"]},{"category":"Cloud & Tools","items":["AWS","Docker"]}]}`,
   projects: `Example format (do NOT copy these values — extract only from <resume_data>, keeping timeline order most recent first):
 {"items":[{"name":"Exact Project Title","domain":"Banking","role":"Lead Architect","dates":"2022 – 2024","techStack":["Java","AWS"],"responsibilities":["Led end-to-end platform migration"],"outcomes":["Reduced latency by 30%"]}]}`,
+  awards: `Example format (do NOT copy these values — extract ONLY awards/honors/recognitions, never certifications):
+{"items":[{"title":"Delivery Excellence Award","issuer":"Acme Corp","date":"2023","details":"Recognized for zero-defect enterprise rollout"}]}`,
   summary: `Checklist: Keep ALL key roles, years, domains, and technologies mentioned in <resume_data>. Do NOT return just one short sentence if the source text contains a full paragraph.`,
 };
 

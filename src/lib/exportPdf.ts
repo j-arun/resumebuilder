@@ -160,6 +160,17 @@ function drawPdfIcon(
     doc.line(px(7.2), py(21.5), px(12), py(18.8));
     doc.line(px(12), py(18.8), px(16.8), py(21.5));
     doc.line(px(16.8), py(21.5), px(15), py(13.2));
+  } else if (key === 'awards') {
+    // Lucide Trophy: cup body + stem + base + side handles
+    doc.roundedRect(px(7), py(3.5), (10 / 24) * size, (10 / 24) * size, (2.2 / 24) * size, (2.2 / 24) * size, 'S');
+    doc.line(px(7), py(5.5), px(4), py(5.5));
+    doc.line(px(4), py(5.5), px(4.5), py(9.5));
+    doc.line(px(4.5), py(9.5), px(7), py(10.5));
+    doc.line(px(17), py(5.5), px(20), py(5.5));
+    doc.line(px(20), py(5.5), px(19.5), py(9.5));
+    doc.line(px(19.5), py(9.5), px(17), py(10.5));
+    doc.line(px(12), py(13.5), px(12), py(19.5));
+    doc.line(px(8), py(20.5), px(16), py(20.5));
   } else if (key === 'other') {
     // Lucide Layers: three stacked chevrons
     const s = size / 24;
@@ -253,6 +264,8 @@ function hasSectionContent(resume: ResumeData, key: SectionKey): boolean {
       return resume.education.items.length > 0;
     case 'certifications':
       return resume.certifications.items.length > 0;
+    case 'awards':
+      return (resume.awards?.items?.length ?? 0) > 0;
     case 'other':
       return resume.other.items.length > 0;
     default:
@@ -525,6 +538,7 @@ export function exportResumeToPdf(
           resume.experience.items.length > 0 ||
           hasKeyProjectsMetric ||
           resume.certifications.items.length > 0 ||
+          (resume.awards?.items?.length ?? 0) > 0 ||
           resume.skills.groups.length > 0;
         const boxH =
           innerPad * 2 +
@@ -575,6 +589,12 @@ export function exportResumeToPdf(
                 resume.certifications.items.length === 1
                   ? 'certification'
                   : 'certifications'
+              }`
+            );
+          if ((resume.awards?.items?.length ?? 0) > 0)
+            facts.push(
+              `${resume.awards.items.length} ${
+                resume.awards.items.length === 1 ? 'award' : 'awards'
               }`
             );
           if (resume.skills.groups.length > 0)
@@ -2053,6 +2073,180 @@ export function exportResumeToPdf(
       return y + sectionGap * 1.05;
     }
 
+    // AWARDS & RECOGNITION
+    if (key === 'awards') {
+      const awardItems = resume.awards?.items || [];
+      const isSplitGrid = execStyles?.credentialsStyle === 'split-grid';
+      const isRows = execStyles?.credentialsStyle === 'rows';
+
+      if (isSplitGrid) {
+        const colGap = 10;
+        const cardW = (width - colGap) / 2;
+        const pad = 9;
+        for (let i = 0; i < awardItems.length; i += 2) {
+          const pair = awardItems.slice(i, i + 2);
+          const measured = pair.map((award) => {
+            const innerW = cardW - pad * 2 - (showIcons ? 14 : 4);
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(8.5 * fontScale);
+            const titleLines = doc.splitTextToSize(
+              award.title || 'Award',
+              innerW
+            ) as string[];
+            const sub = [award.issuer, award.date].filter(Boolean).join(' · ');
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(7.8 * fontScale);
+            const subLines = sub
+              ? (doc.splitTextToSize(sub, innerW) as string[])
+              : [];
+            const detailLines = award.details
+              ? (doc.splitTextToSize(award.details, innerW) as string[])
+              : [];
+            const h =
+              pad * 2 +
+              titleLines.length * 10.2 +
+              subLines.length * 9.5 +
+              detailLines.length * 9.5 +
+              2;
+            return { titleLines, subLines, detailLines, h };
+          });
+          const rowH = Math.max(...measured.map((m) => m.h), 32);
+          y = ensureSpace(y, rowH + 8);
+          const rowTop = y - 6;
+
+          pair.forEach((_, idx) => {
+            const cx = x + idx * (cardW + colGap);
+            const m = measured[idx];
+            doc.setFillColor(tr, tg, tb);
+            doc.setDrawColor(br, bg, bb);
+            doc.setLineWidth(0.6);
+            doc.roundedRect(cx, rowTop, cardW, rowH, 2.5, 2.5, 'FD');
+            doc.setFillColor(
+              accentGroup.isMonochrome ? ar : sr,
+              accentGroup.isMonochrome ? ag : sg,
+              accentGroup.isMonochrome ? ab : sb
+            );
+            doc.rect(cx, rowTop + 0.5, 2.4, rowH - 1, 'F');
+
+            let ty = rowTop + pad + 6;
+            const padLeft = showIcons ? pad + 13 : pad + 3;
+            if (showIcons) {
+              drawPdfIcon(doc, 'awards', cx + pad + 2, ty - 6.4, 8.2, iconRgb);
+            }
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(8.5 * fontScale);
+            doc.setTextColor(15, 23, 42);
+            for (const nl of m.titleLines) {
+              doc.text(nl, cx + padLeft, ty);
+              ty += 10.2;
+            }
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(7.8 * fontScale);
+            doc.setTextColor(71, 85, 105);
+            for (const sl of m.subLines) {
+              doc.text(sl, cx + padLeft, ty);
+              ty += 9.5;
+            }
+            doc.setTextColor(71, 85, 105);
+            for (const dl of m.detailLines) {
+              doc.text(dl, cx + padLeft, ty);
+              ty += 9.5;
+            }
+          });
+          y = rowTop + rowH + 8;
+        }
+        return y + sectionGap * 1.05;
+      }
+
+      for (const award of awardItems) {
+        if (isRows) {
+          const rightLabel = award.date || '';
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(8 * fontScale);
+          const rightW = rightLabel ? doc.getTextWidth(rightLabel) + 12 : 0;
+          const textX = showIcons ? x + 20 : x + 10;
+          const availW = Math.max(80, width - (textX - x) - rightW - 10);
+          const mainLabel = [award.title || 'Award', award.issuer]
+            .filter(Boolean)
+            .join(' · ');
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(8.6 * fontScale);
+          const mainLines = doc.splitTextToSize(mainLabel, availW) as string[];
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(7.8 * fontScale);
+          const detailLines = award.details
+            ? (doc.splitTextToSize(award.details, availW) as string[])
+            : [];
+          const rowH = Math.max(
+            22,
+            10 + mainLines.length * 10 + detailLines.length * 9.5
+          );
+          y = ensureSpace(y, rowH + 5);
+          const rowTop = y - 6;
+          doc.setFillColor(255, 255, 255);
+          doc.setDrawColor(br, bg, bb);
+          doc.setLineWidth(0.6);
+          doc.roundedRect(x, rowTop, width, rowH, 2.5, 2.5, 'FD');
+          doc.setFillColor(
+            accentGroup.isMonochrome ? ar : sr,
+            accentGroup.isMonochrome ? ag : sg,
+            accentGroup.isMonochrome ? ab : sb
+          );
+          doc.rect(x, rowTop + 0.5, 2.2, rowH - 1, 'F');
+
+          if (showIcons) {
+            drawPdfIcon(doc, 'awards', x + 9, rowTop + 7.2, 8.0, iconRgb);
+          }
+          let ty = rowTop + 13.5;
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(8.6 * fontScale);
+          doc.setTextColor(15, 23, 42);
+          for (const ml of mainLines) {
+            doc.text(ml, textX, ty);
+            ty += 10;
+          }
+          if (detailLines.length > 0) {
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(7.8 * fontScale);
+            doc.setTextColor(71, 85, 105);
+            for (const dl of detailLines) {
+              doc.text(dl, textX, ty);
+              ty += 9.5;
+            }
+          }
+          if (rightLabel) {
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(8 * fontScale);
+            doc.setTextColor(100, 116, 139);
+            doc.text(rightLabel, x + width - 10, rowTop + 13.5, {
+              align: 'right',
+            });
+          }
+          y = rowTop + rowH + 6;
+          continue;
+        }
+
+        y = ensureSpace(y, lineGap * 1.4);
+        const mainText = [award.title, award.issuer, award.date]
+          .filter(Boolean)
+          .join(' — ');
+        y = drawWrapped(
+          award.details ? `${mainText} (${award.details})` : mainText,
+          x,
+          y,
+          width,
+          (headingStyle === 'sidebar' ? 8.3 : 8.9) * fontScale,
+          [51, 65, 85],
+          baseFont,
+          'normal',
+          lineGap * 0.9,
+          ensureSpace
+        );
+        y += 3;
+      }
+      return y + sectionGap * 1.05;
+    }
+
     // OTHER
     if (key === 'other') {
       for (const group of resume.other.items) {
@@ -2089,6 +2283,7 @@ export function exportResumeToPdf(
     'education',
     'skills',
     'certifications',
+    'awards',
   ]);
 
   const estimateSkillsHeight = (
@@ -2458,9 +2653,12 @@ export function exportResumeToPdf(
       ];
       if (resume.certifications.items.length > 0) {
         metrics.push([
-          'CERTS & AWARDS',
+          'CERTIFICATIONS',
           String(resume.certifications.items.length),
         ]);
+      }
+      if ((resume.awards?.items?.length ?? 0) > 0) {
+        metrics.push(['AWARDS', String(resume.awards.items.length)]);
       }
       const cellW = contentW / metrics.length;
       metrics.forEach(([label, val], idx) => {

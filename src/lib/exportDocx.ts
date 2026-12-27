@@ -74,6 +74,8 @@ function hasContent(resume: ResumeData, key: SectionKey): boolean {
       return resume.education.items.length > 0;
     case 'certifications':
       return resume.certifications.items.length > 0;
+    case 'awards':
+      return (resume.awards?.items?.length ?? 0) > 0;
     case 'other':
       return resume.other.items.length > 0;
     default:
@@ -179,6 +181,12 @@ function buildSectionBlocks(
             resume.certifications.items.length === 1
               ? 'certification'
               : 'certifications'
+          }`
+        );
+      if ((resume.awards?.items?.length ?? 0) > 0)
+        facts.push(
+          `${resume.awards.items.length} ${
+            resume.awards.items.length === 1 ? 'award' : 'awards'
           }`
         );
       if (resume.skills.groups.length > 0)
@@ -1108,6 +1116,112 @@ function buildSectionBlocks(
     return blocks;
   }
 
+  // AWARDS & RECOGNITION
+  if (key === 'awards') {
+    const awardItems = resume.awards?.items || [];
+    if (execStyles?.credentialsStyle === 'split-grid') {
+      const rows: TableRow[] = [];
+      for (let i = 0; i < awardItems.length; i += 2) {
+        const pair = awardItems.slice(i, i + 2);
+        const cells = pair.map((award) => {
+          const sub = [award.issuer, award.date].filter(Boolean).join(' · ');
+          return new TableCell({
+            width: { size: 49, type: WidthType.PERCENTAGE },
+            shading: { type: ShadingType.CLEAR, color: 'auto', fill: tintBg },
+            margins: { top: 85, bottom: 85, left: 130, right: 120 },
+            borders: {
+              top: { style: BorderStyle.SINGLE, size: 4, color: softBorder },
+              bottom: { style: BorderStyle.SINGLE, size: 4, color: softBorder },
+              right: { style: BorderStyle.SINGLE, size: 4, color: softBorder },
+              left: { style: BorderStyle.SINGLE, size: 14, color: secondary },
+            },
+            children: [
+              new Paragraph({
+                spacing: { after: sub || award.details ? 20 : 0 },
+                children: [
+                  new TextRun({
+                    text: award.title || 'Award',
+                    bold: true,
+                    font,
+                    size: 18,
+                    color: '0F172A',
+                  }),
+                ],
+              }),
+              ...(sub
+                ? [
+                    new Paragraph({
+                      spacing: { after: award.details ? 16 : 0 },
+                      children: [
+                        new TextRun({ text: sub, font, size: 17, color: '475569' }),
+                      ],
+                    }),
+                  ]
+                : []),
+              ...(award.details
+                ? [
+                    new Paragraph({
+                      children: [
+                        new TextRun({
+                          text: award.details,
+                          font,
+                          size: 16,
+                          color: '475569',
+                        }),
+                      ],
+                    }),
+                  ]
+                : []),
+            ],
+          });
+        });
+        rows.push(
+          new TableRow({
+            children: [
+              cells[0],
+              new TableCell({
+                width: { size: 2, type: WidthType.PERCENTAGE },
+                borders: NO_BORDERS,
+                children: [new Paragraph({ text: '' })],
+              }),
+              cells[1] ??
+                new TableCell({
+                  width: { size: 49, type: WidthType.PERCENTAGE },
+                  borders: NO_BORDERS,
+                  children: [new Paragraph({ text: '' })],
+                }),
+            ],
+          })
+        );
+      }
+      blocks.push(
+        new Table({
+          width: { size: 100, type: WidthType.PERCENTAGE },
+          borders: NO_BORDERS,
+          rows,
+        }),
+        makeSpacer(120)
+      );
+      return blocks;
+    }
+
+    for (const award of awardItems) {
+      const line = [award.title, award.issuer, award.date].filter(Boolean).join(' — ');
+      const fullLine = award.details ? `${line} (${award.details})` : line;
+      blocks.push(
+        new Paragraph({
+          bullet: { level: 0 },
+          spacing: { after: 40 },
+          children: [
+            new TextRun({ text: fullLine, font, size: 19, color: '334155' }),
+          ],
+        })
+      );
+    }
+    blocks.push(makeSpacer(120));
+    return blocks;
+  }
+
   // OTHER
   if (key === 'other') {
     for (const group of resume.other.items) {
@@ -1146,6 +1260,7 @@ const TRAILING_AFTER_PROJECTS_DOCX = new Set<SectionKey>([
   'education',
   'skills',
   'certifications',
+  'awards',
 ]);
 
 function estimateSingleProjectCardPts(
@@ -1488,8 +1603,14 @@ export async function exportResumeToDocx(
       ];
       if (resume.certifications.items.length > 0) {
         stripItems.push({
-          label: 'CERTS & AWARDS',
+          label: 'CERTIFICATIONS',
           value: String(resume.certifications.items.length),
+        });
+      }
+      if ((resume.awards?.items?.length ?? 0) > 0) {
+        stripItems.push({
+          label: 'AWARDS',
+          value: String(resume.awards.items.length),
         });
       }
       const pctW = Math.floor(100 / stripItems.length);

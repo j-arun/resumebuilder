@@ -11,6 +11,7 @@ import {
 import {
   SECTION_META,
   SECTION_ORDER,
+  createInitialSectionStatuses,
   type RawSectionBlock,
   type SectionKey,
   type SectionProcessState,
@@ -47,9 +48,11 @@ export function Step3Process({
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   const processSections = SECTION_ORDER.filter((k) => k !== 'other');
-  const hasActiveSection = processSections.some(
-    (k) => statuses[k].status === 'running' || statuses[k].status === 'retrying'
-  );
+  const fallbackStatus = createInitialSectionStatuses();
+  const hasActiveSection = processSections.some((k) => {
+    const st = statuses[k] ?? fallbackStatus[k];
+    return st.status === 'running' || st.status === 'retrying';
+  });
 
   useEffect(() => {
     if (!hasActiveSection) return;
@@ -77,15 +80,15 @@ export function Step3Process({
   };
 
   const totalElapsedMs = processSections.reduce((sum, key) => {
-    const d = getSectionDurationMs(statuses[key]);
+    const d = getSectionDurationMs(statuses[key] ?? fallbackStatus[key]);
     return d !== null ? sum + d : sum;
   }, 0);
 
   const doneCount = processSections.filter(
-    (k) => statuses[k].status === 'done'
+    (k) => (statuses[k] ?? fallbackStatus[k]).status === 'done'
   ).length;
   const errorCount = processSections.filter(
-    (k) => statuses[k].status === 'error'
+    (k) => (statuses[k] ?? fallbackStatus[k]).status === 'error'
   ).length;
   const progressPct = Math.round((doneCount / processSections.length) * 100);
 
@@ -205,7 +208,7 @@ export function Step3Process({
       {/* Per-section queue table */}
       <div className="mt-5 overflow-hidden rounded-lg border border-slate-200 bg-white divide-y divide-slate-100">
         {processSections.map((key) => {
-          const state = statuses[key];
+          const state = statuses[key] ?? fallbackStatus[key];
           const sourceText = combineBlocksForSection(blocks, key);
           const charCount = sourceText.length;
           const elapsedMs = getSectionDurationMs(state);
@@ -287,7 +290,7 @@ export function Step3Process({
       </div>
 
       <p className="mt-3 text-xs text-slate-500">
-        Certifications &amp; Awards are scanned automatically. Only Other is skipped here to save processing time — add or edit it directly in Step 4 if needed.
+        Certifications and Awards &amp; Recognition are scanned separately and automatically. Only Other is skipped here to save processing time — add or edit it directly in Step 4 if needed.
       </p>
     </div>
   );

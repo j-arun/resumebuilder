@@ -122,7 +122,7 @@ function sectionsDiffer(
   section: CopyableSection
 ): boolean {
   if (!a || !b) return false;
-  return JSON.stringify(a[section]) !== JSON.stringify(b[section]);
+  return JSON.stringify(a[section] ?? null) !== JSON.stringify(b[section] ?? null);
 }
 
 function countMetrics(data: ResumeData | null) {
@@ -135,6 +135,7 @@ function countMetrics(data: ResumeData | null) {
       projectCount: 0,
       educationCount: 0,
       certCount: 0,
+      awardsCount: 0,
     };
   }
   const summaryWords = data.summary.text
@@ -156,6 +157,7 @@ function countMetrics(data: ResumeData | null) {
     projectCount: data.projects.items.length,
     educationCount: data.education.items.length,
     certCount: data.certifications.items.length,
+    awardsCount: data.awards?.items?.length ?? 0,
   };
 }
 
@@ -725,6 +727,36 @@ function ProfileColumn({
                 )}
               </ul>
             </div>
+
+            <div className="space-y-1.5 border-t border-slate-100 pt-2.5">
+              <SectionActionBar
+                side={side}
+                label={`Awards & Recognition (${metrics.awardsCount})`}
+                isDifferent={sectionsDiffer(
+                  latest.data,
+                  otherLatest.data,
+                  'awards'
+                )}
+                showDiffBadge={showDiffBadge}
+                canCopy={canCopy}
+                busy={busyKey !== null}
+                copyLabel="Copy"
+                disabledTitle={disabledTitle}
+                tooltip={`Overwrite Awards & Recognition data in ${otherDef.label}`}
+                onCopy={() =>
+                  onCopySection(profileId, otherProfileId, 'awards')
+                }
+              />
+              <ul className="space-y-0.5 text-[11px] text-slate-700">
+                {(latest.data.awards?.items || []).length === 0 ? (
+                  <li className="text-slate-400">—</li>
+                ) : (
+                  (latest.data.awards?.items || []).map((award, i) => (
+                    <li key={i}>{award.title || '—'}</li>
+                  ))
+                )}
+              </ul>
+            </div>
           </section>
         </div>
       )}
@@ -740,6 +772,7 @@ const SECTION_LABELS: Record<CopyableSection, string> = {
   projects: 'Projects',
   education: 'Education',
   certifications: 'Certifications',
+  awards: 'Awards & Recognition',
 };
 
 export function CompareProfilesModal({
@@ -819,6 +852,10 @@ export function CompareProfilesModal({
           nextResumeData.education = structuredClone(sourceData.education);
         } else if (section === 'certifications') {
           nextResumeData.certifications = structuredClone(sourceData.certifications);
+        } else if (section === 'awards') {
+          nextResumeData.awards = structuredClone(
+            sourceData.awards ?? { items: [] }
+          );
         }
 
         const result = await copyResumeDataToProfile(

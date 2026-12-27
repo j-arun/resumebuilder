@@ -1168,6 +1168,101 @@ export function Step4Review({
                 </div>
               )}
 
+              {activeSection === 'awards' && (
+                <div className="space-y-3">
+                  {(resumeData.awards?.items || []).map((award, idx) => (
+                    <div
+                      key={idx}
+                      className="rounded-md border border-slate-200 p-3 space-y-2"
+                    >
+                      <div className="flex justify-between items-center">
+                        <span className="text-[11px] font-semibold text-slate-500 tabular-nums">
+                          Award / Recognition #{idx + 1}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            patch((d) => {
+                              d.awards.items.splice(idx, 1);
+                            })
+                          }
+                          className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-700"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        <input
+                          type="text"
+                          value={award.title ?? ''}
+                          placeholder="Award or recognition title"
+                          onChange={(e) =>
+                            patch((d) => {
+                              d.awards.items[idx].title =
+                                e.target.value || null;
+                            })
+                          }
+                          className="rounded border border-slate-200 px-2.5 py-1.5 text-xs text-slate-900 sm:col-span-2 focus:border-slate-900 focus:outline-none"
+                        />
+                        <input
+                          type="text"
+                          value={award.issuer ?? ''}
+                          placeholder="Organization / Client / Issuer"
+                          onChange={(e) =>
+                            patch((d) => {
+                              d.awards.items[idx].issuer =
+                                e.target.value || null;
+                            })
+                          }
+                          className="rounded border border-slate-200 px-2.5 py-1.5 text-xs text-slate-900 focus:border-slate-900 focus:outline-none"
+                        />
+                        <input
+                          type="text"
+                          value={award.date ?? ''}
+                          placeholder="Year / Date"
+                          onChange={(e) =>
+                            patch((d) => {
+                              d.awards.items[idx].date = e.target.value || null;
+                            })
+                          }
+                          className="rounded border border-slate-200 px-2.5 py-1.5 text-xs text-slate-900 focus:border-slate-900 focus:outline-none"
+                        />
+                        <input
+                          type="text"
+                          value={award.details ?? ''}
+                          placeholder="Short citation / context (optional)"
+                          onChange={(e) =>
+                            patch((d) => {
+                              d.awards.items[idx].details =
+                                e.target.value || null;
+                            })
+                          }
+                          className="rounded border border-slate-200 px-2.5 py-1.5 text-xs text-slate-900 sm:col-span-2 focus:border-slate-900 focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      patch((d) => {
+                        if (!d.awards) d.awards = { items: [] };
+                        d.awards.items.push({
+                          title: null,
+                          issuer: null,
+                          date: null,
+                          details: null,
+                        });
+                      })
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>Add award / recognition</span>
+                  </button>
+                </div>
+              )}
+
               {activeSection === 'other' && (
                 <div className="space-y-3">
                   {resumeData.other.items.map((item, idx) => (

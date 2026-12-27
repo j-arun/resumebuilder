@@ -2,6 +2,7 @@ import {
   createEmptyResumeData,
   createInitialSectionStatuses,
   getDefaultLayoutForTemplate,
+  normalizeSectionStatuses,
   normalizeTemplateLayout,
   type CachedResumeRecord,
   type RawSectionBlock,
@@ -130,6 +131,9 @@ export async function parseLoadedResumeJson(
         ? rawResume.certifications.items
         : [],
     },
+    awards: {
+      items: Array.isArray(rawResume.awards?.items) ? rawResume.awards.items : [],
+    },
     other: {
       items: Array.isArray(rawResume.other?.items) ? rawResume.other.items : [],
     },
@@ -188,10 +192,9 @@ export async function parseLoadedResumeJson(
       hasEnvelope && Array.isArray(parsed.editedSections)
         ? parsed.editedSections
         : [],
-    sectionStatuses:
-      hasEnvelope && parsed.sectionStatuses
-        ? parsed.sectionStatuses
-        : createInitialSectionStatuses(),
+    sectionStatuses: normalizeSectionStatuses(
+      hasEnvelope ? parsed.sectionStatuses : null
+    ),
     selectedTemplate,
     templateLayout,
     skippedQuestionIds: [],

@@ -203,6 +203,22 @@ export const MOCK_RESUME_DATA: ResumeData = {
       },
     ],
   },
+  awards: {
+    items: [
+      {
+        title: 'Engineering Excellence Award',
+        issuer: 'Northstar FinTech',
+        date: '2024',
+        details: 'Recognized for leading zero-downtime cloud migration across 14 regions',
+      },
+      {
+        title: 'Delivery Star of the Quarter',
+        issuer: 'CloudScale Systems',
+        date: '2022',
+        details: null,
+      },
+    ],
+  },
   other: {
     items: [
       {

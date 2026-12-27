@@ -8,6 +8,7 @@ export type SectionKey =
   | 'projects'
   | 'education'
   | 'certifications'
+  | 'awards'
   | 'other';
 
 export const SECTION_ORDER: SectionKey[] = [
@@ -18,6 +19,7 @@ export const SECTION_ORDER: SectionKey[] = [
   'projects',
   'education',
   'certifications',
+  'awards',
   'other',
 ];
 
@@ -56,9 +58,14 @@ export const SECTION_META: Record<
     description: 'Degrees, institutions, dates, locations, and honors',
   },
   certifications: {
-    label: 'Certifications & Awards',
-    shortLabel: 'Certs & Awards',
-    description: 'Credentials, licenses, issuers, dates, awards, and honors',
+    label: 'Certifications',
+    shortLabel: 'Certifications',
+    description: 'Formal certifications, licenses, issuers, dates, and credential IDs',
+  },
+  awards: {
+    label: 'Awards & Recognition',
+    shortLabel: 'Awards',
+    description: 'Awards, honors, commendations, issuers, dates, and details',
   },
   other: {
     label: 'Other',
@@ -161,6 +168,17 @@ export const CertificationsSchema = z.object({
   items: z.array(CertificationItemSchema).default([]),
 });
 
+export const AwardItemSchema = z.object({
+  title: nullableStr,
+  issuer: nullableStr,
+  date: nullableStr,
+  details: nullableStr,
+});
+
+export const AwardsSchema = z.object({
+  items: z.array(AwardItemSchema).default([]),
+});
+
 export const OtherItemSchema = z.object({
   title: nullableStr,
   items: strList,
@@ -178,6 +196,7 @@ export const SECTION_SCHEMAS: Record<SectionKey, z.ZodTypeAny> = {
   projects: ProjectsSchema,
   education: EducationSchema,
   certifications: CertificationsSchema,
+  awards: AwardsSchema,
   other: OtherSchema,
 };
 
@@ -194,6 +213,8 @@ export type EducationItem = z.output<typeof EducationItemSchema>;
 export type EducationData = z.output<typeof EducationSchema>;
 export type CertificationItem = z.output<typeof CertificationItemSchema>;
 export type CertificationsData = z.output<typeof CertificationsSchema>;
+export type AwardItem = z.output<typeof AwardItemSchema>;
+export type AwardsData = z.output<typeof AwardsSchema>;
 export type OtherItem = z.output<typeof OtherItemSchema>;
 export type OtherData = z.output<typeof OtherSchema>;
 
@@ -213,6 +234,7 @@ export interface ResumeData {
   projects: ProjectsData;
   education: EducationData;
   certifications: CertificationsData;
+  awards: AwardsData;
   other: OtherData;
   photoDataUrl?: string | null;
   skillYears?: SkillExperienceEntry[];
@@ -245,8 +267,63 @@ export function createEmptyResumeData(): ResumeData {
     projects: { items: [] },
     education: { items: [] },
     certifications: { items: [] },
+    awards: { items: [] },
     other: { items: [] },
   };
+}
+
+/**
+ * Safely hydrates older saved resumes (from IndexedDB or imported JSON)
+ * that predate newer sections such as `awards`.
+ */
+export function normalizeResumeData(
+  raw: Partial<ResumeData> | ResumeData
+): ResumeData {
+  const empty = createEmptyResumeData();
+  return {
+    ...empty,
+    ...raw,
+    contact: { ...empty.contact, ...(raw.contact ?? {}) },
+    summary: { ...empty.summary, ...(raw.summary ?? {}) },
+    skills: {
+      groups: Array.isArray(raw.skills?.groups) ? raw.skills.groups : [],
+    },
+    experience: {
+      items: Array.isArray(raw.experience?.items) ? raw.experience.items : [],
+    },
+    projects: {
+      items: Array.isArray(raw.projects?.items)
+        ? raw.projects.items.map((p) => ({ ...p, dates: p?.dates ?? null }))
+        : [],
+    },
+    education: {
+      items: Array.isArray(raw.education?.items) ? raw.education.items : [],
+    },
+    certifications: {
+      items: Array.isArray(raw.certifications?.items)
+        ? raw.certifications.items
+        : [],
+    },
+    awards: {
+      items: Array.isArray(raw.awards?.items) ? raw.awards.items : [],
+    },
+    other: {
+      items: Array.isArray(raw.other?.items) ? raw.other.items : [],
+    },
+  };
+}
+
+export function normalizeSectionStatuses(
+  raw?: Partial<Record<SectionKey, SectionProcessState>> | null
+): Record<SectionKey, SectionProcessState> {
+  const base = createInitialSectionStatuses();
+  if (!raw) return base;
+  for (const key of SECTION_ORDER) {
+    if (raw[key]) {
+      base[key] = { ...base[key], ...raw[key] };
+    }
+  }
+  return base;
 }
 
 export interface RawSectionBlock {
@@ -318,6 +395,7 @@ export const BODY_SECTIONS: SectionKey[] = [
   'projects',
   'education',
   'certifications',
+  'awards',
   'other',
 ];
 
@@ -337,6 +415,7 @@ export const TEMPLATE_DEFINITIONS: TemplateDefinition[] = [
       'education',
       'skills',
       'certifications',
+      'awards',
     ],
     defaultSidebarOrder: [],
   },
@@ -349,7 +428,7 @@ export const TEMPLATE_DEFINITIONS: TemplateDefinition[] = [
     supportsPhotoAndCharts: false,
     defaultAccent: '#1e3a8a',
     defaultMainOrder: ['summary', 'experience', 'projects'],
-    defaultSidebarOrder: ['skills', 'education', 'certifications'],
+    defaultSidebarOrder: ['skills', 'education', 'certifications', 'awards'],
   },
   {
     id: 'executive',
@@ -365,6 +444,7 @@ export const TEMPLATE_DEFINITIONS: TemplateDefinition[] = [
       'projects',
       'education',
       'certifications',
+      'awards',
       'skills',
     ],
     defaultSidebarOrder: [],
@@ -384,6 +464,7 @@ export const TEMPLATE_DEFINITIONS: TemplateDefinition[] = [
       'experience',
       'education',
       'certifications',
+      'awards',
     ],
     defaultSidebarOrder: [],
   },
@@ -402,6 +483,7 @@ export const TEMPLATE_DEFINITIONS: TemplateDefinition[] = [
       'projects',
       'education',
       'certifications',
+      'awards',
     ],
     defaultSidebarOrder: [],
   },
@@ -420,6 +502,7 @@ export const TEMPLATE_DEFINITIONS: TemplateDefinition[] = [
       'skills',
       'education',
       'certifications',
+      'awards',
     ],
     defaultSidebarOrder: [],
   },
@@ -437,6 +520,7 @@ export const TEMPLATE_DEFINITIONS: TemplateDefinition[] = [
       'projects',
       'education',
       'certifications',
+      'awards',
       'skills',
     ],
     defaultSidebarOrder: [],
@@ -455,6 +539,7 @@ export const TEMPLATE_DEFINITIONS: TemplateDefinition[] = [
       'projects',
       'education',
       'certifications',
+      'awards',
       'skills',
     ],
     defaultSidebarOrder: [],
@@ -620,8 +705,28 @@ export function normalizeTemplateLayout(
   layout?: TemplateLayout | null
 ): TemplateLayout {
   if (!layout) return getDefaultLayoutForTemplate(templateId);
+  const ensureAwardsInOrder = (base: TemplateLayout): TemplateLayout => {
+    const hasAwards =
+      base.mainOrder.includes('awards') ||
+      base.sidebarOrder.includes('awards') ||
+      (base.hiddenSections || []).includes('awards');
+    if (hasAwards) return base;
+    const mainOrder = [...base.mainOrder];
+    const sidebarOrder = [...base.sidebarOrder];
+    const certMainIdx = mainOrder.indexOf('certifications');
+    const certSideIdx = sidebarOrder.indexOf('certifications');
+    if (certMainIdx >= 0) {
+      mainOrder.splice(certMainIdx + 1, 0, 'awards');
+    } else if (certSideIdx >= 0) {
+      sidebarOrder.splice(certSideIdx + 1, 0, 'awards');
+    } else {
+      mainOrder.push('awards');
+    }
+    return { ...base, mainOrder, sidebarOrder };
+  };
+
   if ((layout.layoutVersion ?? 1) >= 2) {
-    return layout;
+    return ensureAwardsInOrder(layout);
   }
   const mainOrder = layout.mainOrder.filter((k) => k !== 'other');
   const sidebarOrder = layout.sidebarOrder.filter((k) => k !== 'other');
@@ -636,14 +741,14 @@ export function normalizeTemplateLayout(
       mainOrder.push('projects');
     }
   }
-  return {
+  return ensureAwardsInOrder({
     ...layout,
     mainOrder,
     sidebarOrder,
     hiddenSections: Array.from(hiddenSet),
     separateProjectsPage: false,
     layoutVersion: 2,
-  };
+  });
 }
 
 export interface LLMSettings {
