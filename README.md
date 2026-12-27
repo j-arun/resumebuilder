@@ -191,33 +191,238 @@ Configured in the **Settings** modal (`SettingsModal.tsx`), persisted in Indexed
 
 ## Getting Started
 
-### 1. Install Dependencies
+### Prerequisites
+
+- **For running dev / building**: Node.js 18+ (Node.js 22 recommended) and `npm`.
+- **For real AI extraction (optional)**: A local OpenAI-compatible LLM server (such as **Ollama** or **LM Studio**) and preferably a **GPU, NPU, or strong multi-core CPU** with enough RAM/VRAM for your chosen model.
+  - *(No GPU/LLM yet? You can still run the entire app immediately using **Mock LLM mode** in Settings.)*
+
+---
+
+### 1. Set Up & Run the Application (Development)
 
 ```bash
+# Install dependencies
 npm install
-```
 
-### 2. Run the Development Server
-
-```bash
+# Start the local development server
 npm run dev
 ```
 
-The app runs at `http://localhost:3000`.
+Open **`http://localhost:3000`** in your browser.
 
-### 3. Connect Your Local LLM (Optional)
+---
 
-To use a real local model with **Ollama**:
+### 2. Build a Production Release (Static Bundle — No Node.js Needed at Runtime)
 
 ```bash
-# Allow browser requests from the app origin
+# Type-check first (optional)
+npm run lint
+
+# Build the static bundle into dist/
+npm run build
+
+# Preview the production build locally
+npm run preview
+```
+
+After `npm run build`, the **`dist/`** folder contains everything needed (`index.html`, JS/CSS bundles, self-hosted fonts, PDF.js worker, and app icon). You can host `dist/` on any static HTTP server (Nginx, Apache, Caddy, GitHub Pages, Cloudflare Pages, S3, or `python3 -m http.server 8080`) **without installing Node.js** on the host machine.
+
+> **Tip:** Do not double-click `index.html` directly over `file://` — modern browsers block ES modules and the PDF.js worker on `file://`. Always serve `dist/` over `http://` (and serving over local `http://` also avoids HTTPS-to-HTTP mixed-content errors when connecting to `http://localhost:11434/v1`).
+
+---
+
+### 3. Install & Run Local LLM Models
+
+#### Option A: Ollama (Recommended Default)
+
+1. Install Ollama from [ollama.com](https://ollama.com).
+2. Pull your preferred instruction-tuned model:
+
+```bash
+# Recommended 13B model (higher extraction accuracy; ~8–16 GB RAM/VRAM)
+ollama pull llama2:13b
+
+# Recommended 8B model (faster on consumer GPUs/laptops; ~6–8 GB RAM/VRAM)
+ollama pull llama3.1:8b
+
+# Placeholder — add your other preferred 8B or specialized models:
+# ollama pull <your-model-name>
+```
+
+3. Verify the installed models:
+
+```bash
+ollama list
+```
+
+4. Start the Ollama server with browser CORS enabled (required so the web app can call `http://localhost:11434/v1`):
+
+```bash
+# macOS / Linux
 OLLAMA_ORIGINS="*" ollama serve
 ```
 
-Then open **Settings** inside Resume Studio:
-1. Base URL: `http://localhost:11434/v1` (or `http://localhost:1234/v1` for LM Studio)
-2. Enter your installed model name and click **Test Connection**.
-3. If you don't have a local LLM running yet (or are accessing a hosted preview that cannot reach `localhost`), enable **Mock LLM mode** in Settings to test the full wizard.
+```powershell
+# Windows (PowerShell)
+$env:OLLAMA_ORIGINS="*"
+ollama serve
+```
+
+#### Option B: LM Studio
+
+1. Install LM Studio and download a 13B or 8B instruction-tuned GGUF model.
+2. Open the **Local Server** tab, enable **CORS**, and start the server on `http://localhost:1234/v1`.
+
+#### Connect in Resume Studio
+
+Open **Settings** in the top navigation bar:
+1. Set **Base URL**: `http://localhost:11434/v1` (Ollama) or `http://localhost:1234/v1` (LM Studio).
+2. Enter your model name (e.g., `llama2:13b` or `llama3.1:8b`).
+3. Click **Test Connection** to confirm the endpoint and available models.
+4. *(Optional)* Leave **API Key** blank for local servers, or enter a Bearer token if your proxy requires one.
+
+---
+
+### 4. Environment Variables for GPU & NPU Acceleration
+
+By default, Ollama automatically uses **NVIDIA CUDA**, **AMD ROCm**, or **Apple Metal** when detected. Set the following environment variables **before starting `ollama serve`** to ensure the model runs on your accelerator instead of falling back to CPU.
+
+#### Common Ollama Performance & CORS Variables
+
+| Variable | Recommended Value | Purpose |
+| :--- | :--- | :--- |
+| `OLLAMA_ORIGINS` | `"*"` (or your app URL) | Required for browser requests from Resume Studio |
+| `OLLAMA_HOST` | `127.0.0.1:11434` | Bind address (use `0.0.0.0:11434` only on a trusted LAN) |
+| `OLLAMA_FLASH_ATTENTION` | `1` | Enables Flash Attention for lower VRAM use and faster prompts |
+| `OLLAMA_KV_CACHE_TYPE` | `q8_0` | Quantizes KV cache to save VRAM for larger context windows |
+| `OLLAMA_NUM_PARALLEL` | `1` | Keeps memory overhead minimal for single-user extraction |
+| `OLLAMA_KEEP_ALIVE` | `15m` | Keeps the model loaded in VRAM between section runs |
+| `OLLAMA_GPU_OVERHEAD` | `0` | Reserves GPU VRAM headroom in bytes (increase if OOM occurs) |
+
+#### GPU-Specific Variables
+
+- **NVIDIA GPU (CUDA)**
+
+```bash
+# Linux / macOS
+export OLLAMA_ORIGINS="*"
+export OLLAMA_FLASH_ATTENTION=1
+export OLLAMA_KV_CACHE_TYPE=q8_0
+export CUDA_VISIBLE_DEVICES=0          # Pick GPU index (e.g., 0 or 0,1)
+ollama serve
+```
+
+```powershell
+# Windows (PowerShell)
+$env:OLLAMA_ORIGINS="*"
+$env:OLLAMA_FLASH_ATTENTION="1"
+$env:OLLAMA_KV_CACHE_TYPE="q8_0"
+$env:CUDA_VISIBLE_DEVICES="0"
+ollama serve
+```
+
+- **AMD GPU (ROCm / Vulkan)**
+
+```bash
+export OLLAMA_ORIGINS="*"
+export ROCR_VISIBLE_DEVICES=0
+export HSA_OVERRIDE_GFX_VERSION=10.3.0  # Adjust only if your Radeon card isn't auto-detected
+export OLLAMA_VULKAN=1                  # Optional Vulkan backend fallback
+ollama serve
+```
+
+- **Intel GPU / Integrated Graphics (Vulkan / SYCL)**
+
+```bash
+export OLLAMA_ORIGINS="*"
+export OLLAMA_VULKAN=1                  # Use Vulkan acceleration on supported Intel GPUs
+ollama serve
+```
+
+- **Apple Silicon (M1 / M2 / M3 / M4 — Metal)**
+  - Metal GPU acceleration is enabled automatically. Just set `OLLAMA_ORIGINS="*"` and optionally `OLLAMA_FLASH_ATTENTION=1`.
+
+#### NPU Acceleration (Intel Core Ultra / AMD Ryzen AI / Qualcomm Snapdragon)
+
+Ollama primarily targets CUDA, ROCm, Metal, and Vulkan GPUs. To run models on a dedicated **NPU** and connect them to Resume Studio, use an NPU-enabled **OpenAI-compatible `/v1` server** and point Resume Studio's Base URL to it:
+
+- **Intel NPU (OpenVINO Model Server / IPEX-LLM)**:
+  - Set `OPENVINO_DEVICE=NPU` (or pass `--device NPU` / `SYCL` backend flags depending on your OpenVINO / IPEX-LLM runtime) and expose the OpenAI-compatible `/v1` endpoint.
+- **AMD Ryzen AI NPU (Lemonade / Ryzen AI Software)**:
+  - Launch with the NPU/hybrid execution provider enabled (e.g., `LEMONADE_DEVICE=npu` or backend flag) and connect Resume Studio to its local `http://localhost:<port>/v1` URL.
+- **Qualcomm NPU (QNN / Genie / llama.cpp QNN backend)**:
+  - Serve your quantized model through the local OpenAI-compatible server wrapper and enter that URL in Settings.
+
+#### Verify GPU Offloading Is Active
+
+After running one prompt or section extraction, run:
+
+```bash
+ollama ps
+```
+
+Check the `PROCESSOR` column — you want **`100% GPU`** (or a high GPU split such as `80%/20% GPU/CPU`) rather than `100% CPU`.
+
+---
+
+### 5. Tuning & Fine-Tuning Your Local LLM
+
+#### Option A: Fast Customization via Ollama `Modelfile` (Recommended First Step)
+
+You can tune temperature, context length, GPU layer count, and system instructions specifically for strict JSON resume extraction without retraining weights. Create a file named `Modelfile`:
+
+```dockerfile
+FROM llama3.1:8b
+
+PARAMETER temperature 0.1
+PARAMETER top_p 0.9
+PARAMETER num_ctx 8192
+PARAMETER num_gpu 99
+
+SYSTEM """
+You are a precise resume-structuring engine.
+Always return valid JSON matching the requested schema.
+Never invent employers, dates, skills, or metrics that are not present in the source text.
+"""
+```
+
+Build and run your custom model, then select `resume-studio-llm` in **Settings**:
+
+```bash
+ollama create resume-studio-llm -f Modelfile
+ollama run resume-studio-llm
+```
+
+*(For 13B models, replace `FROM llama3.1:8b` with `FROM llama2:13b` and adjust `num_gpu` if your VRAM is limited.)*
+
+#### Option B: Fine-Tuning Weights with LoRA / QLoRA (Advanced)
+
+If you want a model specifically fine-tuned on your resume extraction style and schemas:
+
+1. **Prepare Training Data (`.jsonl`)**:
+   - Create prompt/completion pairs matching the exact section schemas defined in `src/types/resume.ts` (`contact`, `summary`, `skills`, `experience`, `projects`, `education`, `certifications`).
+   - Keep raw resume section text as the user message and validated JSON as the assistant message (50–500+ clean examples greatly improve schema reliability).
+2. **Fine-Tune with LoRA / QLoRA**:
+   - Use **Unsloth** or **Hugging Face `peft` + `trl` (`SFTTrainer`)** on a local CUDA GPU (or dedicated training box) to fine-tune your base Llama 8B / 13B model in 4-bit QLoRA.
+3. **Export to GGUF & Quantize**:
+   - Merge the LoRA adapter and convert the checkpoint to **GGUF** (e.g., `Q4_K_M` or `Q5_K_M` quantization for a strong quality/VRAM balance) using `llama.cpp` (`convert_hf_to_gguf.py` + `llama-quantize`).
+4. **Import into Ollama**:
+   - Reference your exported file in a `Modelfile`:
+
+```dockerfile
+FROM ./resume-tuned-q4_k_m.gguf
+PARAMETER temperature 0.1
+PARAMETER num_ctx 8192
+```
+
+   - Register it with Ollama:
+
+```bash
+ollama create resume-tuned -f Modelfile
+```
+
+   - Enter `resume-tuned` as the model name in Resume Studio **Settings**.
 
 ---
 
@@ -225,8 +430,9 @@ Then open **Settings** inside Resume Studio:
 
 Because Resume Studio performs strict JSON extraction and role-specific structuring per section, mid-size instruction-tuned models produce the most reliable results:
 
-- **Llama 13B** (recommended)
-- *(Add your preferred 8B or other local model names here)*
+- **Llama 13B** (e.g., `llama2:13b` — recommended for higher extraction accuracy)
+- **Llama 8B** (e.g., `llama3.1:8b` — faster on consumer GPUs/laptops)
+- *(Add your other preferred local model names here)*
 
 ---
 
@@ -234,8 +440,9 @@ Because Resume Studio performs strict JSON extraction and role-specific structur
 
 | Command | Description |
 | :--- | :--- |
+| `npm install` | Install all dependencies |
 | `npm run dev` | Start Vite dev server on port 3000 (`0.0.0.0`) |
-| `npm run build` | Build production bundle into `dist/` |
-| `npm run preview` | Preview the production build locally |
+| `npm run build` | Build static production bundle into `dist/` |
+| `npm run preview` | Preview the production `dist/` build locally |
 | `npm run lint` | Run TypeScript type checking (`tsc --noEmit`) |
 | `npm run clean` | Remove build artifacts |

@@ -21,6 +21,7 @@ import {
 import { computeFileHash, getCachedResume } from '@/src/lib/db';
 import { OcrRequiredError, parseResumeFile } from '@/src/lib/parser';
 import { SAMPLE_RESUME_FILENAME, SAMPLE_RESUME_TEXT } from '@/src/lib/mockData';
+import { HowItWorksGuide } from '@/src/components/HowItWorksGuide';
 
 export interface UploadedPayload {
   fileHash: string;
@@ -148,7 +149,7 @@ export function Step1Upload({
   };
 
   return (
-    <div className="mx-auto max-w-3xl px-6 py-14">
+    <div className="mx-auto max-w-4xl px-6 py-14">
       <div className="text-center">
         <h1
           className="text-3xl font-semibold tracking-tight text-slate-900"
@@ -418,7 +419,7 @@ export function Step1Upload({
               Maya Patel — Principal Platform Engineer
             </p>
             <p className="mt-1.5 max-w-md text-xs leading-relaxed text-slate-600">
-              Explore section splitting, executive charts, missing-detail questions, and PDF/DOCX/PPTX export with a complete sample resume.
+              Explore section splitting, executive charts, missing-detail questions, and PDF/DOCX export (PowerPoint PPTX is work in progress) with a complete sample resume.
             </p>
             <button
               type="button"
@@ -527,6 +528,8 @@ export function Step1Upload({
           </div>
         )}
       </div>
+
+      <HowItWorksGuide />
     </div>
   );
 }
