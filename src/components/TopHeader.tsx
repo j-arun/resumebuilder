@@ -19,9 +19,14 @@ export function TopHeader({
         <button
           type="button"
           onClick={onResetHome}
-          className="text-base font-semibold tracking-tight text-slate-900 whitespace-nowrap shrink-0 hover:text-slate-700 transition-colors"
+          className="inline-flex items-center gap-2.5 text-base font-semibold tracking-tight text-slate-900 whitespace-nowrap shrink-0 hover:text-slate-700 transition-colors"
         >
-          Resume Studio
+          <img
+            src="/assets/aistudio/download_4f48eeb6.jpg"
+            alt="Resume Studio icon"
+            className="h-7 w-7 rounded-md object-cover shrink-0 shadow-sm"
+          />
+          <span>Resume Studio</span>
         </button>
 
         <div className="flex items-center gap-2 shrink-0">
