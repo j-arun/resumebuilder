@@ -1,0 +1,158 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 720" width="1200" height="720" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <defs>
+    <linearGradient id="bg2" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#e8eff8"/>
+      <stop offset="50%" stop-color="#eef4f7"/>
+      <stop offset="100%" stop-color="#e9eef5"/>
+    </linearGradient>
+    <linearGradient id="aiBadge2" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#d946ef"/>
+    </linearGradient>
+    <filter id="sh2" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#0f172a" flood-opacity="0.06"/>
+    </filter>
+  </defs>
+
+  <rect width="1200" height="720" fill="url(#bg2)"/>
+
+  <!-- Header -->
+  <rect x="0" y="0" width="1200" height="56" fill="#ffffff" fill-opacity="0.82"/>
+  <line x1="0" y1="56" x2="1200" y2="56" stroke="#e2e8f0"/>
+  <g transform="translate(36, 14)">
+    <rect width="28" height="28" rx="6" fill="#0d6efd"/>
+    <rect x="6" y="5" width="13" height="18" rx="3" fill="none" stroke="#ffffff" stroke-width="2"/>
+    <circle cx="12.5" cy="10.5" r="2.2" fill="#ffffff"/>
+    <line x1="9" y1="16" x2="16" y2="16" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round"/>
+    <rect x="14.5" y="3" width="12" height="8" rx="4" fill="url(#aiBadge2)"/>
+    <text x="20.5" y="8.6" font-size="5.3" font-weight="700" fill="#ffffff" text-anchor="middle">AI</text>
+  </g>
+  <text x="74" y="33" font-size="16" font-weight="700" fill="#0f172a">Resume Studio</text>
+  <rect x="954" y="14" width="112" height="28" rx="7" fill="#ffffff" stroke="#e2e8f0"/>
+  <text x="1010" y="32" font-size="11.5" font-weight="500" fill="#334155" text-anchor="middle">My Folder (2)</text>
+  <rect x="1076" y="14" width="88" height="28" rx="7" fill="#0f172a"/>
+  <text x="1120" y="32" font-size="11.5" font-weight="600" fill="#ffffff" text-anchor="middle">Settings</text>
+
+  <!-- Stepper -->
+  <rect x="0" y="56" width="1200" height="44" fill="#f8fafc" fill-opacity="0.72"/>
+  <line x1="0" y1="100" x2="1200" y2="100" stroke="#e2e8f0"/>
+  <g transform="translate(36, 66)" font-size="11.5" font-weight="500">
+    <rect x="0" y="4" width="16" height="16" rx="3" fill="#e2e8f0"/>
+    <text x="8" y="16" font-size="9.5" font-weight="700" fill="#334155" text-anchor="middle">✓</text>
+    <text x="24" y="16" fill="#475569">Upload</text>
+    <line x1="74" y1="12" x2="92" y2="12" stroke="#cbd5e1" stroke-width="1.5"/>
+
+    <rect x="100" y="0" width="114" height="24" rx="6" fill="#0f172a"/>
+    <rect x="107" y="4" width="16" height="16" rx="3" fill="#ffffff" fill-opacity="0.2"/>
+    <text x="115" y="16" font-size="9.5" font-weight="700" fill="#ffffff" text-anchor="middle">2</text>
+    <text x="130" y="16" fill="#ffffff" font-weight="600">Split &amp; Order</text>
+    <line x1="222" y1="12" x2="240" y2="12" stroke="#cbd5e1" stroke-width="1.5"/>
+
+    <rect x="248" y="4" width="16" height="16" rx="3" fill="#e2e8f0"/>
+    <text x="256" y="16" font-size="9.5" fill="#475569" text-anchor="middle">3</text>
+    <text x="271" y="16" fill="#64748b">Process</text>
+    <line x1="324" y1="12" x2="342" y2="12" stroke="#cbd5e1" stroke-width="1.5"/>
+
+    <rect x="350" y="4" width="16" height="16" rx="3" fill="#e2e8f0"/>
+    <text x="358" y="16" font-size="9.5" fill="#475569" text-anchor="middle">4</text>
+    <text x="373" y="16" fill="#64748b">Review &amp; Gaps</text>
+    <line x1="464" y1="12" x2="482" y2="12" stroke="#cbd5e1" stroke-width="1.5"/>
+
+    <rect x="490" y="4" width="16" height="16" rx="3" fill="#e2e8f0"/>
+    <text x="498" y="16" font-size="9.5" fill="#475569" text-anchor="middle">5</text>
+    <text x="513" y="16" fill="#64748b">Template</text>
+    <line x1="574" y1="12" x2="592" y2="12" stroke="#cbd5e1" stroke-width="1.5"/>
+
+    <rect x="600" y="4" width="16" height="16" rx="3" fill="#e2e8f0"/>
+    <text x="608" y="16" font-size="9.5" fill="#475569" text-anchor="middle">6</text>
+    <text x="623" y="16" fill="#64748b">Export</text>
+  </g>
+
+  <!-- Title -->
+  <text x="48" y="136" font-size="20" font-weight="700" fill="#0f172a">Split &amp; Organize Resume Sections</text>
+  <text x="48" y="156" font-size="12" fill="#64748b">Source: Maya_Patel_Resume.pdf · 2 pages extracted locally · Drag blocks to reorder or reassign categories</text>
+
+  <!-- Left Column: Draggable Blocks -->
+  <g transform="translate(48, 178)" filter="url(#sh2)">
+    <!-- Block 1 -->
+    <rect x="0" y="0" width="760" height="74" rx="12" fill="#ffffff" fill-opacity="0.9" stroke="#e2e8f0"/>
+    <text x="20" y="30" font-size="14" fill="#94a3b8">⋮⋮</text>
+    <rect x="44" y="14" width="76" height="20" rx="5" fill="#f1f5f9"/>
+    <text x="82" y="28" font-size="10.5" font-weight="700" fill="#0f4c5c" text-anchor="middle">CONTACT</text>
+    <text x="132" y="28" font-size="12" font-weight="600" fill="#0f172a">Header / Contact</text>
+    <rect x="620" y="13" width="120" height="22" rx="5" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="632" y="28" font-size="10.5" fill="#334155">Contact  ▾</text>
+    <text x="44" y="54" font-size="11.2" fill="#475569">Maya Patel · Principal Platform Engineer · Portland, OR · maya.patel@example.com · (415) 555-0192</text>
+
+    <!-- Block 2 -->
+    <rect x="0" y="88" width="760" height="74" rx="12" fill="#ffffff" fill-opacity="0.9" stroke="#e2e8f0"/>
+    <text x="20" y="118" font-size="14" fill="#94a3b8">⋮⋮</text>
+    <rect x="44" y="102" width="78" height="20" rx="5" fill="#f1f5f9"/>
+    <text x="83" y="116" font-size="10.5" font-weight="700" fill="#0f4c5c" text-anchor="middle">SUMMARY</text>
+    <text x="134" y="116" font-size="12" font-weight="600" fill="#0f172a">Professional Summary</text>
+    <rect x="620" y="101" width="120" height="22" rx="5" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="632" y="116" font-size="10.5" fill="#334155">Summary  ▾</text>
+    <text x="44" y="142" font-size="11.2" fill="#475569">Platform engineering leader with 10+ years designing reliable distributed systems and cloud infrastructure...</text>
+
+    <!-- Block 3 -->
+    <rect x="0" y="176" width="760" height="84" rx="12" fill="#ffffff" fill-opacity="0.9" stroke="#e2e8f0"/>
+    <text x="20" y="206" font-size="14" fill="#94a3b8">⋮⋮</text>
+    <rect x="44" y="190" width="90" height="20" rx="5" fill="#f1f5f9"/>
+    <text x="89" y="204" font-size="10.5" font-weight="700" fill="#0f4c5c" text-anchor="middle">EXPERIENCE</text>
+    <text x="146" y="204" font-size="12" font-weight="600" fill="#0f172a">Work Experience</text>
+    <rect x="620" y="189" width="120" height="22" rx="5" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="632" y="204" font-size="10.5" fill="#334155">Experience  ▾</text>
+    <text x="44" y="229" font-size="11.2" fill="#475569">Northstar Logistics — Principal Platform Engineer (2022–Present) · HarborPay Systems (2018–2022)</text>
+    <text x="44" y="246" font-size="11.2" fill="#64748b">Redwood Health Data — Senior Site Reliability Engineer (2015–2018)</text>
+
+    <!-- Block 4 -->
+    <rect x="0" y="274" width="760" height="74" rx="12" fill="#ffffff" fill-opacity="0.9" stroke="#0f4c5c" stroke-width="1.5"/>
+    <text x="20" y="304" font-size="14" fill="#0f4c5c">⋮⋮</text>
+    <rect x="44" y="288" width="84" height="20" rx="5" fill="#e6f2f5"/>
+    <text x="86" y="302" font-size="10.5" font-weight="700" fill="#0f4c5c" text-anchor="middle">PROJECTS</text>
+    <text x="140" y="302" font-size="12" font-weight="600" fill="#0f172a">Key Projects</text>
+    <rect x="620" y="287" width="120" height="22" rx="5" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="632" y="302" font-size="10.5" fill="#334155">Projects  ▾</text>
+    <text x="44" y="328" font-size="11.2" fill="#475569">Multi-Region Kubernetes Platform Migration · Real-Time Freight Telemetry Pipeline · IAM Policy Scanner</text>
+
+    <!-- Block 5 -->
+    <rect x="0" y="362" width="760" height="68" rx="12" fill="#ffffff" fill-opacity="0.9" stroke="#e2e8f0"/>
+    <text x="20" y="392" font-size="14" fill="#94a3b8">⋮⋮</text>
+    <rect x="44" y="376" width="62" height="20" rx="5" fill="#f1f5f9"/>
+    <text x="75" y="390" font-size="10.5" font-weight="700" fill="#0f4c5c" text-anchor="middle">SKILLS</text>
+    <text x="118" y="390" font-size="12" font-weight="600" fill="#0f172a">Technical Skills</text>
+    <rect x="620" y="375" width="120" height="22" rx="5" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="632" y="390" font-size="10.5" fill="#334155">Skills  ▾</text>
+    <text x="44" y="414" font-size="11.2" fill="#475569">Cloud &amp; Infra: Kubernetes, Terraform, AWS, GCP · Languages: Go, Python, TypeScript</text>
+
+    <!-- Block 6 -->
+    <rect x="0" y="444" width="760" height="64" rx="12" fill="#ffffff" fill-opacity="0.9" stroke="#e2e8f0"/>
+    <text x="20" y="474" font-size="14" fill="#94a3b8">⋮⋮</text>
+    <rect x="44" y="458" width="88" height="20" rx="5" fill="#f1f5f9"/>
+    <text x="88" y="472" font-size="10.5" font-weight="700" fill="#0f4c5c" text-anchor="middle">EDUCATION</text>
+    <text x="144" y="472" font-size="12" font-weight="600" fill="#0f172a">Education &amp; Certifications</text>
+    <rect x="620" y="457" width="120" height="22" rx="5" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="632" y="472" font-size="10.5" fill="#334155">Education  ▾</text>
+    <text x="44" y="494" font-size="11.2" fill="#475569">B.S. Computer Science · Certified Kubernetes Administrator (CKA)</text>
+  </g>
+
+  <!-- Right Column: Section Map Summary -->
+  <g transform="translate(836, 178)" filter="url(#sh2)">
+    <rect x="0" y="0" width="316" height="330" rx="14" fill="#ffffff" fill-opacity="0.9" stroke="#ffffff" stroke-width="1.5"/>
+    <text x="24" y="34" font-size="14" font-weight="700" fill="#0f172a">Live Section Map</text>
+    <text x="24" y="54" font-size="11" fill="#64748b">Blocks sent to your local LLM by section</text>
+    <line x1="24" y1="68" x2="292" y2="68" stroke="#e2e8f0"/>
+
+    <g font-size="12" transform="translate(24, 92)">
+      <text x="0" y="0" fill="#334155">Contact</text><text x="268" y="0" font-weight="700" fill="#0f172a" text-anchor="end">1 block</text>
+      <text x="0" y="28" fill="#334155">Summary</text><text x="268" y="28" font-weight="700" fill="#0f172a" text-anchor="end">1 block</text>
+      <text x="0" y="56" fill="#334155">Experience</text><text x="268" y="56" font-weight="700" fill="#0f172a" text-anchor="end">1 block</text>
+      <text x="0" y="84" fill="#0f4c5c" font-weight="600">Key Projects</text><text x="268" y="84" font-weight="700" fill="#0f4c5c" text-anchor="end">1 block</text>
+      <text x="0" y="112" fill="#334155">Skills</text><text x="268" y="112" font-weight="700" fill="#0f172a" text-anchor="end">1 block</text>
+      <text x="0" y="140" fill="#334155">Education &amp; Certs</text><text x="268" y="140" font-weight="700" fill="#0f172a" text-anchor="end">1 block</text>
+    </g>
+
+    <rect x="24" y="264" width="268" height="40" rx="8" fill="#0f172a"/>
+    <text x="158" y="289" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">Continue to Process (Step 3) →</text>
+  </g>
+</svg>

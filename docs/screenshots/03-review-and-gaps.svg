@@ -1,0 +1,146 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 720" width="1200" height="720" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <defs>
+    <linearGradient id="bg3" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#e8eff8"/>
+      <stop offset="50%" stop-color="#eef4f7"/>
+      <stop offset="100%" stop-color="#e9eef5"/>
+    </linearGradient>
+    <linearGradient id="aiBadge3" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#d946ef"/>
+    </linearGradient>
+    <filter id="sh3" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#0f172a" flood-opacity="0.06"/>
+    </filter>
+  </defs>
+
+  <rect width="1200" height="720" fill="url(#bg3)"/>
+
+  <!-- Header -->
+  <rect x="0" y="0" width="1200" height="56" fill="#ffffff" fill-opacity="0.82"/>
+  <line x1="0" y1="56" x2="1200" y2="56" stroke="#e2e8f0"/>
+  <g transform="translate(36, 14)">
+    <rect width="28" height="28" rx="6" fill="#0d6efd"/>
+    <rect x="6" y="5" width="13" height="18" rx="3" fill="none" stroke="#ffffff" stroke-width="2"/>
+    <circle cx="12.5" cy="10.5" r="2.2" fill="#ffffff"/>
+    <line x1="9" y1="16" x2="16" y2="16" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round"/>
+    <rect x="14.5" y="3" width="12" height="8" rx="4" fill="url(#aiBadge3)"/>
+    <text x="20.5" y="8.6" font-size="5.3" font-weight="700" fill="#ffffff" text-anchor="middle">AI</text>
+  </g>
+  <text x="74" y="33" font-size="16" font-weight="700" fill="#0f172a">Resume Studio</text>
+  <rect x="954" y="14" width="112" height="28" rx="7" fill="#ffffff" stroke="#e2e8f0"/>
+  <text x="1010" y="32" font-size="11.5" font-weight="500" fill="#334155" text-anchor="middle">My Folder (2)</text>
+  <rect x="1076" y="14" width="88" height="28" rx="7" fill="#0f172a"/>
+  <text x="1120" y="32" font-size="11.5" font-weight="600" fill="#ffffff" text-anchor="middle">Settings</text>
+
+  <!-- Stepper -->
+  <rect x="0" y="56" width="1200" height="44" fill="#f8fafc" fill-opacity="0.72"/>
+  <line x1="0" y1="100" x2="1200" y2="100" stroke="#e2e8f0"/>
+  <g transform="translate(36, 66)" font-size="11.5" font-weight="500">
+    <text x="18" y="16" fill="#475569">✓ Upload</text>
+    <line x1="78" y1="12" x2="96" y2="12" stroke="#cbd5e1" stroke-width="1.5"/>
+    <text x="104" y="16" fill="#475569">✓ Split &amp; Order</text>
+    <line x1="196" y1="12" x2="214" y2="12" stroke="#cbd5e1" stroke-width="1.5"/>
+    <text x="222" y="16" fill="#475569">✓ Process</text>
+    <line x1="286" y1="12" x2="304" y2="12" stroke="#cbd5e1" stroke-width="1.5"/>
+
+    <rect x="312" y="0" width="176" height="24" rx="6" fill="#0f172a"/>
+    <rect x="319" y="4" width="16" height="16" rx="3" fill="#ffffff" fill-opacity="0.2"/>
+    <text x="327" y="16" font-size="9.5" font-weight="700" fill="#ffffff" text-anchor="middle">4</text>
+    <text x="342" y="16" fill="#ffffff" font-weight="600">Review &amp; Gaps · 2 open</text>
+    <line x1="496" y1="12" x2="514" y2="12" stroke="#cbd5e1" stroke-width="1.5"/>
+
+    <text x="522" y="16" fill="#64748b">5 Template</text>
+    <line x1="596" y1="12" x2="614" y2="12" stroke="#cbd5e1" stroke-width="1.5"/>
+    <text x="622" y="16" fill="#64748b">6 Export</text>
+  </g>
+
+  <!-- Left Panel: Structured Editor & Gaps -->
+  <g transform="translate(48, 128)" filter="url(#sh3)">
+    <rect x="0" y="0" width="664" height="556" rx="14" fill="#ffffff" fill-opacity="0.92" stroke="#ffffff" stroke-width="1.5"/>
+    <!-- Tabs -->
+    <line x1="0" y1="48" x2="664" y2="48" stroke="#e2e8f0"/>
+    <text x="28" y="31" font-size="12.5" font-weight="700" fill="#0f172a">Review Content</text>
+    <line x1="24" y1="47" x2="126" y2="47" stroke="#0f172a" stroke-width="2.5"/>
+    <text x="158" y="31" font-size="12.5" font-weight="600" fill="#b45309">Open Gaps (2)</text>
+
+    <!-- Contact Card -->
+    <rect x="24" y="68" width="380" height="148" rx="10" fill="#f8fafc" stroke="#e2e8f0"/>
+    <text x="40" y="92" font-size="12" font-weight="700" fill="#0f172a">Contact Details</text>
+    <text x="40" y="114" font-size="10" font-weight="600" fill="#64748b">FULL NAME</text>
+    <rect x="40" y="120" width="166" height="28" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="50" y="138" font-size="11.2" fill="#0f172a">Maya Patel</text>
+    <text x="218" y="114" font-size="10" font-weight="600" fill="#64748b">EMAIL</text>
+    <rect x="218" y="120" width="170" height="28" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="228" y="138" font-size="11.2" fill="#0f172a">maya.patel@example.com</text>
+    <text x="40" y="166" font-size="10" font-weight="600" fill="#64748b">HEADLINE</text>
+    <rect x="40" y="172" width="348" height="28" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="50" y="190" font-size="11.2" fill="#0f172a">Principal Platform Engineer · Distributed Systems</text>
+
+    <!-- Amber Gap Checker Card -->
+    <rect x="420" y="68" width="220" height="252" rx="10" fill="#fffbeb" stroke="#fcd34d" stroke-width="1.2"/>
+    <text x="436" y="92" font-size="11.5" font-weight="700" fill="#92400e">⚠ 2 Missing Details</text>
+    <text x="436" y="116" font-size="10.5" font-weight="600" fill="#78350f">LinkedIn Profile URL</text>
+    <rect x="436" y="124" width="188" height="26" rx="6" fill="#ffffff" stroke="#fbbf24"/>
+    <text x="444" y="141" font-size="10" fill="#94a3b8">linkedin.com/in/...</text>
+    <text x="436" y="174" font-size="10.5" font-weight="600" fill="#78350f">Project Outcome Metric</text>
+    <rect x="436" y="182" width="188" height="54" rx="6" fill="#ffffff" stroke="#fbbf24"/>
+    <text x="444" y="200" font-size="10" fill="#94a3b8">e.g. Reduced deploy time by</text>
+    <text x="444" y="214" font-size="10" fill="#94a3b8">45% across 60 services</text>
+    <rect x="436" y="256" width="188" height="30" rx="6" fill="#0f172a"/>
+    <text x="530" y="275" font-size="11" font-weight="600" fill="#ffffff" text-anchor="middle">Apply Answers</text>
+
+    <!-- Summary Card -->
+    <rect x="24" y="232" width="380" height="106" rx="10" fill="#f8fafc" stroke="#e2e8f0"/>
+    <text x="40" y="256" font-size="12" font-weight="700" fill="#0f172a">Career Summary</text>
+    <rect x="40" y="268" width="348" height="56" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="50" y="286" font-size="10.6" fill="#334155">Platform engineering leader with 10+ years building resilient</text>
+    <text x="50" y="302" font-size="10.6" fill="#334155">cloud platforms, CI/CD pipelines, and observability tooling.</text>
+
+    <!-- Experience Card -->
+    <rect x="24" y="354" width="616" height="176" rx="10" fill="#f8fafc" stroke="#e2e8f0"/>
+    <text x="40" y="378" font-size="12" font-weight="700" fill="#0f172a">Experience · Northstar Logistics</text>
+    <text x="622" y="378" font-size="11" fill="#64748b" text-anchor="end">2022 – Present · Portland, OR</text>
+    <text x="40" y="402" font-size="11" font-weight="600" fill="#0f4c5c">Principal Platform Engineer</text>
+    <rect x="40" y="414" width="584" height="30" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="50" y="433" font-size="10.8" fill="#334155">• Led multi-region Kubernetes platform serving 180M daily logistics events at 99.99% uptime.</text>
+    <rect x="40" y="452" width="584" height="30" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="50" y="471" font-size="10.8" fill="#334155">• Standardised Terraform modules across 14 product teams, cutting provisioning time by 60%.</text>
+    <text x="40" y="508" font-size="10.5" font-weight="600" fill="#0f4c5c">+ Add bullet point</text>
+  </g>
+
+  <!-- Right Panel: Live Preview Sheet -->
+  <g transform="translate(740, 128)" filter="url(#sh3)">
+    <rect x="0" y="0" width="412" height="556" rx="4" fill="#ffffff" stroke="#e2e8f0"/>
+    <rect x="0" y="0" width="412" height="6" fill="#0f4c5c"/>
+    <text x="28" y="42" font-size="20" font-weight="700" fill="#0f172a">Maya Patel</text>
+    <text x="28" y="60" font-size="11.5" font-weight="600" fill="#0f4c5c">Principal Platform Engineer</text>
+    <text x="28" y="78" font-size="9.5" fill="#64748b">maya.patel@example.com · (415) 555-0192 · Portland, OR</text>
+    <line x1="28" y1="92" x2="384" y2="92" stroke="#e2e8f0"/>
+
+    <text x="28" y="114" font-size="9.5" font-weight="700" fill="#0f4c5c" letter-spacing="0.8">SUMMARY</text>
+    <text x="28" y="132" font-size="9.8" fill="#334155">Platform engineering leader with 10+ years building resilient</text>
+    <text x="28" y="146" font-size="9.8" fill="#334155">distributed systems, cloud platforms, and developer tooling.</text>
+
+    <text x="28" y="180" font-size="9.5" font-weight="700" fill="#0f4c5c" letter-spacing="0.8">EXPERIENCE</text>
+    <text x="28" y="200" font-size="10.5" font-weight="700" fill="#0f172a">Principal Platform Engineer — Northstar Logistics</text>
+    <text x="28" y="214" font-size="9" fill="#64748b">2022 – Present · Portland, OR</text>
+    <text x="28" y="232" font-size="9.5" fill="#334155">• Led multi-region Kubernetes platform serving 180M daily</text>
+    <text x="36" y="245" font-size="9.5" fill="#334155">events at 99.99% availability.</text>
+    <text x="28" y="262" font-size="9.5" fill="#334155">• Standardised Terraform modules across 14 product teams.</text>
+
+    <text x="28" y="294" font-size="10.5" font-weight="700" fill="#0f172a">Staff Infrastructure Engineer — HarborPay</text>
+    <text x="28" y="308" font-size="9" fill="#64748b">2018 – 2022 · Seattle, WA</text>
+    <text x="28" y="326" font-size="9.5" fill="#334155">• Built automated failover and zero-downtime DB migrations.</text>
+
+    <text x="28" y="362" font-size="9.5" font-weight="700" fill="#0f4c5c" letter-spacing="0.8">KEY PROJECTS</text>
+    <rect x="28" y="374" width="356" height="58" rx="6" fill="#f1f7f8" stroke="#cfe2e5"/>
+    <text x="40" y="394" font-size="10" font-weight="700" fill="#0f172a">Multi-Region Kubernetes Platform Migration</text>
+    <text x="40" y="410" font-size="9.2" fill="#475569">Go · Kubernetes · Terraform · OpenTelemetry</text>
+    <text x="40" y="423" font-size="9" fill="#0f4c5c">Outcome: 42% lower cloud spend &amp; 99.99% SLA</text>
+
+    <text x="28" y="468" font-size="9.5" font-weight="700" fill="#0f4c5c" letter-spacing="0.8">EDUCATION</text>
+    <text x="28" y="486" font-size="10" font-weight="700" fill="#0f172a">B.S. Computer Science — University of Washington</text>
+    <text x="28" y="500" font-size="9" fill="#64748b">Seattle, WA · 2011 – 2015</text>
+  </g>
+</svg>

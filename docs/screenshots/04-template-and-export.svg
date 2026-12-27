@@ -1,0 +1,230 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" width="1200" height="760" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <defs>
+    <linearGradient id="bg4" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#e8eff8"/>
+      <stop offset="50%" stop-color="#eef4f7"/>
+      <stop offset="100%" stop-color="#e9eef5"/>
+    </linearGradient>
+    <linearGradient id="aiBadge4" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#d946ef"/>
+    </linearGradient>
+    <filter id="sh4" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#0f172a" flood-opacity="0.08"/>
+    </filter>
+  </defs>
+
+  <rect width="1200" height="760" fill="url(#bg4)"/>
+
+  <!-- Header -->
+  <rect x="0" y="0" width="1200" height="56" fill="#ffffff" fill-opacity="0.82"/>
+  <line x1="0" y1="56" x2="1200" y2="56" stroke="#e2e8f0"/>
+  <g transform="translate(36, 14)">
+    <rect width="28" height="28" rx="6" fill="#0d6efd"/>
+    <rect x="6" y="5" width="13" height="18" rx="3" fill="none" stroke="#ffffff" stroke-width="2"/>
+    <circle cx="12.5" cy="10.5" r="2.2" fill="#ffffff"/>
+    <line x1="9" y1="16" x2="16" y2="16" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round"/>
+    <rect x="14.5" y="3" width="12" height="8" rx="4" fill="url(#aiBadge4)"/>
+    <text x="20.5" y="8.6" font-size="5.3" font-weight="700" fill="#ffffff" text-anchor="middle">AI</text>
+  </g>
+  <text x="74" y="33" font-size="16" font-weight="700" fill="#0f172a">Resume Studio</text>
+  <rect x="954" y="14" width="112" height="28" rx="7" fill="#ffffff" stroke="#e2e8f0"/>
+  <text x="1010" y="32" font-size="11.5" font-weight="500" fill="#334155" text-anchor="middle">My Folder (2)</text>
+  <rect x="1076" y="14" width="88" height="28" rx="7" fill="#0f172a"/>
+  <text x="1120" y="32" font-size="11.5" font-weight="600" fill="#ffffff" text-anchor="middle">Settings</text>
+
+  <!-- Stepper -->
+  <rect x="0" y="56" width="1200" height="44" fill="#f8fafc" fill-opacity="0.72"/>
+  <line x1="0" y1="100" x2="1200" y2="100" stroke="#e2e8f0"/>
+  <g transform="translate(36, 66)" font-size="11.5" font-weight="500">
+    <text x="18" y="16" fill="#475569">✓ Upload</text>
+    <line x1="78" y1="12" x2="96" y2="12" stroke="#cbd5e1" stroke-width="1.5"/>
+    <text x="104" y="16" fill="#475569">✓ Split &amp; Order</text>
+    <line x1="196" y1="12" x2="214" y2="12" stroke="#cbd5e1" stroke-width="1.5"/>
+    <text x="222" y="16" fill="#475569">✓ Process</text>
+    <line x1="286" y1="12" x2="304" y2="12" stroke="#cbd5e1" stroke-width="1.5"/>
+    <text x="312" y="16" fill="#475569">✓ Review &amp; Gaps</text>
+    <line x1="418" y1="12" x2="436" y2="12" stroke="#cbd5e1" stroke-width="1.5"/>
+
+    <rect x="444" y="0" width="96" height="24" rx="6" fill="#0f172a"/>
+    <rect x="451" y="4" width="16" height="16" rx="3" fill="#ffffff" fill-opacity="0.2"/>
+    <text x="459" y="16" font-size="9.5" font-weight="700" fill="#ffffff" text-anchor="middle">5</text>
+    <text x="474" y="16" fill="#ffffff" font-weight="600">Template</text>
+    <line x1="548" y1="12" x2="566" y2="12" stroke="#cbd5e1" stroke-width="1.5"/>
+
+    <text x="574" y="16" fill="#64748b">6 Export</text>
+  </g>
+
+  <!-- Left Controls Panel -->
+  <g transform="translate(48, 124)" filter="url(#sh4)">
+    <rect x="0" y="0" width="336" height="602" rx="14" fill="#ffffff" fill-opacity="0.92" stroke="#ffffff" stroke-width="1.5"/>
+    <text x="22" y="32" font-size="13" font-weight="700" fill="#0f172a">Choose Template (8)</text>
+
+    <!-- Template Grid -->
+    <g transform="translate(22, 46)" font-size="10.5" font-weight="600">
+      <rect x="0" y="0" width="90" height="44" rx="7" fill="#f8fafc" stroke="#e2e8f0"/>
+      <text x="45" y="26" fill="#334155" text-anchor="middle">Classic</text>
+      <rect x="100" y="0" width="90" height="44" rx="7" fill="#f8fafc" stroke="#e2e8f0"/>
+      <text x="145" y="26" fill="#334155" text-anchor="middle">Modern</text>
+      <rect x="200" y="0" width="92" height="44" rx="7" fill="#f8fafc" stroke="#e2e8f0"/>
+      <text x="246" y="26" fill="#334155" text-anchor="middle">Executive</text>
+
+      <rect x="0" y="54" width="90" height="44" rx="7" fill="#f8fafc" stroke="#e2e8f0"/>
+      <text x="45" y="80" fill="#334155" text-anchor="middle">Technical</text>
+      <rect x="100" y="54" width="90" height="44" rx="7" fill="#f8fafc" stroke="#e2e8f0"/>
+      <text x="145" y="80" fill="#334155" text-anchor="middle">Minimal</text>
+      <rect x="200" y="54" width="92" height="44" rx="7" fill="#f8fafc" stroke="#e2e8f0"/>
+      <text x="246" y="80" fill="#334155" text-anchor="middle">Exec Brief</text>
+
+      <rect x="0" y="108" width="140" height="44" rx="7" fill="#f8fafc" stroke="#e2e8f0"/>
+      <text x="70" y="134" fill="#334155" text-anchor="middle">Exec Boardroom</text>
+      <rect x="150" y="108" width="142" height="44" rx="7" fill="#e6f2f5" stroke="#0f4c5c" stroke-width="1.8"/>
+      <text x="221" y="134" fill="#0f4c5c" font-weight="700" text-anchor="middle">Exec Hybrid ✓</text>
+    </g>
+
+    <!-- Accent Colors -->
+    <text x="22" y="228" font-size="11" font-weight="700" fill="#475569">ACCENT PALETTE</text>
+    <circle cx="34" cy="252" r="11" fill="#111827"/>
+    <circle cx="64" cy="252" r="11" fill="#1e3a8a"/>
+    <circle cx="94" cy="252" r="12" fill="#0f4c5c" stroke="#0f172a" stroke-width="2"/>
+    <circle cx="124" cy="252" r="11" fill="#334155"/>
+    <circle cx="154" cy="252" r="11" fill="#7c2d12"/>
+
+    <!-- Page Size & Density -->
+    <text x="22" y="294" font-size="11" font-weight="700" fill="#475569">PAGE &amp; DENSITY</text>
+    <rect x="22" y="304" width="138" height="28" rx="6" fill="#e2e8f0"/>
+    <rect x="25" y="307" width="66" height="22" rx="5" fill="#ffffff"/>
+    <text x="58" y="322" font-size="10.5" font-weight="600" fill="#0f172a" text-anchor="middle">Letter</text>
+    <text x="125" y="322" font-size="10.5" fill="#64748b" text-anchor="middle">A4</text>
+
+    <rect x="172" y="304" width="142" height="28" rx="6" fill="#e2e8f0"/>
+    <rect x="220" y="307" width="48" height="22" rx="5" fill="#ffffff"/>
+    <text x="196" y="322" font-size="9.5" fill="#64748b" text-anchor="middle">Dense</text>
+    <text x="244" y="322" font-size="9.5" font-weight="600" fill="#0f172a" text-anchor="middle">Norm</text>
+    <text x="292" y="322" font-size="9.5" fill="#64748b" text-anchor="middle">Roomy</text>
+
+    <!-- Wizard Buttons -->
+    <rect x="22" y="352" width="292" height="34" rx="7" fill="#0f4c5c"/>
+    <text x="168" y="373" font-size="11.5" font-weight="600" fill="#ffffff" text-anchor="middle">Executive Design Wizard</text>
+    <rect x="22" y="394" width="292" height="34" rx="7" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="168" y="415" font-size="11.5" font-weight="600" fill="#1e293b" text-anchor="middle">Manage Role Groups</text>
+
+    <!-- Export Actions Summary -->
+    <line x1="22" y1="448" x2="314" y2="448" stroke="#e2e8f0"/>
+    <text x="22" y="470" font-size="11" font-weight="700" fill="#475569">EXPORT OPTIONS (STEP 6)</text>
+    <rect x="22" y="482" width="140" height="30" rx="6" fill="#0f172a"/>
+    <text x="92" y="501" font-size="11" font-weight="600" fill="#ffffff" text-anchor="middle">Export PDF (Vector)</text>
+    <rect x="172" y="482" width="142" height="30" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="243" y="501" font-size="11" font-weight="600" fill="#1e293b" text-anchor="middle">Export Word DOCX</text>
+
+    <rect x="22" y="522" width="292" height="28" rx="6" fill="#fffbeb" stroke="#fcd34d"/>
+    <text x="168" y="540" font-size="10.2" font-weight="600" fill="#92400e" text-anchor="middle">⚠ PowerPoint PPTX — Work in Progress</text>
+
+    <text x="22" y="576" font-size="10" fill="#64748b">Smart page breaks automatically keep</text>
+    <text x="22" y="589" font-size="10" fill="#64748b">Education &amp; Skills together on a fresh page.</text>
+  </g>
+
+  <!-- Right Paper Sheet: Executive Hybrid -->
+  <g transform="translate(414, 124)" filter="url(#sh4)">
+    <rect x="0" y="0" width="738" height="602" rx="4" fill="#ffffff" stroke="#e2e8f0"/>
+    <rect x="0" y="0" width="738" height="7" fill="#0f4c5c"/>
+
+    <!-- Masthead -->
+    <text x="38" y="48" font-size="25" font-weight="700" fill="#0f172a">Maya Patel</text>
+    <text x="38" y="69" font-size="12.5" font-weight="600" fill="#0f4c5c">Principal Platform Engineer · Distributed Systems</text>
+    <rect x="38" y="79" width="174" height="20" rx="4" fill="#f1f7f8" stroke="#cfe2e5"/>
+    <text x="125" y="93" font-size="9.5" font-weight="700" fill="#0f172a" text-anchor="middle">maya.patel@example.com</text>
+    <rect x="220" y="79" width="108" height="20" rx="4" fill="#f1f7f8" stroke="#cfe2e5"/>
+    <text x="274" y="93" font-size="9.5" font-weight="700" fill="#0f172a" text-anchor="middle">(415) 555-0192</text>
+    <!-- Portrait frame -->
+    <rect x="634" y="24" width="66" height="66" rx="10" fill="#e6f2f5" stroke="#cfe2e5"/>
+    <circle cx="667" cy="49" r="11" fill="#0f4c5c" opacity="0.35"/>
+    <path d="M648 80 Q667 64 686 80" fill="#0f4c5c" opacity="0.35"/>
+
+    <!-- KPI Metrics Strip -->
+    <rect x="0" y="112" width="738" height="46" fill="#f1f7f8"/>
+    <line x1="0" y1="112" x2="738" y2="112" stroke="#cfe2e5"/>
+    <line x1="0" y1="158" x2="738" y2="158" stroke="#cfe2e5"/>
+    <g transform="translate(38, 130)">
+      <text x="0" y="0" font-size="8.5" font-weight="700" fill="#475569">CAREER SPAN</text>
+      <text x="0" y="19" font-size="16" font-weight="700" fill="#0f4c5c">10 yrs</text>
+      <line x1="150" y1="-8" x2="150" y2="20" stroke="#cfe2e5"/>
+      <text x="172" y="0" font-size="8.5" font-weight="700" fill="#475569">ROLES HELD</text>
+      <text x="172" y="19" font-size="16" font-weight="700" fill="#0f4c5c">3</text>
+      <line x1="330" y1="-8" x2="330" y2="20" stroke="#cfe2e5"/>
+      <text x="352" y="0" font-size="8.5" font-weight="700" fill="#475569">KEY PROJECTS</text>
+      <text x="352" y="19" font-size="16" font-weight="700" fill="#0f4c5c">2</text>
+      <line x1="510" y1="-8" x2="510" y2="20" stroke="#cfe2e5"/>
+      <text x="532" y="0" font-size="8.5" font-weight="700" fill="#475569">CERTIFICATIONS</text>
+      <text x="532" y="19" font-size="16" font-weight="700" fill="#0f4c5c">2</text>
+    </g>
+
+    <!-- Dual Chart Box -->
+    <rect x="38" y="176" width="662" height="128" rx="8" fill="#f8fafc" stroke="#cfe2e5"/>
+    <line x1="370" y1="190" x2="370" y2="290" stroke="#e2e8f0"/>
+
+    <!-- Left Chart: Timeline -->
+    <text x="56" y="198" font-size="9.5" font-weight="700" fill="#0f4c5c" letter-spacing="0.6">CAREER TENURE TIMELINE</text>
+    <g transform="translate(56, 214)" font-size="9">
+      <text x="0" y="6" fill="#0f172a" font-weight="600">Northstar Logistics</text>
+      <text x="292" y="6" fill="#475569" font-weight="700" text-anchor="end">5 yrs</text>
+      <rect x="0" y="11" width="292" height="7" rx="3" fill="#e2e8f0"/>
+      <rect x="152" y="11" width="140" height="7" rx="3" fill="#0f4c5c"/>
+
+      <text x="0" y="34" fill="#0f172a" font-weight="600">HarborPay Systems</text>
+      <text x="292" y="34" fill="#475569" font-weight="700" text-anchor="end">4 yrs</text>
+      <rect x="0" y="39" width="292" height="7" rx="3" fill="#e2e8f0"/>
+      <rect x="66" y="39" width="102" height="7" rx="3" fill="#1d6f82"/>
+
+      <text x="0" y="62" fill="#0f172a" font-weight="600">Redwood Health Data</text>
+      <text x="292" y="62" fill="#475569" font-weight="700" text-anchor="end">3 yrs</text>
+      <rect x="0" y="67" width="292" height="7" rx="3" fill="#e2e8f0"/>
+      <rect x="0" y="67" width="78" height="7" rx="3" fill="#4b94a6"/>
+    </g>
+
+    <!-- Right Chart: Donut Skills -->
+    <text x="392" y="198" font-size="9.5" font-weight="700" fill="#0f4c5c" letter-spacing="0.6">SKILLS BY WEIGHT</text>
+    <g transform="translate(442, 246)">
+      <circle r="32" fill="none" stroke="#e2e8f0" stroke-width="14"/>
+      <circle r="32" fill="none" stroke="#0f4c5c" stroke-width="14" stroke-dasharray="78 130" transform="rotate(-90)"/>
+      <circle r="32" fill="none" stroke="#1d6f82" stroke-width="14" stroke-dasharray="56 152" stroke-dashoffset="-78" transform="rotate(-90)"/>
+      <circle r="32" fill="none" stroke="#4b94a6" stroke-width="14" stroke-dasharray="42 166" stroke-dashoffset="-134" transform="rotate(-90)"/>
+      <circle r="32" fill="none" stroke="#94a3b8" stroke-width="14" stroke-dasharray="28 180" stroke-dashoffset="-176" transform="rotate(-90)"/>
+      <text y="3" font-size="10.5" font-weight="700" fill="#0f172a" text-anchor="middle">100%</text>
+    </g>
+    <g transform="translate(502, 224)" font-size="9.5" fill="#334155">
+      <circle cx="0" cy="-3" r="4" fill="#0f4c5c"/><text x="10" y="0">Kubernetes &amp; Cloud</text><text x="180" y="0" text-anchor="end" font-weight="700">38%</text>
+      <circle cx="0" cy="17" r="4" fill="#1d6f82"/><text x="10" y="20">Distributed Systems</text><text x="180" y="20" text-anchor="end" font-weight="700">28%</text>
+      <circle cx="0" cy="37" r="4" fill="#4b94a6"/><text x="10" y="40">Go &amp; Python</text><text x="180" y="40" text-anchor="end" font-weight="700">20%</text>
+      <circle cx="0" cy="57" r="4" fill="#94a3b8"/><text x="10" y="60">Observability</text><text x="180" y="60" text-anchor="end" font-weight="700">14%</text>
+    </g>
+
+    <!-- Summary Card -->
+    <text x="38" y="328" font-size="9.5" font-weight="700" fill="#0f4c5c" letter-spacing="0.8">SUMMARY</text>
+    <rect x="38" y="336" width="662" height="52" rx="6" fill="#f1f7f8" stroke="#cfe2e5"/>
+    <rect x="38" y="336" width="4" height="52" rx="2" fill="#0f4c5c"/>
+    <text x="54" y="357" font-size="10.2" fill="#334155">Principal Platform Engineer with 10+ years delivering reliable distributed infrastructure, automated deployments,</text>
+    <text x="54" y="373" font-size="10" font-weight="700" fill="#475569">10 yrs experience · 3 roles · 2 key projects · 2 certifications · 4 skill domains</text>
+
+    <!-- Projects Case Study Card -->
+    <text x="38" y="414" font-size="9.5" font-weight="700" fill="#0f4c5c" letter-spacing="0.8">KEY PROJECTS</text>
+    <rect x="38" y="422" width="662" height="90" rx="6" fill="#ffffff" stroke="#cfe2e5"/>
+    <rect x="38" y="422" width="662" height="28" rx="6" fill="#f1f7f8"/>
+    <rect x="38" y="422" width="4" height="90" rx="2" fill="#0f4c5c"/>
+    <text x="54" y="440" font-size="10.5" font-weight="700" fill="#0f172a">PROJECT 01 · Multi-Region Kubernetes Platform Migration</text>
+    <text x="684" y="440" font-size="9.2" fill="#475569" text-anchor="end">Lead Architect</text>
+    <text x="54" y="468" font-size="9.5" fill="#334155">• Migrated 60+ microservices across two cloud regions with zero customer downtime.</text>
+    <text x="54" y="484" font-size="9.5" fill="#334155">• Built OpenTelemetry tracing pipeline and GitOps workflows for 14 engineering squads.</text>
+    <text x="54" y="501" font-size="9.5" font-weight="700" fill="#0f4c5c">Key Outcome: 42% lower compute spend · 99.99% uptime SLA</text>
+
+    <!-- Smart Page Break Indicator -->
+    <line x1="38" y1="534" x2="220" y2="534" stroke="#cbd5e1" stroke-dasharray="4 4"/>
+    <text x="369" y="538" font-size="8.8" font-weight="700" fill="#64748b" text-anchor="middle" letter-spacing="0.7">FRESH PAGE BREAK · PROJECTS EXCEEDS HALF PAGE</text>
+    <line x1="518" y1="534" x2="700" y2="534" stroke="#cbd5e1" stroke-dasharray="4 4"/>
+
+    <!-- Education & Skills Grouped on Fresh Page -->
+    <text x="38" y="560" font-size="9.5" font-weight="700" fill="#0f4c5c" letter-spacing="0.8">EDUCATION &amp; SKILLS (MOVED TOGETHER TO FRESH PAGE)</text>
+    <text x="38" y="580" font-size="10" font-weight="700" fill="#0f172a">B.S. Computer Science · University of Washington</text>
+    <text x="410" y="580" font-size="9.5" fill="#334155">Kubernetes · Terraform · Go · Python · AWS · OpenTelemetry</text>
+  </g>
+</svg>

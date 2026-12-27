@@ -10,6 +10,7 @@ A private, browser-based resume builder wizard that turns an existing PDF or Wor
 
 ## Table of Contents
 
+- [Visual Preview](#visual-preview)
 - [Core Features](#core-features)
 - [How the 6-Step Wizard Works](#how-the-6-step-wizard-works)
 - [Smart Pagination (Projects / Education / Skills)](#smart-pagination-projects--education--skills)
@@ -21,6 +22,24 @@ A private, browser-based resume builder wizard that turns an existing PDF or Wor
 - [Getting Started](#getting-started)
 - [Recommended Local Models](#recommended-local-models)
 - [Scripts](#scripts)
+
+---
+
+## Visual Preview
+
+> *These vector UI previews illustrate the layout and flow of Resume Studio's key screens. You can replace the files under `docs/screenshots/` with live browser PNG screenshots anytime.*
+
+### 1. Home Page — Upload & How It Works Guide
+![Resume Studio Home Page — Upload and How It Works Guide](./docs/screenshots/01-home-upload.svg)
+
+### 2. Step 2 — Split & Order Section Blocks
+![Step 2 — Split and Order Resume Sections](./docs/screenshots/02-split-and-order.svg)
+
+### 3. Step 4 — Review Content & Missing-Field Gap Checker
+![Step 4 — Review Content and Gap Checker](./docs/screenshots/03-review-and-gaps.svg)
+
+### 4. Step 5 & Step 6 — Executive Hybrid Template, Charts & Smart Page Break
+![Step 5 and Step 6 — Executive Hybrid Template and Export](./docs/screenshots/04-template-and-export.svg)
 
 ---
 
