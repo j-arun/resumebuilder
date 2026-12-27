@@ -42,6 +42,7 @@ interface Step6ExportProps {
   onReviewGaps: () => void;
   onBack: () => void;
   onChangeLayout?: (next: TemplateLayout) => void;
+  onUpdateResume?: (next: ResumeData) => void;
 }
 
 export function Step6Export({
@@ -57,6 +58,7 @@ export function Step6Export({
   onReviewGaps,
   onBack,
   onChangeLayout,
+  onUpdateResume,
 }: Step6ExportProps) {
   const [exporting, setExporting] = useState<'pdf' | 'docx' | 'pptx' | 'print' | 'save' | null>(
     null
@@ -159,6 +161,29 @@ export function Step6Export({
       ...layout,
       separateProjectsPage: separate,
       layoutVersion: 2,
+    });
+  };
+
+  const reorderProjects = (fromIndex: number, toIndex: number) => {
+    if (!onUpdateResume) return;
+    const items = [...resumeData.projects.items];
+    if (
+      fromIndex === toIndex ||
+      fromIndex < 0 ||
+      toIndex < 0 ||
+      fromIndex >= items.length ||
+      toIndex >= items.length
+    ) {
+      return;
+    }
+    const [moved] = items.splice(fromIndex, 1);
+    items.splice(toIndex, 0, moved);
+    onUpdateResume({
+      ...resumeData,
+      projects: {
+        ...resumeData.projects,
+        items,
+      },
     });
   };
 
@@ -641,9 +666,10 @@ export function Step6Export({
             resumeData={resumeData}
             templateId={selectedTemplate}
             layout={layout}
-            interactiveDrag={Boolean(onChangeLayout)}
+            interactiveDrag={Boolean(onChangeLayout || onUpdateResume)}
             onMoveSection={onChangeLayout ? moveSection : undefined}
             onMoveSectionStep={onChangeLayout ? moveSectionStep : undefined}
+            onReorderProjects={onUpdateResume ? reorderProjects : undefined}
             onToggleProjectsPage={
               onChangeLayout ? handleToggleProjectsPage : undefined
             }

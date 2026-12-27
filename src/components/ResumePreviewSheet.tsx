@@ -65,6 +65,7 @@ interface ResumePreviewSheetProps {
   ) => void;
   onMoveSectionStep?: (key: SectionKey, direction: 'up' | 'down') => void;
   onToggleProjectsPage?: (separate: boolean) => void;
+  onReorderProjects?: (fromIndex: number, toIndex: number) => void;
 }
 
 function getContactItems(resume: ResumeData): string[] {
@@ -122,10 +123,121 @@ export function ResumePreviewSheet({
   onMoveSection,
   onMoveSectionStep,
   onToggleProjectsPage,
+  onReorderProjects,
 }: ResumePreviewSheetProps) {
   const [draggingKey, setDraggingKey] = useState<SectionKey | null>(null);
   const [dragOverKey, setDragOverKey] = useState<SectionKey | null>(null);
   const [dragOverZone, setDragOverZone] = useState<'main' | 'sidebar' | null>(null);
+  const [draggingProjectIdx, setDraggingProjectIdx] = useState<number | null>(null);
+  const [dragOverProjectIdx, setDragOverProjectIdx] = useState<number | null>(null);
+
+  const canReorderProjects =
+    interactiveDrag &&
+    Boolean(onReorderProjects) &&
+    resumeData.projects.items.length > 1;
+
+  const getProjectDragProps = (idx: number) => ({
+    draggable: canReorderProjects,
+    onDragStart: (e: React.DragEvent<HTMLElement>) => {
+      if (!canReorderProjects) return;
+      e.stopPropagation();
+      setDraggingProjectIdx(idx);
+      setDraggingKey(null);
+      setDragOverKey(null);
+      setDragOverZone(null);
+      e.dataTransfer.setData('application/x-project-index', String(idx));
+      e.dataTransfer.effectAllowed = 'move';
+    },
+    onDragOver: (e: React.DragEvent<HTMLElement>) => {
+      if (!canReorderProjects) return;
+      if (
+        draggingProjectIdx === null &&
+        !e.dataTransfer.types.includes('application/x-project-index')
+      ) {
+        return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      if (draggingProjectIdx !== idx) {
+        setDragOverProjectIdx(idx);
+      }
+    },
+    onDragLeave: (e: React.DragEvent<HTMLElement>) => {
+      e.stopPropagation();
+      if (dragOverProjectIdx === idx) setDragOverProjectIdx(null);
+    },
+    onDrop: (e: React.DragEvent<HTMLElement>) => {
+      if (!canReorderProjects) return;
+      const raw = e.dataTransfer.getData('application/x-project-index');
+      const fromIdx = raw !== '' ? Number(raw) : draggingProjectIdx;
+      if (fromIdx === null || Number.isNaN(fromIdx)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (fromIdx !== idx && onReorderProjects) {
+        onReorderProjects(fromIdx, idx);
+      }
+      setDraggingProjectIdx(null);
+      setDragOverProjectIdx(null);
+    },
+    onDragEnd: (e: React.DragEvent<HTMLElement>) => {
+      e.stopPropagation();
+      setDraggingProjectIdx(null);
+      setDragOverProjectIdx(null);
+    },
+  });
+
+  const getProjectDragClass = (idx: number) => {
+    if (!canReorderProjects) return '';
+    const isDragging = draggingProjectIdx === idx;
+    const isOver = dragOverProjectIdx === idx && draggingProjectIdx !== idx;
+    return `cursor-grab active:cursor-grabbing transition-all ${
+      isDragging ? 'opacity-45 scale-[0.99]' : ''
+    } ${isOver ? 'ring-2 ring-blue-500 ring-offset-1' : ''}`;
+  };
+
+  const renderProjectMoveControls = (idx: number, total: number) => {
+    if (!canReorderProjects || !onReorderProjects) return null;
+    return (
+      <div
+        className="no-print inline-flex items-center gap-0.5 rounded border border-slate-200 bg-white/95 px-1 py-0.5 shadow-sm opacity-80 group-hover/proj:opacity-100 transition-opacity shrink-0"
+        onClick={(e) => e.stopPropagation()}
+        onMouseDown={(e) => e.stopPropagation()}
+      >
+        <span
+          title="Drag to reorder project"
+          className="inline-flex h-4 w-4 items-center justify-center text-slate-400 cursor-grab active:cursor-grabbing"
+        >
+          <GripVertical className="h-3 w-3" />
+        </span>
+        <button
+          type="button"
+          disabled={idx === 0}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (idx > 0) onReorderProjects(idx, idx - 1);
+          }}
+          title="Move project up"
+          aria-label={`Move project ${idx + 1} up`}
+          className="inline-flex h-4 w-4 items-center justify-center rounded text-slate-600 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-30 disabled:hover:bg-transparent"
+        >
+          <ArrowUp className="h-3 w-3" />
+        </button>
+        <button
+          type="button"
+          disabled={idx === total - 1}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (idx < total - 1) onReorderProjects(idx, idx + 1);
+          }}
+          title="Move project down"
+          aria-label={`Move project ${idx + 1} down`}
+          className="inline-flex h-4 w-4 items-center justify-center rounded text-slate-600 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-30 disabled:hover:bg-transparent"
+        >
+          <ArrowDown className="h-3 w-3" />
+        </button>
+      </div>
+    );
+  };
 
   const hidden = new Set(layout.hiddenSections);
   const accentGroup = resolveAccentGroup(layout.accentColor);
@@ -791,7 +903,8 @@ export function ResumePreviewSheet({
             {resumeData.projects.items.map((proj, i) => (
               <div
                 key={i}
-                className="flex flex-col rounded-md border border-t-[3px] p-3.5 break-inside-avoid"
+                {...getProjectDragProps(i)}
+                className={`group/proj flex flex-col rounded-md border border-t-[3px] p-3.5 break-inside-avoid ${getProjectDragClass(i)}`}
                 style={{
                   backgroundColor: accentGroup.tintBg,
                   borderColor: accentGroup.softBorder,
@@ -813,17 +926,20 @@ export function ResumePreviewSheet({
                     )}
                     Project {String(i + 1).padStart(2, '0')}
                   </span>
-                  {proj.domain && (
-                    <span
-                      className="max-w-[55%] rounded border bg-white px-1.5 py-0.5 text-right text-[8.5px] font-semibold uppercase tracking-wide leading-tight break-words"
-                      style={{
-                        color: accentGroup.isMonochrome ? accent : secondaryAccent,
-                        borderColor: accentGroup.softBorder,
-                      }}
-                    >
-                      {proj.domain}
-                    </span>
-                  )}
+                  <div className="flex items-center gap-1.5 min-w-0 justify-end">
+                    {proj.domain && (
+                      <span
+                        className="rounded border bg-white px-1.5 py-0.5 text-right text-[8.5px] font-semibold uppercase tracking-wide leading-tight break-words"
+                        style={{
+                          color: accentGroup.isMonochrome ? accent : secondaryAccent,
+                          borderColor: accentGroup.softBorder,
+                        }}
+                      >
+                        {proj.domain}
+                      </span>
+                    )}
+                    {renderProjectMoveControls(i, resumeData.projects.items.length)}
+                  </div>
                 </div>
                 <p className="mt-1.5 text-[11.5px] font-bold leading-snug text-slate-900 break-words">
                   {proj.name || `Project ${i + 1}`}
@@ -878,7 +994,8 @@ export function ResumePreviewSheet({
             {resumeData.projects.items.map((proj, i) => (
               <div
                 key={i}
-                className="rounded-md border border-l-[3px] bg-white overflow-hidden break-inside-avoid"
+                {...getProjectDragProps(i)}
+                className={`group/proj rounded-md border border-l-[3px] bg-white overflow-hidden break-inside-avoid ${getProjectDragClass(i)}`}
                 style={{
                   borderColor: accentGroup.softBorder,
                   borderLeftColor: accentGroup.isMonochrome ? accent : secondaryAccent,
@@ -922,11 +1039,14 @@ export function ResumePreviewSheet({
                       {proj.name || `Project ${i + 1}`}
                     </p>
                   </div>
-                  {proj.role && (
-                    <span className="max-w-[38%] shrink-0 text-right text-[10px] font-medium leading-snug text-slate-600 break-words">
-                      {proj.role}
-                    </span>
-                  )}
+                  <div className="flex flex-col items-end gap-1 max-w-[42%] shrink-0">
+                    {renderProjectMoveControls(i, resumeData.projects.items.length)}
+                    {proj.role && (
+                      <span className="text-right text-[10px] font-medium leading-snug text-slate-600 break-words">
+                        {proj.role}
+                      </span>
+                    )}
+                  </div>
                 </div>
                 <div
                   className={`grid gap-3 p-3.5 ${
@@ -980,7 +1100,8 @@ export function ResumePreviewSheet({
           {resumeData.projects.items.map((proj, i) => (
             <div
               key={i}
-              className="rounded-md border border-slate-200/90 border-l-[3px] bg-slate-50/55 px-3.5 py-2.5 break-inside-avoid"
+              {...getProjectDragProps(i)}
+              className={`group/proj rounded-md border border-slate-200/90 border-l-[3px] bg-slate-50/55 px-3.5 py-2.5 break-inside-avoid ${getProjectDragClass(i)}`}
               style={{ borderLeftColor: accent }}
             >
               <div className="flex items-start justify-between gap-3">
@@ -1011,15 +1132,18 @@ export function ResumePreviewSheet({
                     {proj.name || `Project ${i + 1}`}
                   </p>
                 </div>
-                {proj.role && (
-                  <span
-                    className={`max-w-[38%] shrink-0 text-right text-[10.5px] font-medium leading-snug text-slate-600 break-words ${
-                      isTechnical ? 'font-mono' : ''
-                    }`}
-                  >
-                    {proj.role}
-                  </span>
-                )}
+                <div className="flex flex-col items-end gap-1 max-w-[42%] shrink-0">
+                  {renderProjectMoveControls(i, resumeData.projects.items.length)}
+                  {proj.role && (
+                    <span
+                      className={`text-right text-[10.5px] font-medium leading-snug text-slate-600 break-words ${
+                        isTechnical ? 'font-mono' : ''
+                      }`}
+                    >
+                      {proj.role}
+                    </span>
+                  )}
+                </div>
               </div>
               {proj.techStack.length > 0 && (
                 <p
@@ -1450,9 +1574,9 @@ export function ResumePreviewSheet({
       <div
         key={key}
         data-section-key={key}
-        draggable={interactiveDrag}
+        draggable={interactiveDrag && Boolean(onMoveSection)}
         onDragStart={(e) => {
-          if (!interactiveDrag) return;
+          if (!interactiveDrag || !onMoveSection) return;
           setDraggingKey(key);
           e.dataTransfer.setData('text/plain', key);
           e.dataTransfer.effectAllowed = 'move';
@@ -1463,7 +1587,8 @@ export function ResumePreviewSheet({
           setDragOverZone(null);
         }}
         onDragOver={(e) => {
-          if (!interactiveDrag) return;
+          if (!interactiveDrag || !onMoveSection) return;
+          if (e.dataTransfer.types.includes('application/x-project-index')) return;
           e.preventDefault();
           e.stopPropagation();
           if (draggingKey && draggingKey !== key) {
@@ -1474,12 +1599,13 @@ export function ResumePreviewSheet({
           if (dragOverKey === key) setDragOverKey(null);
         }}
         onDrop={(e) => {
-          if (!interactiveDrag) return;
+          if (!interactiveDrag || !onMoveSection) return;
+          if (e.dataTransfer.types.includes('application/x-project-index')) return;
           e.preventDefault();
           e.stopPropagation();
           const sourceKey =
             (e.dataTransfer.getData('text/plain') as SectionKey) || draggingKey;
-          if (sourceKey && sourceKey !== key && onMoveSection) {
+          if (sourceKey && sourceKey !== key) {
             onMoveSection(sourceKey, zone, key);
           }
           setDraggingKey(null);
@@ -1489,7 +1615,7 @@ export function ResumePreviewSheet({
         className={`group relative rounded transition-all ${
           isFreshPageStart ? 'print:break-before-page print:pt-10' : ''
         } ${key === 'skills' ? 'break-inside-avoid' : ''} ${
-          interactiveDrag
+          interactiveDrag && onMoveSection
             ? 'hover:outline hover:outline-1 hover:outline-dashed hover:outline-slate-300 hover:bg-slate-50/40 cursor-grab active:cursor-grabbing -mx-1.5 px-1.5 py-0.5'
             : ''
         } ${isBeingDragged ? 'opacity-45' : ''} ${
@@ -2043,7 +2169,8 @@ export function ResumePreviewSheet({
                   projects.map((proj, idx) => (
                     <section
                       key={`${proj.name ?? 'portfolio'}-${idx}`}
-                      className="break-inside-avoid rounded-md border border-slate-200 border-l-[3px] bg-white overflow-hidden"
+                      {...getProjectDragProps(idx)}
+                      className={`group/proj break-inside-avoid rounded-md border border-slate-200 border-l-[3px] bg-white overflow-hidden ${getProjectDragClass(idx)}`}
                       style={{ borderLeftColor: accent }}
                     >
                       <div className="flex items-start justify-between gap-3 border-b border-slate-100 bg-slate-50/85 px-4 py-2.5">
@@ -2063,18 +2190,21 @@ export function ResumePreviewSheet({
                             </p>
                           )}
                         </div>
-                        {proj.domain && (
-                          <span
-                            className="max-w-[38%] shrink-0 rounded border px-2 py-0.5 text-right text-[9px] font-semibold uppercase tracking-wide leading-tight break-words"
-                            style={{
-                              color: accent,
-                              borderColor: `${accent}40`,
-                              backgroundColor: `${accent}0d`,
-                            }}
-                          >
-                            {proj.domain}
-                          </span>
-                        )}
+                        <div className="flex flex-col items-end gap-1 max-w-[42%] shrink-0">
+                          {renderProjectMoveControls(idx, projects.length)}
+                          {proj.domain && (
+                            <span
+                              className="rounded border px-2 py-0.5 text-right text-[9px] font-semibold uppercase tracking-wide leading-tight break-words"
+                              style={{
+                                color: accent,
+                                borderColor: `${accent}40`,
+                                backgroundColor: `${accent}0d`,
+                              }}
+                            >
+                              {proj.domain}
+                            </span>
+                          )}
+                        </div>
                       </div>
 
                       <div className="px-4 py-3 space-y-2.5">

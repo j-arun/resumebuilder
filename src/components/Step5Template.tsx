@@ -304,6 +304,28 @@ export function Step5Template({
     });
   };
 
+  const reorderProjects = (fromIndex: number, toIndex: number) => {
+    const items = [...resumeData.projects.items];
+    if (
+      fromIndex === toIndex ||
+      fromIndex < 0 ||
+      toIndex < 0 ||
+      fromIndex >= items.length ||
+      toIndex >= items.length
+    ) {
+      return;
+    }
+    const [moved] = items.splice(fromIndex, 1);
+    items.splice(toIndex, 0, moved);
+    onUpdateResume({
+      ...resumeData,
+      projects: {
+        ...resumeData.projects,
+        items,
+      },
+    });
+  };
+
   const toggleHidden = (key: SectionKey) => {
     const nextHidden = hiddenSet.has(key)
       ? layout.hiddenSections.filter((k) => k !== key)
@@ -1032,6 +1054,7 @@ export function Step5Template({
             }}
             onMoveSection={moveSection}
             onMoveSectionStep={moveSectionStep}
+            onReorderProjects={reorderProjects}
             onToggleProjectsPage={(separate) =>
               onChangeLayout({
                 ...layout,

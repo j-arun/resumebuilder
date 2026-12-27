@@ -738,6 +738,7 @@ export default function App() {
             onReviewGaps={revisitAllGaps}
             onBack={() => goToStep(5)}
             onChangeLayout={setLayout}
+            onUpdateResume={setResumeData}
           />
         )}
       </main>
