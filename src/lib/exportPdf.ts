@@ -333,9 +333,17 @@ export function exportResumeToPdf(
       doc.setFontSize(9.8 * fontScale);
       doc.setTextColor(ar, ag, ab);
       doc.text(titleText.toUpperCase(), x, y);
-      y += 13;
+      y += 4;
+      doc.setDrawColor(br, bg, bb);
+      doc.setLineWidth(0.6);
+      doc.line(x, y, x + width, y);
+      y += 12;
     } else if (headingStyle === 'rail') {
-      doc.setFillColor(ar, ag, ab);
+      doc.setFillColor(
+        accentGroup.isMonochrome ? ar : sr,
+        accentGroup.isMonochrome ? ag : sg,
+        accentGroup.isMonochrome ? ab : sb
+      );
       doc.rect(x, y - 8, 2.5, 10, 'F');
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(9.8 * fontScale);
@@ -510,10 +518,16 @@ export function exportResumeToPdf(
           y = ensureSpace(y, rowH + 8);
           pair.forEach((g, idx) => {
             const tx = x + idx * (tileW + colGap);
-            doc.setFillColor(248, 250, 252);
-            doc.setDrawColor(226, 232, 240);
-            doc.setLineWidth(0.6);
+            doc.setFillColor(tr, tg, tb);
+            doc.setDrawColor(br, bg, bb);
+            doc.setLineWidth(0.65);
             doc.roundedRect(tx, y - 6, tileW, rowH, 2.5, 2.5, 'FD');
+            doc.setFillColor(
+              accentGroup.isMonochrome ? ar : sr,
+              accentGroup.isMonochrome ? ag : sg,
+              accentGroup.isMonochrome ? ab : sb
+            );
+            doc.rect(tx, y - 5.5, 2.4, rowH - 1, 'F');
 
             doc.setFont('helvetica', 'bold');
             doc.setFontSize(7.6 * fontScale);
@@ -536,6 +550,136 @@ export function exportResumeToPdf(
           y += rowH + 7;
         }
         return y + sectionGap * 0.5;
+      }
+
+      if (execStyles?.skillsStyle === 'bars') {
+        const rankedAll = getRankedSkillYears(resume, 16);
+        const skillMetaMap = new Map(
+          rankedAll.map((s) => [s.name.toLowerCase(), s])
+        );
+        const maxSkillYears = Math.max(1, ...rankedAll.map((s) => s.years));
+        const colGap = 14;
+        const barColW = (width - colGap) / 2;
+
+        for (const group of resume.skills.groups) {
+          const tracked = group.items
+            .map((name) => skillMetaMap.get(name.toLowerCase()) ?? null)
+            .filter((item): item is NonNullable<typeof item> => Boolean(item))
+            .slice(0, 4);
+          const barRows = Math.ceil(tracked.length / 2);
+          const estH = lineGap * 1.4 + barRows * 12;
+          y = ensureSpace(y, estH);
+
+          // Group category + items line
+          const prefix = `${group.category}: `;
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(8.9 * fontScale);
+          const prefixW = doc.getTextWidth(prefix);
+          doc.setTextColor(15, 23, 42);
+          doc.text(prefix, x, y);
+
+          const remainder = group.items.join(' · ');
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(8.7 * fontScale);
+          doc.setTextColor(51, 65, 85);
+          if (width - prefixW < 85) {
+            y += lineGap * 0.92;
+            y = drawWrapped(
+              remainder,
+              x,
+              y,
+              width,
+              8.7 * fontScale,
+              [51, 65, 85],
+              'helvetica',
+              'normal',
+              lineGap * 0.9,
+              ensureSpace
+            );
+          } else {
+            const firstLines = doc.splitTextToSize(remainder, width - prefixW) as string[];
+            doc.text(firstLines[0] || '', x + prefixW, y);
+            y += lineGap * 0.92;
+            if (firstLines.length > 1) {
+              const rest = firstLines.slice(1).join(' ');
+              y = drawWrapped(
+                rest,
+                x,
+                y,
+                width,
+                8.7 * fontScale,
+                [51, 65, 85],
+                'helvetica',
+                'normal',
+                lineGap * 0.9,
+                ensureSpace
+              );
+            }
+          }
+
+          // 2-column horizontal proficiency bars for tracked skills
+          if (tracked.length > 0) {
+            y += 2;
+            for (let r = 0; r < tracked.length; r += 2) {
+              y = ensureSpace(y, 13);
+              const pair = tracked.slice(r, r + 2);
+              pair.forEach((t, idx) => {
+                const bx = x + idx * (barColW + colGap);
+                const labelW = 68;
+                const valW = 28;
+                const trackX = bx + labelW + 4;
+                const trackW = Math.max(36, barColW - labelW - valW - 8);
+                const widthPct =
+                  typeof t.pct === 'number' && t.pct > 0
+                    ? Math.min(100, Math.max(8, t.pct))
+                    : Math.min(
+                        100,
+                        Math.max(10, Math.round((t.years / maxSkillYears) * 100))
+                      );
+
+                doc.setFont('helvetica', 'normal');
+                doc.setFontSize(7.6 * fontScale);
+                doc.setTextColor(51, 65, 85);
+                const shortName =
+                  t.name.length > 15 ? `${t.name.slice(0, 14)}…` : t.name;
+                doc.text(shortName, bx, y + 1);
+
+                // Bar track
+                doc.setFillColor(226, 232, 240);
+                doc.roundedRect(trackX, y - 3.6, trackW, 4.6, 1.2, 1.2, 'F');
+                // Bar fill
+                doc.setFillColor(ar, ag, ab);
+                doc.roundedRect(
+                  trackX,
+                  y - 3.6,
+                  Math.max(4, (trackW * widthPct) / 100),
+                  4.6,
+                  1.2,
+                  1.2,
+                  'F'
+                );
+
+                // Right value label
+                doc.setFont('helvetica', 'bold');
+                doc.setFontSize(7.4 * fontScale);
+                doc.setTextColor(
+                  accentGroup.isMonochrome ? 75 : sr,
+                  accentGroup.isMonochrome ? 85 : sg,
+                  accentGroup.isMonochrome ? 99 : sb
+                );
+                doc.text(
+                  t.pct ? `${t.pct}%` : `${t.years}y`,
+                  bx + barColW,
+                  y + 1,
+                  { align: 'right' }
+                );
+              });
+              y += 11.5;
+            }
+          }
+          y += 4;
+        }
+        return y + sectionGap * 0.4;
       }
 
       for (const group of resume.skills.groups) {
@@ -785,7 +929,234 @@ export function exportResumeToPdf(
     // PROJECTS
     if (key === 'projects') {
       const isCaseStudy = execStyles?.projectsStyle === 'case-study';
+      const isGrid = execStyles?.projectsStyle === 'grid';
       const projList = resume.projects.items;
+
+      if (isGrid) {
+        const colGap = 10;
+        const cardW = (width - colGap) / 2;
+        const pad = 9;
+        const innerW = cardW - pad * 2;
+        const bulletIndent = 8.5;
+
+        const measureGridCard = (proj: (typeof projList)[number], idx: number) => {
+          const eyebrow = `PROJECT ${String(idx + 1).padStart(2, '0')}`;
+          const domainMaxW = innerW * 0.52;
+          let domainLines: string[] = [];
+          if (proj.domain) {
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(6.1 * fontScale);
+            domainLines = doc.splitTextToSize(proj.domain.toUpperCase(), domainMaxW - 6) as string[];
+          }
+          const topH = Math.max(10, domainLines.length * 7.8 + 4);
+
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(8.8 * fontScale);
+          const titleLines = doc.splitTextToSize(proj.name || `Project ${idx + 1}`, innerW) as string[];
+
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(7.6 * fontScale);
+          const roleLines = proj.role ? (doc.splitTextToSize(proj.role, innerW) as string[]) : [];
+
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(7.2 * fontScale);
+          const stackLines =
+            proj.techStack.length > 0
+              ? (doc.splitTextToSize(proj.techStack.join(' · '), innerW) as string[])
+              : [];
+
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(7.7 * fontScale);
+          const respItems = proj.responsibilities.map(
+            (r) => doc.splitTextToSize(r, Math.max(40, innerW - bulletIndent)) as string[]
+          );
+          const respLinesCount = respItems.reduce((acc, ls) => acc + ls.length, 0);
+
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(7.4 * fontScale);
+          const outItems = proj.outcomes.map(
+            (o) => doc.splitTextToSize(o, Math.max(40, innerW - 10 - bulletIndent)) as string[]
+          );
+          const outLinesCount = outItems.reduce((acc, ls) => acc + ls.length, 0);
+
+          const outBoxH =
+            outItems.length > 0
+              ? 14 + outLinesCount * 9.5 + Math.max(0, outItems.length - 1) * 1.2
+              : 0;
+
+          const totalH =
+            pad +
+            topH +
+            3 +
+            titleLines.length * 10.6 +
+            (roleLines.length > 0 ? roleLines.length * 9.4 + 1 : 0) +
+            (stackLines.length > 0 ? stackLines.length * 9.2 + 2 : 0) +
+            (respItems.length > 0
+              ? 3 + respLinesCount * 9.8 + Math.max(0, respItems.length - 1) * 1.2
+              : 0) +
+            (outBoxH > 0 ? 5 + outBoxH : 0) +
+            pad;
+
+          return {
+            eyebrow,
+            domainLines,
+            topH,
+            titleLines,
+            roleLines,
+            stackLines,
+            respItems,
+            outItems,
+            outBoxH,
+            totalH,
+          };
+        };
+
+        for (let i = 0; i < projList.length; i += 2) {
+          const pair = projList.slice(i, i + 2);
+          const measured = pair.map((p, idx) => measureGridCard(p, i + idx));
+          const rowH = Math.max(...measured.map((m) => m.totalH), 64);
+
+          y = ensureSpace(y, Math.min(rowH + 10, pageHeight - 96));
+          const rowTop = y - 6;
+
+          pair.forEach((_, idx) => {
+            const cx = x + idx * (cardW + colGap);
+            const m = measured[idx];
+
+            // Card fill, soft border, bold top accent bar
+            doc.setFillColor(tr, tg, tb);
+            doc.setDrawColor(br, bg, bb);
+            doc.setLineWidth(0.65);
+            doc.roundedRect(cx, rowTop, cardW, rowH, 2.5, 2.5, 'FD');
+            doc.setFillColor(ar, ag, ab);
+            doc.rect(cx + 0.3, rowTop + 0.3, cardW - 0.6, 2.6, 'F');
+
+            // Eyebrow & right domain badge
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(6.6 * fontScale);
+            doc.setTextColor(ar, ag, ab);
+            doc.text(m.eyebrow, cx + pad, rowTop + pad + 5);
+
+            if (m.domainLines.length > 0) {
+              const widestDom = m.domainLines.reduce(
+                (maxW, l) => Math.max(maxW, doc.getTextWidth(l)),
+                0
+              );
+              const badgeW = Math.min(innerW * 0.56, widestDom + 8);
+              const badgeH = m.domainLines.length * 7.8 + 4;
+              const bx = cx + cardW - pad - badgeW;
+              const by = rowTop + pad - 1;
+              doc.setFillColor(255, 255, 255);
+              doc.setDrawColor(br, bg, bb);
+              doc.setLineWidth(0.5);
+              doc.roundedRect(bx, by, badgeW, badgeH, 1.5, 1.5, 'FD');
+              doc.setFont('helvetica', 'bold');
+              doc.setFontSize(6.1 * fontScale);
+              doc.setTextColor(
+                accentGroup.isMonochrome ? ar : sr,
+                accentGroup.isMonochrome ? ag : sg,
+                accentGroup.isMonochrome ? ab : sb
+              );
+              let dly = by + 7.2;
+              for (const dl of m.domainLines) {
+                doc.text(dl, bx + badgeW / 2, dly, { align: 'center' });
+                dly += 7.8;
+              }
+            }
+
+            let cy = rowTop + pad + m.topH + 6;
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(8.8 * fontScale);
+            doc.setTextColor(15, 23, 42);
+            for (const tl of m.titleLines) {
+              doc.text(tl, cx + pad, cy);
+              cy += 10.6;
+            }
+
+            if (m.roleLines.length > 0) {
+              doc.setFont('helvetica', 'normal');
+              doc.setFontSize(7.6 * fontScale);
+              doc.setTextColor(71, 85, 105);
+              for (const rl of m.roleLines) {
+                doc.text(rl, cx + pad, cy);
+                cy += 9.4;
+              }
+              cy += 1;
+            }
+
+            if (m.stackLines.length > 0) {
+              doc.setFont('helvetica', 'bold');
+              doc.setFontSize(7.2 * fontScale);
+              doc.setTextColor(ar, ag, ab);
+              for (const sl of m.stackLines) {
+                doc.text(sl, cx + pad, cy);
+                cy += 9.2;
+              }
+              cy += 2;
+            }
+
+            if (m.respItems.length > 0) {
+              cy += 2;
+              for (const itemLines of m.respItems) {
+                doc.setFont('helvetica', 'normal');
+                doc.setFontSize(7.7 * fontScale);
+                doc.setTextColor(
+                  accentGroup.isMonochrome ? ar : sr,
+                  accentGroup.isMonochrome ? ag : sg,
+                  accentGroup.isMonochrome ? ab : sb
+                );
+                doc.text('•', cx + pad + 0.5, cy);
+                doc.setTextColor(51, 65, 85);
+                for (const line of itemLines) {
+                  doc.text(line, cx + pad + bulletIndent, cy);
+                  cy += 9.8;
+                }
+                cy += 1.2;
+              }
+            }
+
+            if (m.outItems.length > 0) {
+              const boxTop = cy - 2;
+              doc.setFillColor(255, 255, 255);
+              doc.setDrawColor(br, bg, bb);
+              doc.setLineWidth(0.5);
+              doc.roundedRect(cx + pad, boxTop, innerW, m.outBoxH, 2, 2, 'FD');
+              doc.setFillColor(
+                accentGroup.isMonochrome ? ar : sr,
+                accentGroup.isMonochrome ? ag : sg,
+                accentGroup.isMonochrome ? ab : sb
+              );
+              doc.rect(cx + pad, boxTop + 0.5, 2, m.outBoxH - 1, 'F');
+
+              doc.setFont('helvetica', 'bold');
+              doc.setFontSize(6.5 * fontScale);
+              doc.setTextColor(ar, ag, ab);
+              doc.text('KEY OUTCOMES', cx + pad + 6, boxTop + 9);
+
+              let oy = boxTop + 17.5;
+              for (const itemLines of m.outItems) {
+                doc.setFont('helvetica', 'normal');
+                doc.setFontSize(7.4 * fontScale);
+                doc.setTextColor(
+                  accentGroup.isMonochrome ? ar : sr,
+                  accentGroup.isMonochrome ? ag : sg,
+                  accentGroup.isMonochrome ? ab : sb
+                );
+                doc.text('•', cx + pad + 6, oy);
+                doc.setTextColor(30, 41, 59);
+                for (const ol of itemLines) {
+                  doc.text(ol, cx + pad + 6 + bulletIndent, oy);
+                  oy += 9.5;
+                }
+                oy += 1.2;
+              }
+            }
+          });
+
+          y = rowTop + rowH + 10;
+        }
+        return y + sectionGap * 0.4;
+      }
 
       for (let pIdx = 0; pIdx < projList.length; pIdx++) {
         const proj = projList[pIdx];
@@ -882,17 +1253,21 @@ export function exportResumeToPdf(
 
           // Card surface & left accent stripe
           doc.setFillColor(255, 255, 255);
-          doc.setDrawColor(226, 232, 240);
+          doc.setDrawColor(br, bg, bb);
           doc.setLineWidth(0.7);
           doc.roundedRect(x, cardTop, width, totalH, 3, 3, 'FD');
 
-          doc.setFillColor(248, 250, 252);
+          doc.setFillColor(tr, tg, tb);
           doc.rect(x + 0.5, cardTop + 0.5, width - 1, headerH, 'F');
-          doc.setDrawColor(226, 232, 240);
+          doc.setDrawColor(br, bg, bb);
           doc.line(x, cardTop + headerH, x + width, cardTop + headerH);
 
-          doc.setFillColor(ar, ag, ab);
-          doc.rect(x, cardTop + 1, 2.8, totalH - 2, 'F');
+          doc.setFillColor(
+            accentGroup.isMonochrome ? ar : sr,
+            accentGroup.isMonochrome ? ag : sg,
+            accentGroup.isMonochrome ? ab : sb
+          );
+          doc.rect(x, cardTop + 1, 3, totalH - 2, 'F');
 
           // Eyebrow & wrapped project heading
           let hy = cardTop + 11.5;
@@ -917,7 +1292,7 @@ export function exportResumeToPdf(
             let ry = cardTop + 12;
             doc.setFont(projFont, 'normal');
             doc.setFontSize(8.0 * fontScale);
-            doc.setTextColor(100, 116, 139);
+            doc.setTextColor(71, 85, 105);
             for (const rl of roleLines) {
               doc.text(rl, x + width - innerPad, ry, { align: 'right' });
               ry += roleLH;
@@ -940,7 +1315,11 @@ export function exportResumeToPdf(
           for (const itemLines of respItems) {
             doc.setFont(baseFont, 'normal');
             doc.setFontSize(8.4 * fontScale);
-            doc.setTextColor(ar, ag, ab);
+            doc.setTextColor(
+              accentGroup.isMonochrome ? ar : sr,
+              accentGroup.isMonochrome ? ag : sg,
+              accentGroup.isMonochrome ? ab : sb
+            );
             doc.text('•', x + innerPad + 1, ly);
             doc.setTextColor(51, 65, 85);
             for (const rl of itemLines) {
@@ -954,11 +1333,15 @@ export function exportResumeToPdf(
           if (hasOutcomes) {
             const boxY = cardTop + headerH + innerPad - 2;
             const boxH = Math.max(24, rightH);
-            doc.setFillColor(248, 250, 252);
-            doc.setDrawColor(226, 232, 240);
+            doc.setFillColor(tr, tg, tb);
+            doc.setDrawColor(br, bg, bb);
             doc.roundedRect(rightColX, boxY, rightColW, boxH, 2.5, 2.5, 'FD');
-            doc.setFillColor(ar, ag, ab);
-            doc.rect(rightColX, boxY + 1, 2, boxH - 2, 'F');
+            doc.setFillColor(
+              accentGroup.isMonochrome ? ar : sr,
+              accentGroup.isMonochrome ? ag : sg,
+              accentGroup.isMonochrome ? ab : sb
+            );
+            doc.rect(rightColX, boxY + 1, 2.2, boxH - 2, 'F');
 
             doc.setFont('helvetica', 'bold');
             doc.setFontSize(7.1 * fontScale);
@@ -969,7 +1352,11 @@ export function exportResumeToPdf(
             for (const itemLines of outItems) {
               doc.setFont(baseFont, 'normal');
               doc.setFontSize(8.1 * fontScale);
-              doc.setTextColor(ar, ag, ab);
+              doc.setTextColor(
+                accentGroup.isMonochrome ? ar : sr,
+                accentGroup.isMonochrome ? ag : sg,
+                accentGroup.isMonochrome ? ab : sb
+              );
               doc.text('•', rightColX + 7, oy);
               doc.setTextColor(30, 41, 59);
               for (const ol of itemLines) {
@@ -1071,13 +1458,17 @@ export function exportResumeToPdf(
         y = ensureSpace(y, Math.min(cardH + 8, pageHeight - 96));
         const cardTop = y - 6;
 
-        // Card background, border, and left accent bar
-        doc.setFillColor(248, 250, 252);
-        doc.setDrawColor(226, 232, 240);
+        // Card background, soft border, and accent bar
+        doc.setFillColor(tr, tg, tb);
+        doc.setDrawColor(br, bg, bb);
         doc.setLineWidth(0.65);
         doc.roundedRect(x, cardTop, width, cardH, 2.5, 2.5, 'FD');
 
-        doc.setFillColor(ar, ag, ab);
+        doc.setFillColor(
+          accentGroup.isMonochrome ? ar : sr,
+          accentGroup.isMonochrome ? ag : sg,
+          accentGroup.isMonochrome ? ab : sb
+        );
         doc.rect(x, cardTop + 0.5, 2.6, cardH - 1, 'F');
 
         // Eyebrow & ALL wrapped lines of project heading
@@ -1172,16 +1563,104 @@ export function exportResumeToPdf(
 
     // EDUCATION
     if (key === 'education') {
+      const isSplitGrid = execStyles?.credentialsStyle === 'split-grid';
       const isRows = execStyles?.credentialsStyle === 'rows';
+
+      if (isSplitGrid) {
+        const colGap = 10;
+        const cardW = (width - colGap) / 2;
+        const pad = 9;
+        for (let i = 0; i < resume.education.items.length; i += 2) {
+          const pair = resume.education.items.slice(i, i + 2);
+          const measured = pair.map((edu) => {
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(8.8 * fontScale);
+            const degLines = doc.splitTextToSize(
+              edu.degree || edu.institution || 'Education',
+              cardW - pad * 2 - 4
+            ) as string[];
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(7.9 * fontScale);
+            const sub = [edu.institution, edu.location, edu.dates]
+              .filter(Boolean)
+              .join(' · ');
+            const subLines = sub
+              ? (doc.splitTextToSize(sub, cardW - pad * 2 - 4) as string[])
+              : [];
+            const detLines =
+              edu.details.length > 0
+                ? (doc.splitTextToSize(
+                    edu.details.join(' · '),
+                    cardW - pad * 2 - 4
+                  ) as string[])
+                : [];
+            const h =
+              pad * 2 +
+              degLines.length * 10.6 +
+              subLines.length * 9.8 +
+              detLines.length * 9.5 +
+              2;
+            return { degLines, subLines, detLines, h };
+          });
+          const rowH = Math.max(...measured.map((m) => m.h), 38);
+          y = ensureSpace(y, rowH + 8);
+          const rowTop = y - 6;
+
+          pair.forEach((_, idx) => {
+            const cx = x + idx * (cardW + colGap);
+            const m = measured[idx];
+            doc.setFillColor(tr, tg, tb);
+            doc.setDrawColor(br, bg, bb);
+            doc.setLineWidth(0.6);
+            doc.roundedRect(cx, rowTop, cardW, rowH, 2.5, 2.5, 'FD');
+            doc.setFillColor(
+              accentGroup.isMonochrome ? ar : sr,
+              accentGroup.isMonochrome ? ag : sg,
+              accentGroup.isMonochrome ? ab : sb
+            );
+            doc.rect(cx, rowTop + 0.5, 2.4, rowH - 1, 'F');
+
+            let ty = rowTop + pad + 6;
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(8.8 * fontScale);
+            doc.setTextColor(15, 23, 42);
+            for (const dl of m.degLines) {
+              doc.text(dl, cx + pad + 3, ty);
+              ty += 10.6;
+            }
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(7.9 * fontScale);
+            doc.setTextColor(71, 85, 105);
+            for (const sl of m.subLines) {
+              doc.text(sl, cx + pad + 3, ty);
+              ty += 9.8;
+            }
+            doc.setTextColor(100, 116, 139);
+            for (const det of m.detLines) {
+              doc.text(det, cx + pad + 3, ty);
+              ty += 9.5;
+            }
+          });
+          y = rowTop + rowH + 8;
+        }
+        return y + sectionGap * 0.4;
+      }
+
       for (const edu of resume.education.items) {
         if (isRows) {
           const rowH = edu.details.length > 0 ? 34 : 26;
           y = ensureSpace(y, rowH + 6);
           const rowTop = y - 6;
           doc.setFillColor(255, 255, 255);
-          doc.setDrawColor(226, 232, 240);
+          doc.setDrawColor(br, bg, bb);
           doc.setLineWidth(0.6);
           doc.roundedRect(x, rowTop, width, rowH, 2.5, 2.5, 'FD');
+          doc.setFillColor(
+            accentGroup.isMonochrome ? ar : sr,
+            accentGroup.isMonochrome ? ag : sg,
+            accentGroup.isMonochrome ? ab : sb
+          );
+          doc.rect(x, rowTop + 0.5, 2.2, rowH - 1, 'F');
 
           doc.setFont('helvetica', 'bold');
           doc.setFontSize(9 * fontScale);
@@ -1266,7 +1745,75 @@ export function exportResumeToPdf(
 
     // CERTIFICATIONS
     if (key === 'certifications') {
+      const isSplitGrid = execStyles?.credentialsStyle === 'split-grid';
       const isRows = execStyles?.credentialsStyle === 'rows';
+
+      if (isSplitGrid) {
+        const colGap = 10;
+        const cardW = (width - colGap) / 2;
+        const pad = 9;
+        for (let i = 0; i < resume.certifications.items.length; i += 2) {
+          const pair = resume.certifications.items.slice(i, i + 2);
+          const measured = pair.map((cert) => {
+            const credText = cert.credentialId
+              ? formatCredentialId(cert.credentialId)
+              : '';
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(8.5 * fontScale);
+            const nameLines = doc.splitTextToSize(
+              cert.name || 'Certification',
+              cardW - pad * 2 - 4
+            ) as string[];
+            const sub = [cert.issuer, cert.date, credText]
+              .filter(Boolean)
+              .join(' · ');
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(7.8 * fontScale);
+            const subLines = sub
+              ? (doc.splitTextToSize(sub, cardW - pad * 2 - 4) as string[])
+              : [];
+            const h = pad * 2 + nameLines.length * 10.2 + subLines.length * 9.5 + 2;
+            return { nameLines, subLines, h };
+          });
+          const rowH = Math.max(...measured.map((m) => m.h), 32);
+          y = ensureSpace(y, rowH + 8);
+          const rowTop = y - 6;
+
+          pair.forEach((_, idx) => {
+            const cx = x + idx * (cardW + colGap);
+            const m = measured[idx];
+            doc.setFillColor(tr, tg, tb);
+            doc.setDrawColor(br, bg, bb);
+            doc.setLineWidth(0.6);
+            doc.roundedRect(cx, rowTop, cardW, rowH, 2.5, 2.5, 'FD');
+            doc.setFillColor(
+              accentGroup.isMonochrome ? ar : sr,
+              accentGroup.isMonochrome ? ag : sg,
+              accentGroup.isMonochrome ? ab : sb
+            );
+            doc.rect(cx, rowTop + 0.5, 2.4, rowH - 1, 'F');
+
+            let ty = rowTop + pad + 6;
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(8.5 * fontScale);
+            doc.setTextColor(15, 23, 42);
+            for (const nl of m.nameLines) {
+              doc.text(nl, cx + pad + 3, ty);
+              ty += 10.2;
+            }
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(7.8 * fontScale);
+            doc.setTextColor(71, 85, 105);
+            for (const sl of m.subLines) {
+              doc.text(sl, cx + pad + 3, ty);
+              ty += 9.5;
+            }
+          });
+          y = rowTop + rowH + 8;
+        }
+        return y + sectionGap * 0.4;
+      }
+
       for (const cert of resume.certifications.items) {
         const credText = cert.credentialId
           ? formatCredentialId(cert.credentialId)
@@ -1276,9 +1823,15 @@ export function exportResumeToPdf(
           y = ensureSpace(y, rowH + 5);
           const rowTop = y - 6;
           doc.setFillColor(255, 255, 255);
-          doc.setDrawColor(226, 232, 240);
+          doc.setDrawColor(br, bg, bb);
           doc.setLineWidth(0.6);
           doc.roundedRect(x, rowTop, width, rowH, 2.5, 2.5, 'FD');
+          doc.setFillColor(
+            accentGroup.isMonochrome ? ar : sr,
+            accentGroup.isMonochrome ? ag : sg,
+            accentGroup.isMonochrome ? ab : sb
+          );
+          doc.rect(x, rowTop + 0.5, 2.2, rowH - 1, 'F');
 
           const mainLabel = [cert.name || 'Certification', cert.issuer]
             .filter(Boolean)
@@ -1543,12 +2096,12 @@ export function exportResumeToPdf(
           pills.reduce((sum, p) => sum + p.w, 0) + gapX * (pills.length - 1);
 
         let px = alignCenter ? startX + Math.max(0, (maxW - totalW) / 2) : startX;
-        const fillRgb = dark
+        const fillRgb: [number, number, number] = dark
           ? mixWithWhite([ar, ag, ab], 0.16)
-          : mixWithWhite([ar, ag, ab], 0.92);
-        const borderRgb = dark
+          : [tr, tg, tb];
+        const borderRgb: [number, number, number] = dark
           ? mixWithWhite([ar, ag, ab], 0.34)
-          : mixWithWhite([ar, ag, ab], 0.72);
+          : [br, bg, bb];
 
         for (const p of pills) {
           if (px !== startX && px + p.w > startX + maxW) {
@@ -2019,8 +2572,8 @@ export function exportResumeToPdf(
       const boxH =
         wrappedNotes.length > 0 ? baseChartH + 10 + notesTotalH + 4 : baseChartH;
 
-      doc.setFillColor(248, 250, 252);
-      doc.setDrawColor(226, 232, 240);
+      doc.setFillColor(tr, tg, tb);
+      doc.setDrawColor(br, bg, bb);
       doc.setLineWidth(0.7);
       doc.roundedRect(marginX, y, contentW, boxH, 3, 3, 'FD');
 
@@ -2028,7 +2581,7 @@ export function exportResumeToPdf(
       const leftX = marginX + 12;
       const rightX = leftX + colW + 18;
 
-      doc.setDrawColor(226, 232, 240);
+      doc.setDrawColor(br, bg, bb);
       doc.line(leftX + colW + 9, y + 10, leftX + colW + 9, y + baseChartH - 10);
 
       drawHybridColumn(

@@ -445,7 +445,13 @@ export function ResumePreviewSheet({
             {resumeData.skills.groups.map((group, i) => (
               <div
                 key={i}
-                className="rounded-md border border-slate-200 bg-slate-50/55 px-3 py-2.5"
+                className="rounded-md border px-3 py-2.5"
+                style={{
+                  backgroundColor: accentGroup.tintBg,
+                  borderColor: accentGroup.softBorder,
+                  borderLeftWidth: '2.5px',
+                  borderLeftColor: accentGroup.isMonochrome ? accent : secondaryAccent,
+                }}
               >
                 <p
                   className="text-[10.5px] font-semibold uppercase tracking-wide"
@@ -698,8 +704,12 @@ export function ResumePreviewSheet({
             {resumeData.projects.items.map((proj, i) => (
               <div
                 key={i}
-                className="flex flex-col rounded-md border border-slate-200 border-t-[3px] bg-slate-50/70 p-3.5 break-inside-avoid"
-                style={{ borderTopColor: accent }}
+                className="flex flex-col rounded-md border border-t-[3px] p-3.5 break-inside-avoid"
+                style={{
+                  backgroundColor: accentGroup.tintBg,
+                  borderColor: accentGroup.softBorder,
+                  borderTopColor: accent,
+                }}
               >
                 <div className="flex items-start justify-between gap-2">
                   <span
@@ -709,18 +719,19 @@ export function ResumePreviewSheet({
                     {styles.showIcons && (
                       <FolderKanban
                         className="h-3 w-3 shrink-0"
-                        style={{ color: accent }}
+                        style={{
+                          color: accentGroup.isMonochrome ? accent : secondaryAccent,
+                        }}
                       />
                     )}
                     Project {String(i + 1).padStart(2, '0')}
                   </span>
                   {proj.domain && (
                     <span
-                      className="max-w-[55%] rounded border px-1.5 py-0.5 text-right text-[8.5px] font-semibold uppercase tracking-wide leading-tight break-words"
+                      className="max-w-[55%] rounded border bg-white px-1.5 py-0.5 text-right text-[8.5px] font-semibold uppercase tracking-wide leading-tight break-words"
                       style={{
-                        color: accent,
-                        borderColor: `${accent}35`,
-                        backgroundColor: `${accent}0d`,
+                        color: accentGroup.isMonochrome ? accent : secondaryAccent,
+                        borderColor: accentGroup.softBorder,
                       }}
                     >
                       {proj.domain}
@@ -780,10 +791,19 @@ export function ResumePreviewSheet({
             {resumeData.projects.items.map((proj, i) => (
               <div
                 key={i}
-                className="rounded-md border border-slate-200 border-l-[3px] bg-white overflow-hidden break-inside-avoid"
-                style={{ borderLeftColor: accent }}
+                className="rounded-md border border-l-[3px] bg-white overflow-hidden break-inside-avoid"
+                style={{
+                  borderColor: accentGroup.softBorder,
+                  borderLeftColor: accentGroup.isMonochrome ? accent : secondaryAccent,
+                }}
               >
-                <div className="flex items-start justify-between gap-3 border-b border-slate-100 bg-slate-50/85 px-3.5 py-2.5">
+                <div
+                  className="flex items-start justify-between gap-3 border-b px-3.5 py-2.5"
+                  style={{
+                    backgroundColor: accentGroup.tintBg,
+                    borderColor: accentGroup.softBorder,
+                  }}
+                >
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <span
@@ -966,12 +986,20 @@ export function ResumePreviewSheet({
             {resumeData.education.items.map((edu, i) => (
               <div
                 key={i}
-                className="flex items-start gap-2.5 rounded-md border border-slate-200 bg-slate-50/55 p-3"
+                className="flex items-start gap-2.5 rounded-md border p-3"
+                style={{
+                  backgroundColor: accentGroup.tintBg,
+                  borderColor: accentGroup.softBorder,
+                  borderLeftWidth: '2.5px',
+                  borderLeftColor: accentGroup.isMonochrome ? accent : secondaryAccent,
+                }}
               >
                 {styles.showIcons && (
                   <GraduationCap
                     className="mt-0.5 h-4 w-4 shrink-0"
-                    style={{ color: accent }}
+                    style={{
+                      color: accentGroup.isMonochrome ? accent : secondaryAccent,
+                    }}
                   />
                 )}
                 <div className="min-w-0">
