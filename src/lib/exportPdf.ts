@@ -1906,6 +1906,72 @@ export function exportResumeToPdf(
     return y;
   };
 
+  // Sections that stay grouped on a fresh page after a tall Projects section (> 50% of page)
+  const TRAILING_AFTER_PROJECTS = new Set<SectionKey>([
+    'education',
+    'skills',
+    'certifications',
+  ]);
+
+  const estimateSkillsHeight = (
+    width: number,
+    execStyles?: ExecutiveSectionStyles
+  ): number => {
+    const groups = resume.skills.groups;
+    if (groups.length === 0) return 0;
+    let h = 30; // section heading + spacing
+    if (execStyles?.skillsStyle === 'tiles') {
+      const colGap = 10;
+      const tileW = (width - colGap) / 2;
+      for (let i = 0; i < groups.length; i += 2) {
+        const pair = groups.slice(i, i + 2);
+        const heights = pair.map((g) => {
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(8.4 * fontScale);
+          const wrapped = doc.splitTextToSize(
+            g.items.join(' · '),
+            tileW - 18
+          ) as string[];
+          return 24 + wrapped.length * (lineGap * 0.86);
+        });
+        h += Math.max(...heights, 36) + 7;
+      }
+      return h + 8;
+    }
+    if (execStyles?.skillsStyle === 'bars') {
+      const rankedAll = getRankedSkillYears(resume, 16);
+      const skillMetaMap = new Map(
+        rankedAll.map((s) => [s.name.toLowerCase(), s])
+      );
+      for (const group of groups) {
+        const trackedCount = group.items
+          .filter((name) => skillMetaMap.has(name.toLowerCase()))
+          .slice(0, 4).length;
+        const barRows = Math.ceil(trackedCount / 2);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8.7 * fontScale);
+        const lines = doc.splitTextToSize(
+          `${group.category}: ${group.items.join(' · ')}`,
+          width
+        ) as string[];
+        h += Math.max(1, lines.length) * (lineGap * 0.92) + barRows * 11.5 + 8;
+      }
+      return h + 8;
+    }
+    const bodyFont = templateId === 'technical' ? 'courier' : baseFont;
+    const bodySize = (templateId === 'technical' ? 8.2 : 9) * fontScale;
+    for (const group of groups) {
+      doc.setFont(bodyFont, 'normal');
+      doc.setFontSize(bodySize);
+      const lines = doc.splitTextToSize(
+        `${group.category}: ${group.items.join(' · ')}`,
+        width
+      ) as string[];
+      h += Math.max(1, lines.length) * (lineGap * 0.95) + 4;
+    }
+    return h + 8;
+  };
+
   if (templateId === 'modern') {
     const sidebarW = pageWidth * 0.31;
     const mainX = sidebarW + 24;
@@ -2638,6 +2704,11 @@ export function exportResumeToPdf(
           ? 'rail'
           : 'rule';
 
+    const topMargin = 42;
+    const usablePageH = pageHeight - bottomMargin - topMargin;
+    let projectsOverflowedHalfPage = false;
+    let didBreakAfterProjects = false;
+
     const ordered = [...layout.mainOrder, ...layout.sidebarOrder];
     for (const key of ordered) {
       if (
@@ -2647,6 +2718,27 @@ export function exportResumeToPdf(
       ) {
         continue;
       }
+
+      if (
+        projectsOverflowedHalfPage &&
+        !didBreakAfterProjects &&
+        TRAILING_AFTER_PROJECTS.has(key)
+      ) {
+        if (y > topMargin + 8) {
+          doc.addPage();
+          y = topMargin;
+        }
+        didBreakAfterProjects = true;
+      } else if (key === 'skills' && y > topMargin + 8) {
+        const estSkillsH = estimateSkillsHeight(contentW, execStyles);
+        if (estSkillsH <= usablePageH && y + estSkillsH > pageHeight - bottomMargin) {
+          doc.addPage();
+          y = topMargin;
+        }
+      }
+
+      const startPage = doc.getNumberOfPages();
+      const startY = y;
       y = renderSectionContent(
         key,
         marginX,
@@ -2657,6 +2749,15 @@ export function exportResumeToPdf(
         execStyles,
         expBreakdown?.spanYears ?? null
       );
+
+      if (key === 'projects') {
+        const endPage = doc.getNumberOfPages();
+        const projHeightOnCurrentPage =
+          endPage === startPage ? y - startY : y - topMargin;
+        if (projHeightOnCurrentPage > usablePageH * 0.5) {
+          projectsOverflowedHalfPage = true;
+        }
+      }
     }
   } else {
     const marginX = templateId === 'minimal' ? 46 : 42;
@@ -2789,6 +2890,11 @@ export function exportResumeToPdf(
           ? 'plain'
           : 'rule';
 
+    const topMargin = 42;
+    const usablePageH = pageHeight - bottomMargin - topMargin;
+    let projectsOverflowedHalfPage = false;
+    let didBreakAfterProjects = false;
+
     const ordered = [...layout.mainOrder, ...layout.sidebarOrder];
     for (const key of ordered) {
       if (
@@ -2798,6 +2904,27 @@ export function exportResumeToPdf(
       ) {
         continue;
       }
+
+      if (
+        projectsOverflowedHalfPage &&
+        !didBreakAfterProjects &&
+        TRAILING_AFTER_PROJECTS.has(key)
+      ) {
+        if (y > topMargin + 8) {
+          doc.addPage();
+          y = topMargin;
+        }
+        didBreakAfterProjects = true;
+      } else if (key === 'skills' && y > topMargin + 8) {
+        const estSkillsH = estimateSkillsHeight(contentW);
+        if (estSkillsH <= usablePageH && y + estSkillsH > pageHeight - bottomMargin) {
+          doc.addPage();
+          y = topMargin;
+        }
+      }
+
+      const startPage = doc.getNumberOfPages();
+      const startY = y;
       y = renderSectionContent(
         key,
         marginX,
@@ -2806,6 +2933,15 @@ export function exportResumeToPdf(
         ensureSpace,
         headingStyle
       );
+
+      if (key === 'projects') {
+        const endPage = doc.getNumberOfPages();
+        const projHeightOnCurrentPage =
+          endPage === startPage ? y - startY : y - topMargin;
+        if (projHeightOnCurrentPage > usablePageH * 0.5) {
+          projectsOverflowedHalfPage = true;
+        }
+      }
     }
   }
 

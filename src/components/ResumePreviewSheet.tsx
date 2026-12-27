@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -239,6 +239,93 @@ export function ResumePreviewSheet({
     templateId,
     layout
   );
+
+  const sheetRef = useRef<HTMLElement | null>(null);
+  const [breakBeforeKey, setBreakBeforeKey] = useState<SectionKey | null>(null);
+
+  useEffect(() => {
+    if (isModern || useSeparateProjectsPage) {
+      setBreakBeforeKey(null);
+      return;
+    }
+    const sheet = sheetRef.current;
+    if (!sheet) return;
+
+    const TRAILING_KEYS = new Set<SectionKey>([
+      'education',
+      'skills',
+      'certifications',
+    ]);
+    const usablePagePx = layout.pageSize === 'a4' ? 1024 : 960;
+
+    const measure = () => {
+      const ordered = [...layout.mainOrder, ...layout.sidebarOrder].filter(
+        (k) => k !== 'other' && !hidden.has(k) && sectionHasData(resumeData, k)
+      );
+      const projIdx = ordered.indexOf('projects');
+      if (projIdx < 0) {
+        setBreakBeforeKey(null);
+        return;
+      }
+      const nextTrailing = ordered
+        .slice(projIdx + 1)
+        .find((k) => TRAILING_KEYS.has(k));
+      if (!nextTrailing) {
+        setBreakBeforeKey(null);
+        return;
+      }
+
+      const projEl = sheet.querySelector<HTMLElement>(
+        '[data-section-key="projects"]'
+      );
+      if (!projEl) {
+        setBreakBeforeKey(null);
+        return;
+      }
+
+      const sheetRect = sheet.getBoundingClientRect();
+      const scale = sheet.offsetWidth > 0 ? sheetRect.width / sheet.offsetWidth : 1;
+      const projRect = projEl.getBoundingClientRect();
+      const projTop = Math.max(0, (projRect.top - sheetRect.top) / scale);
+      const projH = projRect.height / scale;
+
+      const startPage = Math.floor(projTop / usablePagePx);
+      const endPage = Math.floor((projTop + projH) / usablePagePx);
+      const projHeightOnLastPage =
+        endPage === startPage
+          ? projH
+          : projTop + projH - endPage * usablePagePx;
+
+      setBreakBeforeKey(
+        projHeightOnLastPage > usablePagePx * 0.5 ? nextTrailing : null
+      );
+    };
+
+    const raf = requestAnimationFrame(measure);
+    let observer: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(measure);
+      observer.observe(sheet);
+    }
+    return () => {
+      cancelAnimationFrame(raf);
+      observer?.disconnect();
+    };
+  }, [
+    isModern,
+    useSeparateProjectsPage,
+    layout.pageSize,
+    layout.density,
+    layout.mainOrder,
+    layout.sidebarOrder,
+    layout.hiddenSections,
+    layout.sectionStyles,
+    templateId,
+    resumeData.projects,
+    resumeData.education,
+    resumeData.skills,
+    resumeData.certifications,
+  ]);
 
   const expBreakdown = isAnyExecVisual
     ? computeExperienceBreakdown(resumeData.experience.items, accent)
@@ -1357,10 +1444,12 @@ export function ResumePreviewSheet({
     }
     const isBeingDragged = draggingKey === key;
     const isOver = dragOverKey === key;
+    const isFreshPageStart = zone === 'main' && breakBeforeKey === key;
 
     return (
       <div
         key={key}
+        data-section-key={key}
         draggable={interactiveDrag}
         onDragStart={(e) => {
           if (!interactiveDrag) return;
@@ -1398,6 +1487,8 @@ export function ResumePreviewSheet({
           setDragOverZone(null);
         }}
         className={`group relative rounded transition-all ${
+          isFreshPageStart ? 'print:break-before-page print:pt-10' : ''
+        } ${key === 'skills' ? 'break-inside-avoid' : ''} ${
           interactiveDrag
             ? 'hover:outline hover:outline-1 hover:outline-dashed hover:outline-slate-300 hover:bg-slate-50/40 cursor-grab active:cursor-grabbing -mx-1.5 px-1.5 py-0.5'
             : ''
@@ -1405,6 +1496,13 @@ export function ResumePreviewSheet({
           isOver ? 'outline-2 outline-dashed outline-blue-600 bg-blue-50/30' : ''
         }`}
       >
+        {isFreshPageStart && (
+          <div className="no-print mb-3 flex items-center gap-2 pt-1 text-[9.5px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+            <span className="h-px flex-1 border-t border-dashed border-slate-300" />
+            <span>Fresh page break · Projects exceeds half page</span>
+            <span className="h-px flex-1 border-t border-dashed border-slate-300" />
+          </div>
+        )}
         {interactiveDrag && (
           <span
             title="Drag section to reorder"
@@ -1505,6 +1603,7 @@ export function ResumePreviewSheet({
   return (
     <>
     <article
+      ref={sheetRef}
       className={`print-only-sheet mx-auto w-full ${pageWidthClass} bg-white text-slate-900 border border-slate-200 resume-paper-shadow ${
         isSerif ? 'font-serif' : 'font-sans'
       } overflow-hidden print:overflow-visible`}

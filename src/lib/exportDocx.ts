@@ -90,7 +90,8 @@ function makeHeadingParagraph(
   palette: AccentGroup,
   font: string,
   compact: boolean,
-  execStyles?: ExecutiveSectionStyles
+  execStyles?: ExecutiveSectionStyles,
+  pageBreakBefore = false
 ): Paragraph {
   const primary = cleanHex(palette.value);
   const secondary = cleanHex(palette.isMonochrome ? palette.value : palette.secondary);
@@ -98,7 +99,9 @@ function makeHeadingParagraph(
   const headingStyle = execStyles?.headingStyle ?? 'underline';
 
   return new Paragraph({
-    spacing: { before: compact ? 220 : 280, after: 100 },
+    pageBreakBefore,
+    keepNext: true,
+    spacing: { before: pageBreakBefore ? 0 : compact ? 220 : 280, after: 100 },
     indent: headingStyle === 'rail' ? { left: 100 } : undefined,
     border:
       headingStyle === 'rail'
@@ -131,7 +134,8 @@ function buildSectionBlocks(
   font: string,
   compact: boolean,
   execStyles?: ExecutiveSectionStyles,
-  expSpanYears?: number | null
+  expSpanYears?: number | null,
+  pageBreakBefore = false
 ): DocChild[] {
   const blocks: DocChild[] = [];
   const primary = cleanHex(palette.value);
@@ -140,7 +144,14 @@ function buildSectionBlocks(
   const softBorder = cleanHex(palette.softBorder);
 
   blocks.push(
-    makeHeadingParagraph(SECTION_META[key].label, palette, font, compact, execStyles)
+    makeHeadingParagraph(
+      SECTION_META[key].label,
+      palette,
+      font,
+      compact,
+      execStyles,
+      pageBreakBefore
+    )
   );
 
   // SUMMARY
@@ -470,6 +481,7 @@ function buildSectionBlocks(
     for (const group of resume.skills.groups) {
       blocks.push(
         new Paragraph({
+          keepLines: true,
           spacing: { after: 60 },
           children: [
             new TextRun({
@@ -1124,6 +1136,81 @@ function buildSectionBlocks(
   return blocks;
 }
 
+const TRAILING_AFTER_PROJECTS_DOCX = new Set<SectionKey>([
+  'education',
+  'skills',
+  'certifications',
+]);
+
+function estimateSingleProjectCardPts(
+  proj: ResumeData['projects']['items'][number],
+  compact: boolean,
+  isGrid: boolean
+): number {
+  const charsPerLine = isGrid ? 42 : 84;
+  const lineH = compact ? 10.5 : 11.8;
+  const wrapLines = (text: string, cpl = charsPerLine) =>
+    Math.max(1, Math.ceil(text.length / cpl));
+
+  let h = 38; // padding + eyebrow + title header
+  h += wrapLines(proj.name || 'Project') * 12;
+  if (proj.techStack.length > 0) {
+    h += wrapLines(`Stack: ${proj.techStack.join(' · ')}`) * 10.5 + 4;
+  }
+  for (const r of proj.responsibilities) {
+    h += wrapLines(r) * lineH + 2;
+  }
+  if (proj.outcomes.length > 0) {
+    h += 18;
+    for (const o of proj.outcomes) {
+      h += wrapLines(o, isGrid ? 38 : 76) * lineH + 2;
+    }
+  }
+  return h + 10;
+}
+
+function shouldBreakAfterProjectsDocx(
+  resume: ResumeData,
+  layout: TemplateLayout,
+  execStyles: ExecutiveSectionStyles | undefined,
+  hidden: Set<SectionKey>,
+  useSeparateProjectsPage: boolean
+): boolean {
+  if (
+    useSeparateProjectsPage ||
+    hidden.has('projects') ||
+    resume.projects.items.length === 0
+  ) {
+    return false;
+  }
+  const usablePagePts = layout.pageSize === 'a4' ? 768 : 720;
+  const compact = layout.density === 'compact';
+  const isGrid = execStyles?.projectsStyle === 'grid';
+  const items = resume.projects.items;
+
+  let projTotalPts = 28; // section heading
+  if (isGrid) {
+    for (let i = 0; i < items.length; i += 2) {
+      const a = estimateSingleProjectCardPts(items[i], compact, true);
+      const b = items[i + 1]
+        ? estimateSingleProjectCardPts(items[i + 1], compact, true)
+        : 0;
+      projTotalPts += Math.max(a, b) + 10;
+    }
+  } else {
+    for (const proj of items) {
+      projTotalPts += estimateSingleProjectCardPts(proj, compact, false) + 8;
+    }
+  }
+
+  // Check height on the last page if it wraps onto subsequent pages
+  const remainderPts =
+    projTotalPts <= usablePagePts
+      ? projTotalPts
+      : projTotalPts % usablePagePts || usablePagePts;
+  return remainderPts > usablePagePts * 0.5;
+}
+
 export async function exportResumeToDocx(
   resume: ResumeData,
   templateId: TemplateId,
@@ -1561,6 +1648,16 @@ export async function exportResumeToDocx(
       );
     }
 
+    const breakAfterProjects = shouldBreakAfterProjectsDocx(
+      resume,
+      layout,
+      execStyles,
+      hidden,
+      useSeparateProjectsPage
+    );
+    let passedProjects = false;
+    let didBreakAfterProjects = false;
+
     for (const key of [...layout.mainOrder, ...layout.sidebarOrder]) {
       if (
         hidden.has(key) ||
@@ -1569,6 +1666,13 @@ export async function exportResumeToDocx(
       ) {
         continue;
       }
+      const needsPageBreak =
+        passedProjects &&
+        breakAfterProjects &&
+        !didBreakAfterProjects &&
+        TRAILING_AFTER_PROJECTS_DOCX.has(key);
+      if (needsPageBreak) didBreakAfterProjects = true;
+
       children.push(
         ...buildSectionBlocks(
           resume,
@@ -1577,9 +1681,11 @@ export async function exportResumeToDocx(
           font,
           compact,
           execStyles,
-          expBreakdown?.spanYears ?? null
+          expBreakdown?.spanYears ?? null,
+          needsPageBreak
         )
       );
+      if (key === 'projects') passedProjects = true;
     }
   } else {
     const align =
@@ -1644,6 +1750,16 @@ export async function exportResumeToDocx(
       );
     }
 
+    const breakAfterProjects = shouldBreakAfterProjectsDocx(
+      resume,
+      layout,
+      undefined,
+      hidden,
+      useSeparateProjectsPage
+    );
+    let passedProjects = false;
+    let didBreakAfterProjects = false;
+
     for (const key of [...layout.mainOrder, ...layout.sidebarOrder]) {
       if (
         hidden.has(key) ||
@@ -1652,9 +1768,26 @@ export async function exportResumeToDocx(
       ) {
         continue;
       }
+      const needsPageBreak =
+        passedProjects &&
+        breakAfterProjects &&
+        !didBreakAfterProjects &&
+        TRAILING_AFTER_PROJECTS_DOCX.has(key);
+      if (needsPageBreak) didBreakAfterProjects = true;
+
       children.push(
-        ...buildSectionBlocks(resume, key, palette, font, compact)
+        ...buildSectionBlocks(
+          resume,
+          key,
+          palette,
+          font,
+          compact,
+          undefined,
+          undefined,
+          needsPageBreak
+        )
       );
+      if (key === 'projects') passedProjects = true;
     }
   }
 
