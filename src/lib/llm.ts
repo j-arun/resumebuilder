@@ -5,9 +5,9 @@ import {
   type SectionKey,
 } from '@/src/types/resume';
 import {
-  BASE_SYSTEM_PROMPT,
   buildRetryUserPrompt,
   buildSectionUserPrompt,
+  buildSystemPrompt,
 } from '@/src/lib/prompts';
 import { getMockSectionResult } from '@/src/lib/mockData';
 
@@ -26,18 +26,19 @@ function buildHeaders(settings: LLMSettings): Record<string, string> {
 }
 
 function stripJsonFences(raw: string): string {
-  const trimmed = raw.trim();
-  const fenceMatch = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  // Strip any <think>...</think> reasoning blocks emitted by thinking models
+  const withoutThink = raw.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+  const fenceMatch = withoutThink.match(/```(?:json)?\s*([\s\S]*?)```/i);
   if (fenceMatch && fenceMatch[1]) {
     return fenceMatch[1].trim();
   }
   // Extract outermost JSON object if local model added lead/trail prose
-  const firstBrace = trimmed.indexOf('{');
-  const lastBrace = trimmed.lastIndexOf('}');
+  const firstBrace = withoutThink.indexOf('{');
+  const lastBrace = withoutThink.lastIndexOf('}');
   if (firstBrace !== -1 && lastBrace > firstBrace) {
-    return trimmed.slice(firstBrace, lastBrace + 1);
+    return withoutThink.slice(firstBrace, lastBrace + 1);
   }
-  return trimmed;
+  return withoutThink;
 }
 
 export interface ConnectionTestResult {
@@ -253,6 +254,41 @@ function deduplicateSkills(data: ResumeData['skills']): ResumeData['skills'] {
   return { groups };
 }
 
+function countExtractedSkills(data: ResumeData['skills']): number {
+  return data.groups.reduce((sum, g) => sum + g.items.length, 0);
+}
+
+/**
+ * Estimates distinct skill items present in the raw skills section text so we
+ * can detect when a model silently drops 30%+ of listed skills and auto-retry.
+ */
+function estimateSourceSkillCount(sectionText: string): number {
+  const seen = new Set<string>();
+  const lines = sectionText.split(/\r?\n/);
+  for (const rawLine of lines) {
+    // Strip bullet markers and category heading prefixes like "Languages:"
+    const stripped = rawLine
+      .replace(/^[\s•\-*·▪▸►]+/, '')
+      .replace(/^[A-Za-z0-9 &/+()'-]{2,36}:\s*/, '')
+      .trim();
+    if (!stripped) continue;
+    const parts = stripped.split(/[,;|•]+/);
+    for (const part of parts) {
+      const token = part
+        .replace(/^[(\s]+|[)\s.]+$/g, '')
+        .trim()
+        .toLowerCase();
+      if (token.length >= 2 && token.length <= 45) {
+        // Ignore obvious full-sentence lines rather than skill tokens
+        if (token.split(/\s+/).length <= 5) {
+          seen.add(token);
+        }
+      }
+    }
+  }
+  return seen.size;
+}
+
 export async function processSectionWithLLM<K extends SectionKey>(
   sectionKey: K,
   sectionText: string,
@@ -296,17 +332,28 @@ export async function processSectionWithLLM<K extends SectionKey>(
     };
   }
 
+  const systemPrompt = buildSystemPrompt(settings.model);
+  const estimatedSkills =
+    sectionKey === 'skills' ? estimateSourceSkillCount(sectionText) : 0;
+
   // Attempt 1
   onAttempt?.(1, 'running');
-  const firstPrompt = buildSectionUserPrompt(sectionKey, sectionText);
+  const firstPrompt = buildSectionUserPrompt(
+    sectionKey,
+    sectionText,
+    settings.model
+  );
   let lastRaw = await callChatCompletion(
     settings,
-    BASE_SYSTEM_PROMPT,
+    systemPrompt,
     firstPrompt,
     true
   );
 
   let validationError = '';
+  let bestSkillsOutcome: ProcessSectionOutcome<K> | null = null;
+  let bestSkillsCount = 0;
+
   try {
     const candidate = JSON.parse(stripJsonFences(lastRaw));
     const validated = schema.parse(candidate) as ResumeData[K];
@@ -314,23 +361,38 @@ export async function processSectionWithLLM<K extends SectionKey>(
       sectionKey === 'skills'
         ? (deduplicateSkills(validated as ResumeData['skills']) as ResumeData[K])
         : validated;
-    return { data: finalized, attempts: 1, rawResponse: lastRaw };
+
+    if (sectionKey === 'skills' && estimatedSkills >= 8) {
+      const extractedCount = countExtractedSkills(
+        finalized as ResumeData['skills']
+      );
+      if (extractedCount < Math.floor(estimatedSkills * 0.7)) {
+        bestSkillsOutcome = { data: finalized, attempts: 1, rawResponse: lastRaw };
+        bestSkillsCount = extractedCount;
+        validationError = `Incomplete skills extraction: only ${extractedCount} unique skills were extracted, but <resume_data> appears to list roughly ${estimatedSkills} distinct skills. Re-extract EVERY single skill, tool, technology, platform, and methodology without omitting or filtering any.`;
+      } else {
+        return { data: finalized, attempts: 1, rawResponse: lastRaw };
+      }
+    } else {
+      return { data: finalized, attempts: 1, rawResponse: lastRaw };
+    }
   } catch (err) {
     validationError =
       err instanceof Error ? err.message : 'Invalid JSON or schema mismatch';
   }
 
-  // Attempt 2 (Retry once with exact validation error)
+  // Attempt 2 (Retry once with exact validation or completeness error)
   onAttempt?.(2, 'retrying');
   const retryPrompt = buildRetryUserPrompt(
     sectionKey,
     sectionText,
     lastRaw,
-    validationError
+    validationError,
+    settings.model
   );
   lastRaw = await callChatCompletion(
     settings,
-    BASE_SYSTEM_PROMPT,
+    systemPrompt,
     retryPrompt,
     true
   );
@@ -342,8 +404,19 @@ export async function processSectionWithLLM<K extends SectionKey>(
       sectionKey === 'skills'
         ? (deduplicateSkills(validated as ResumeData['skills']) as ResumeData[K])
         : validated;
+
+    if (sectionKey === 'skills' && bestSkillsOutcome) {
+      const retryCount = countExtractedSkills(finalized as ResumeData['skills']);
+      if (bestSkillsCount > retryCount) {
+        return { ...bestSkillsOutcome, attempts: 2 };
+      }
+    }
+
     return { data: finalized, attempts: 2, rawResponse: lastRaw };
   } catch (err) {
+    if (bestSkillsOutcome) {
+      return { ...bestSkillsOutcome, attempts: 2 };
+    }
     const finalErr =
       err instanceof Error ? err.message : 'Invalid JSON on retry';
     throw new Error(

@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import type { LLMSettings } from '@/src/types/resume';
 import { fetchLocalModels, testLocalConnection } from '@/src/lib/llm';
+import { detectModelPromptProfile } from '@/src/lib/prompts';
 import {
   PROFILE_DEFINITIONS,
   PROFILE_ORDER,
@@ -320,6 +321,18 @@ export function SettingsModal({
               placeholder="e.g. llama3.2:3b or llama2:13b"
               className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none disabled:bg-slate-50 disabled:text-slate-400"
             />
+            {!draft.mockMode && draft.model.trim() && (() => {
+              const promptProfile = detectModelPromptProfile(draft.model);
+              return (
+                <p className="text-[11px] text-slate-600">
+                  Auto prompt profile:{' '}
+                  <span className="font-semibold text-slate-900">
+                    {promptProfile.label}
+                  </span>{' '}
+                  — {promptProfile.description}
+                </p>
+              );
+            })()}
 
             <datalist id="local-llm-models">
               {models.map((m) => (
