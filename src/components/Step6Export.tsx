@@ -606,7 +606,7 @@ export function Step6Export({
                   onChange={(e) => handleToggleProjectsPage(e.target.checked)}
                   className="mt-0.5 rounded border-slate-300 text-slate-900 focus:ring-slate-900"
                 />
-                <span>Put Projects on a separate final page</span>
+                <span>Put Key Projects on a separate final page</span>
               </label>
             </div>
           )}
@@ -618,7 +618,7 @@ export function Step6Export({
             className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-white/80 bg-white/55 backdrop-blur-md px-4 py-2.5 text-xs font-medium text-slate-600 hover:bg-white/80 hover:text-slate-900 shadow-sm transition-colors"
           >
             <FileJson className="h-3.5 w-3.5" />
-            <span>Export Structured JSON</span>
+            <span>Export Structured JSON (incl. Role Groups)</span>
           </button>
 
           {feedback && (

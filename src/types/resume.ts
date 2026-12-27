@@ -200,6 +200,7 @@ export interface RoleExperienceGroup {
   id: string;
   label: string;
   experienceIndices: number[];
+  roleTitles?: string[];
   note?: string;
 }
 

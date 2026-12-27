@@ -323,7 +323,9 @@ export function ResumePreviewSheet({
               {resumeData.summary.text}
             </p>
             {(expBreakdown ||
+              resumeData.experience.items.length > 0 ||
               resumeData.projects.items.length > 0 ||
+              resumeData.certifications.items.length > 0 ||
               resumeData.skills.groups.length > 0) && (
               <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1.5 border-t border-slate-200/90 pt-2.5 text-[10.5px] text-slate-600 tabular-nums">
                 {expBreakdown && (
@@ -347,7 +349,19 @@ export function ResumePreviewSheet({
                     <strong className="font-semibold text-slate-900">
                       {resumeData.projects.items.length}
                     </strong>{' '}
-                    projects
+                    {resumeData.projects.items.length === 1
+                      ? 'key project'
+                      : 'key projects'}
+                  </span>
+                )}
+                {resumeData.certifications.items.length > 0 && (
+                  <span>
+                    <strong className="font-semibold text-slate-900">
+                      {resumeData.certifications.items.length}
+                    </strong>{' '}
+                    {resumeData.certifications.items.length === 1
+                      ? 'certification'
+                      : 'certifications'}
                   </span>
                 )}
                 {resumeData.skills.groups.length > 0 && (
@@ -1588,41 +1602,49 @@ export function ResumePreviewSheet({
             />
           </header>
 
-          {/* Fact-derived at-a-glance interview strip */}
-          <div className="grid grid-cols-4 border-b border-slate-200 bg-slate-50/90 divide-x divide-slate-200">
-            <div className="px-5 py-3">
-              <p className="text-[9.5px] font-medium uppercase tracking-wider text-slate-500">
-                Career Span
-              </p>
-              <p className="mt-0.5 text-base font-bold text-slate-900 tabular-nums">
-                {expBreakdown ? `${expBreakdown.spanYears} yrs` : '—'}
-              </p>
-            </div>
-            <div className="px-5 py-3">
-              <p className="text-[9.5px] font-medium uppercase tracking-wider text-slate-500">
-                Roles Held
-              </p>
-              <p className="mt-0.5 text-base font-bold text-slate-900 tabular-nums">
-                {resumeData.experience.items.length}
-              </p>
-            </div>
-            <div className="px-5 py-3">
-              <p className="text-[9.5px] font-medium uppercase tracking-wider text-slate-500">
-                Key Projects
-              </p>
-              <p className="mt-0.5 text-base font-bold text-slate-900 tabular-nums">
-                {resumeData.projects.items.length}
-              </p>
-            </div>
-            <div className="px-5 py-3">
-              <p className="text-[9.5px] font-medium uppercase tracking-wider text-slate-500">
-                Certifications
-              </p>
-              <p className="mt-0.5 text-base font-bold text-slate-900 tabular-nums">
-                {resumeData.certifications.items.length}
-              </p>
-            </div>
-          </div>
+          {/* Fact-derived at-a-glance interview strip (omit Certifications when 0) */}
+          {(() => {
+            const bannerMetrics = [
+              {
+                label: 'Career Span',
+                value: expBreakdown ? `${expBreakdown.spanYears} yrs` : '—',
+              },
+              {
+                label: 'Roles Held',
+                value: String(resumeData.experience.items.length),
+              },
+              {
+                label: 'Key Projects',
+                value: String(resumeData.projects.items.length),
+              },
+              ...(resumeData.certifications.items.length > 0
+                ? [
+                    {
+                      label: 'Certifications',
+                      value: String(resumeData.certifications.items.length),
+                    },
+                  ]
+                : []),
+            ];
+            return (
+              <div
+                className={`grid ${
+                  bannerMetrics.length === 4 ? 'grid-cols-4' : 'grid-cols-3'
+                } border-b border-slate-200 bg-slate-50/90 divide-x divide-slate-200`}
+              >
+                {bannerMetrics.map((m) => (
+                  <div key={m.label} className="px-5 py-3">
+                    <p className="text-[9.5px] font-medium uppercase tracking-wider text-slate-500">
+                      {m.label}
+                    </p>
+                    <p className="mt-0.5 text-base font-bold text-slate-900 tabular-nums">
+                      {m.value}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            );
+          })()}
 
           <div className={`${densityCls.pad} pt-5 ${densityCls.gap}`}>
             {renderExecChartsBox()}

@@ -1,10 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
+  CheckCircle2,
+  Download,
   Layers,
   Plus,
   RotateCcw,
   Sparkles,
   Trash2,
+  Upload,
   X,
 } from 'lucide-react';
 import type {
@@ -24,14 +27,80 @@ interface RoleGroupsWizardProps {
   onChangeRoleGroups: (next: RoleExperienceGroup[]) => void;
 }
 
+function buildRoleTitles(
+  indices: number[],
+  items: ExperienceItem[]
+): string[] {
+  return indices
+    .map((i) => (items[i]?.role || '').trim())
+    .filter(Boolean);
+}
+
+function resolveImportedRoleGroups(
+  parsed: unknown,
+  items: ExperienceItem[]
+): RoleExperienceGroup[] | null {
+  const rawList = Array.isArray(parsed)
+    ? parsed
+    : parsed && typeof parsed === 'object' && Array.isArray((parsed as { roleGroups?: unknown }).roleGroups)
+      ? (parsed as { roleGroups: unknown[] }).roleGroups
+      : null;
+
+  if (!rawList) return null;
+
+  const resolved: RoleExperienceGroup[] = [];
+  rawList.forEach((entry, idx) => {
+    if (!entry || typeof entry !== 'object') return;
+    const obj = entry as Partial<RoleExperienceGroup>;
+    const label = typeof obj.label === 'string' ? obj.label.trim() : '';
+    if (!label) return;
+
+    const validIndices = Array.isArray(obj.experienceIndices)
+      ? obj.experienceIndices.filter(
+          (i): i is number =>
+            typeof i === 'number' && Number.isInteger(i) && i >= 0 && i < items.length
+        )
+      : [];
+
+    // Fall back to matching role titles if indices shifted or are empty
+    let matchedIndices = Array.from(new Set(validIndices));
+    if (matchedIndices.length === 0 && Array.isArray(obj.roleTitles)) {
+      const wanted = new Set(
+        obj.roleTitles
+          .filter((t): t is string => typeof t === 'string')
+          .map((t) => t.trim().toLowerCase())
+          .filter(Boolean)
+      );
+      matchedIndices = items
+        .map((it, i) => ((it.role || '').trim().toLowerCase() && wanted.has((it.role || '').trim().toLowerCase()) ? i : -1))
+        .filter((i) => i >= 0);
+    }
+
+    resolved.push({
+      id:
+        typeof obj.id === 'string' && obj.id.trim()
+          ? obj.id.trim()
+          : `grp-${Date.now()}-${idx}`,
+      label,
+      experienceIndices: matchedIndices,
+      roleTitles: buildRoleTitles(matchedIndices, items),
+      note: typeof obj.note === 'string' ? obj.note : '',
+    });
+  });
+
+  return resolved;
+}
+
 export function RoleGroupsWizard({
   experienceItems,
   roleGroups,
   accentColor,
   onChangeRoleGroups,
 }: RoleGroupsWizardProps) {
+  const importInputRef = useRef<HTMLInputElement>(null);
   const [newGroupName, setNewGroupName] = useState('');
   const [activeGroupId, setActiveGroupId] = useState<string | null>(null);
+  const [ioStatus, setIoStatus] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
 
   const datedEntries = useMemo(
     () =>
@@ -53,20 +122,45 @@ export function RoleGroupsWizard({
   );
 
   const metricsByGroupId = useMemo(() => {
-    const map = new Map<string, { years: number; pct: number; startYear: number; endYear: number }>();
+    const map = new Map<
+      string,
+      {
+        years: number;
+        pct: number;
+        startYear: number;
+        endYear: number;
+        isCurrent: boolean;
+        order: number;
+      }
+    >();
     if (!breakdown) return map;
-    for (const seg of breakdown.rolesByTenure) {
+    breakdown.rolesByTenure.forEach((seg, idx) => {
       if (seg.key.startsWith('group:')) {
         map.set(seg.key.slice('group:'.length), {
           years: seg.years,
           pct: seg.pct,
           startYear: seg.startYear,
           endYear: seg.endYear,
+          isCurrent: seg.isCurrent,
+          order: idx,
         });
       }
-    }
+    });
     return map;
   }, [breakdown]);
+
+  // Display groups with the most recent dated role group first; keep empty draft groups at the bottom
+  const orderedRoleGroups = useMemo(() => {
+    return roleGroups
+      .map((grp, idx) => ({ grp, idx, metrics: metricsByGroupId.get(grp.id) }))
+      .sort((a, b) => {
+        if (a.metrics && b.metrics) return a.metrics.order - b.metrics.order;
+        if (a.metrics) return -1;
+        if (b.metrics) return 1;
+        return a.idx - b.idx;
+      })
+      .map(({ grp }) => grp);
+  }, [roleGroups, metricsByGroupId]);
 
   const assignmentMap = useMemo(() => {
     const map = new Map<number, string>();
@@ -82,17 +176,25 @@ export function RoleGroupsWizard({
     (e) => !assignmentMap.has(e.idx)
   ).length;
 
+  const commitGroups = (next: RoleExperienceGroup[]) => {
+    const enriched = next.map((g) => ({
+      ...g,
+      roleTitles: buildRoleTitles(g.experienceIndices, experienceItems),
+    }));
+    onChangeRoleGroups(enriched);
+  };
+
   const createGroup = () => {
     const label = newGroupName.trim();
     if (!label) return;
     const id = `grp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    const next: RoleExperienceGroup[] = [
+    commitGroups([
       ...roleGroups,
-      { id, label, experienceIndices: [], note: '' },
-    ];
-    onChangeRoleGroups(next);
+      { id, label, experienceIndices: [], roleTitles: [], note: '' },
+    ]);
     setActiveGroupId(id);
     setNewGroupName('');
+    setIoStatus(null);
   };
 
   const assignEntryToGroup = (expIdx: number, targetGroupId: string | null) => {
@@ -103,28 +205,87 @@ export function RoleGroupsWizard({
       }
       return { ...g, experienceIndices: cleaned };
     });
-    onChangeRoleGroups(next);
+    commitGroups(next);
+    setIoStatus(null);
   };
 
   const updateGroup = (
     groupId: string,
     patch: Partial<Pick<RoleExperienceGroup, 'label' | 'note'>>
   ) => {
-    onChangeRoleGroups(
+    commitGroups(
       roleGroups.map((g) => (g.id === groupId ? { ...g, ...patch } : g))
     );
   };
 
   const deleteGroup = (groupId: string) => {
-    onChangeRoleGroups(roleGroups.filter((g) => g.id !== groupId));
+    commitGroups(roleGroups.filter((g) => g.id !== groupId));
     if (activeGroupId === groupId) setActiveGroupId(null);
+    setIoStatus(null);
   };
 
   const handleAutoGroup = () => {
     const suggested = suggestRoleGroups(experienceItems);
     if (suggested.length > 0) {
-      onChangeRoleGroups(suggested);
+      commitGroups(suggested);
       setActiveGroupId(suggested[0].id);
+      setIoStatus({
+        kind: 'ok',
+        text: `Created ${suggested.length} role groups and saved them to your resume JSON.`,
+      });
+    }
+  };
+
+  const handleExportGroupsJson = () => {
+    if (roleGroups.length === 0) return;
+    const payload = {
+      version: 1,
+      savedAt: new Date().toISOString(),
+      roleGroups: roleGroups.map((g) => ({
+        ...g,
+        roleTitles: buildRoleTitles(g.experienceIndices, experienceItems),
+      })),
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: 'application/json',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'role_experience_groups.json';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    setIoStatus({
+      kind: 'ok',
+      text: 'Saved role groups JSON file. You can re-import it anytime.',
+    });
+  };
+
+  const handleImportGroupsJson = async (file: File) => {
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      const imported = resolveImportedRoleGroups(parsed, experienceItems);
+      if (!imported || imported.length === 0) {
+        setIoStatus({
+          kind: 'err',
+          text: 'No valid role groups found in that JSON file.',
+        });
+        return;
+      }
+      commitGroups(imported);
+      setActiveGroupId(imported[0].id);
+      setIoStatus({
+        kind: 'ok',
+        text: `Loaded ${imported.length} role ${imported.length === 1 ? 'group' : 'groups'} from JSON.`,
+      });
+    } catch {
+      setIoStatus({
+        kind: 'err',
+        text: 'Could not read that JSON file. Choose a role groups or structured resume JSON file.',
+      });
     }
   };
 
@@ -134,6 +295,18 @@ export function RoleGroupsWizard({
 
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3.5 shadow-xs">
+      <input
+        ref={importInputRef}
+        type="file"
+        accept="application/json,.json"
+        className="hidden"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) handleImportGroupsJson(f);
+          e.target.value = '';
+        }}
+      />
+
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-2.5 min-w-0">
           <div
@@ -149,6 +322,12 @@ export function RoleGroupsWizard({
             <p className="mt-0.5 text-[11px] leading-snug text-slate-500">
               Club related titles together (e.g. Architect, Domain Architect, Principal Technical Architect, Solution Architect) to compute combined years and add a short write-up. Organization names are excluded from the chart.
             </p>
+            <p className="mt-1 inline-flex items-center gap-1 text-[10.5px] font-medium text-emerald-700">
+              <CheckCircle2 className="h-3 w-3 shrink-0" />
+              <span>
+                One-time setup: saved automatically in local memory &amp; resume JSON, applied across all templates and PDF/DOCX/PPTX exports.
+              </span>
+            </p>
           </div>
         </div>
 
@@ -161,21 +340,52 @@ export function RoleGroupsWizard({
             <Sparkles className="h-3 w-3 text-slate-700" />
             <span>Auto-group similar roles</span>
           </button>
+          <button
+            type="button"
+            onClick={() => importInputRef.current?.click()}
+            className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
+          >
+            <Upload className="h-3 w-3" />
+            <span>Load JSON</span>
+          </button>
           {roleGroups.length > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                onChangeRoleGroups([]);
-                setActiveGroupId(null);
-              }}
-              className="inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-[11px] font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900"
-            >
-              <RotateCcw className="h-3 w-3" />
-              <span>Reset</span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={handleExportGroupsJson}
+                className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
+              >
+                <Download className="h-3 w-3" />
+                <span>Save JSON</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onChangeRoleGroups([]);
+                  setActiveGroupId(null);
+                  setIoStatus(null);
+                }}
+                className="inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-[11px] font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+              >
+                <RotateCcw className="h-3 w-3" />
+                <span>Reset</span>
+              </button>
+            </>
           )}
         </div>
       </div>
+
+      {ioStatus && (
+        <div
+          className={`rounded-md border px-3 py-1.5 text-[11px] ${
+            ioStatus.kind === 'ok'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+              : 'border-red-200 bg-red-50 text-red-900'
+          }`}
+        >
+          {ioStatus.text}
+        </div>
+      )}
 
       {/* Add new group bar */}
       <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-slate-50/70 p-2">
@@ -296,8 +506,9 @@ export function RoleGroupsWizard({
             </div>
           ) : (
             <div className="max-h-[290px] space-y-2.5 overflow-y-auto pr-0.5">
-              {roleGroups.map((grp) => {
+              {orderedRoleGroups.map((grp, cardIdx) => {
                 const metrics = metricsByGroupId.get(grp.id);
+                const isLatest = Boolean(metrics) && cardIdx === 0;
                 const isFocused = activeGroupId === grp.id;
                 return (
                   <div
@@ -319,6 +530,11 @@ export function RoleGroupsWizard({
                         placeholder="Group name"
                         className="min-w-0 flex-1 rounded border border-slate-200 px-2 py-1 text-xs font-semibold text-slate-900 focus:border-slate-900 focus:outline-none"
                       />
+                      {isLatest && (
+                        <span className="shrink-0 rounded bg-emerald-50 px-1.5 py-0.5 text-[9.5px] font-semibold text-emerald-700 border border-emerald-200">
+                          Latest
+                        </span>
+                      )}
                       <span
                         className="shrink-0 rounded px-2 py-1 text-[10.5px] font-semibold text-white tabular-nums"
                         style={{

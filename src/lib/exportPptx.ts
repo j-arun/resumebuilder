@@ -266,7 +266,71 @@ export async function exportResumeToPptx(
         });
       }
     } else {
-      if (expBreakdown) {
+      const hasCustomGroups = Boolean(
+        resume.roleGroups && resume.roleGroups.some((g) => g.experienceIndices.length > 0)
+      );
+      const stdRoleData = hasCustomGroups
+        ? buildHybridChartData(
+            'experience-role',
+            resume,
+            layout.accentColor,
+            hybridCfg.focusRole
+          )
+        : null;
+      if (stdRoleData && stdRoleData.items.length > 0) {
+        chartSlide.addText(
+          `${stdRoleData.title.toUpperCase()}${
+            stdRoleData.totalValue ? ` (${stdRoleData.totalValue} TOTAL)` : ''
+          }`,
+          {
+            x: 0.65,
+            y: 0.95,
+            w: 4.1,
+            h: 0.25,
+            fontFace: 'Calibri',
+            fontSize: 9.5,
+            bold: true,
+            color: accent,
+          }
+        );
+        chartSlide.addChart(
+          pptx.ChartType.pie,
+          [
+            {
+              name: 'Years',
+              labels: stdRoleData.items.slice(0, 4).map((s) => s.label),
+              values: stdRoleData.items.slice(0, 4).map((s) => s.value),
+            },
+          ],
+          {
+            x: 0.55,
+            y: 1.25,
+            w: 4.2,
+            h: 3.7,
+            showLegend: true,
+            legendPos: 'b',
+            showPercent: true,
+            chartColors: stdRoleData.items
+              .slice(0, 4)
+              .map((s) => cleanHex(s.color)),
+          }
+        );
+        const stdNotes = stdRoleData.items
+          .filter((it) => Boolean(it.sublabel && it.sublabel.trim()))
+          .map((it) => `${it.label} (${it.displayValue}): ${it.sublabel}`);
+        if (stdNotes.length > 0) {
+          chartSlide.addText(stdNotes.join('\n'), {
+            x: 0.65,
+            y: 4.98,
+            w: 8.75,
+            h: 0.55,
+            fontFace: 'Calibri',
+            fontSize: 9.5,
+            color: '475569',
+            valign: 'top',
+          });
+        }
+      } else if (expBreakdown) {
         chartSlide.addText(
           `EXPERIENCE ALLOCATION (${expBreakdown.spanYears} YRS TOTAL)`,
           {

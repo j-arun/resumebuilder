@@ -351,7 +351,44 @@ export function suggestRoleGroups(
     });
   });
 
-  return multiOrAny;
+  // Sort suggested groups so the most recent (current / latest-ended) clubbed role comes first
+  const scoreGroup = (indices: number[]) => {
+    let isCurrent = false;
+    let latestEnd = -Infinity;
+    let latestStart = -Infinity;
+    const intervals: Array<[number, number]> = [];
+    for (const idx of indices) {
+      const r = parseDateRange(items[idx]?.dates);
+      if (!r) continue;
+      const start = r.startYear + r.startMonth / 12;
+      const end = r.endYear + (r.endMonth + 1) / 12;
+      intervals.push([start, end]);
+      if (r.isCurrent) isCurrent = true;
+      latestEnd = Math.max(latestEnd, end);
+      latestStart = Math.max(latestStart, start);
+    }
+    return {
+      isCurrent,
+      latestEnd,
+      years: mergeIntervalYears(intervals),
+      latestStart,
+    };
+  };
+
+  return multiOrAny
+    .map((grp) => ({ grp, score: scoreGroup(grp.experienceIndices) }))
+    .sort((a, b) => compareByRecencyThenTenure(a.score, b.score))
+    .map(({ grp }) => grp);
+}
+
+function compareByRecencyThenTenure(
+  a: { isCurrent: boolean; latestEnd: number; years: number; latestStart: number },
+  b: { isCurrent: boolean; latestEnd: number; years: number; latestStart: number }
+): number {
+  if (a.isCurrent !== b.isCurrent) return a.isCurrent ? -1 : 1;
+  if (Math.abs(b.latestEnd - a.latestEnd) > 0.01) return b.latestEnd - a.latestEnd;
+  if (b.years !== a.years) return b.years - a.years;
+  return b.latestStart - a.latestStart;
 }
 
 /**
@@ -494,35 +531,35 @@ export function computeRoleBreakdown(
   const rawEntries = Array.from(buckets.values()).map((b) => ({
     ...b,
     years: mergeIntervalYears(b.intervals),
+    latestEnd: Math.max(...b.intervals.map(([, e]) => e)),
+    latestStart: Math.max(...b.intervals.map(([s]) => s)),
   }));
 
   const totalRoleYears =
     Math.round(rawEntries.reduce((acc, e) => acc + e.years, 0) * 10) / 10;
   const spanYears = Math.max(0.5, mergeIntervalYears(allIntervals));
 
-  const rolesByTenure: RoleExperienceSegment[] = [...rawEntries]
-    .sort((a, b) => b.years - a.years || b.endYear - a.endYear)
-    .map((entry, idx) => ({
-      role: entry.role,
-      key: entry.key,
-      years: entry.years,
-      pct:
-        totalRoleYears > 0 ? Math.round((entry.years / totalRoleYears) * 100) : 0,
-      startYear: entry.startYear,
-      endYear: entry.endYear,
-      companies: Array.from(entry.companies),
-      stintCount: entry.stintCount,
-      isCurrent: entry.isCurrent,
-      color: palette[idx % palette.length],
-      note: entry.note,
-      isCustomGroup: entry.isCustomGroup,
-      experienceIndices: entry.experienceIndices,
-    }));
+  const sortedByRecency = [...rawEntries].sort(compareByRecencyThenTenure);
+
+  const rolesByTenure: RoleExperienceSegment[] = sortedByRecency.map((entry, idx) => ({
+    role: entry.role,
+    key: entry.key,
+    years: entry.years,
+    pct:
+      totalRoleYears > 0 ? Math.round((entry.years / totalRoleYears) * 100) : 0,
+    startYear: entry.startYear,
+    endYear: entry.endYear,
+    companies: Array.from(entry.companies),
+    stintCount: entry.stintCount,
+    isCurrent: entry.isCurrent,
+    color: palette[idx % palette.length],
+    note: entry.note,
+    isCustomGroup: entry.isCustomGroup,
+    experienceIndices: entry.experienceIndices,
+  }));
 
   const colorByKey = new Map(rolesByTenure.map((r) => [r.key, r.color]));
-  const rolesByTimeline: RoleExperienceSegment[] = [...rawEntries]
-    .sort((a, b) => b.endYear - a.endYear || b.startYear - a.startYear)
-    .map((entry) => ({
+  const rolesByTimeline: RoleExperienceSegment[] = sortedByRecency.map((entry) => ({
       role: entry.role,
       key: entry.key,
       years: entry.years,
@@ -697,15 +734,15 @@ export function buildHybridChartData(
         : roleExp.rolesByTenure;
     let visible = baseList.slice(0, 4);
 
-    // If user selected a specific role/group from the dropdown outside top 4, keep it visible
+    // Keep a user-selected focused role/group first in the list
     if (focusRole) {
       const focusKey = normalizeRoleKey(focusRole);
       const found = baseList.find(
         (r) =>
           normalizeRoleKey(r.role) === focusKey || r.key === focusRole
       );
-      if (found && !visible.some((r) => r.key === found.key)) {
-        visible = [found, ...visible.slice(0, 3)];
+      if (found) {
+        visible = [found, ...visible.filter((r) => r.key !== found.key)].slice(0, 4);
       }
     }
 

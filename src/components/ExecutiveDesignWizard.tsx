@@ -173,8 +173,9 @@ export function ExecutiveDesignWizard({
           </h2>
           <p className="text-[11px] text-slate-500 tabular-nums">
             Step {tabIdx + 1} of {WIZARD_TABS.length} · Found {detectedRoleCount}{' '}
-            dated roles, {detectedSkillCount} tracked skills, and{' '}
-            {detectedDomainCount} project domains
+            {roleGroups.length > 0 ? 'role groups' : 'dated roles'},{' '}
+            {detectedSkillCount} tracked skills, and {detectedDomainCount}{' '}
+            project domains
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
@@ -352,18 +353,14 @@ export function ExecutiveDesignWizard({
               </div>
             </div>
 
-            {onChangeRoleGroups &&
-              (hybridConfig.leftSource === 'experience-role' ||
-                hybridConfig.leftSource === 'experience-timeline' ||
-                hybridConfig.rightSource === 'experience-role' ||
-                hybridConfig.rightSource === 'experience-timeline') && (
-                <RoleGroupsWizard
-                  experienceItems={experienceItems}
-                  roleGroups={roleGroups}
-                  accentColor={accentColor}
-                  onChangeRoleGroups={onChangeRoleGroups}
-                />
-              )}
+            {onChangeRoleGroups && (
+              <RoleGroupsWizard
+                experienceItems={experienceItems}
+                roleGroups={roleGroups}
+                accentColor={accentColor}
+                onChangeRoleGroups={onChangeRoleGroups}
+              />
+            )}
             </div>
           )}
 

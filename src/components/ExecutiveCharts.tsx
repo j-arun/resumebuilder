@@ -230,8 +230,8 @@ export function CareerTimelineChart({
           r.role.trim().toLowerCase() === normalizedFocus ||
           r.key === normalizedFocus
       );
-      if (found && !list.some((r) => r.key === found.key)) {
-        list = [found, ...list.slice(0, 3)];
+      if (found) {
+        list = [found, ...list.filter((r) => r.key !== found.key)].slice(0, 4);
       }
     }
     rows = list.map((r) => {

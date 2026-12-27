@@ -357,6 +357,7 @@ export function exportResumeToPdf(
           Boolean(expSpanYears) ||
           resume.experience.items.length > 0 ||
           resume.projects.items.length > 0 ||
+          resume.certifications.items.length > 0 ||
           resume.skills.groups.length > 0;
         const boxH =
           innerPad * 2 +
@@ -390,7 +391,19 @@ export function exportResumeToPdf(
           if (resume.experience.items.length > 0)
             facts.push(`${resume.experience.items.length} roles`);
           if (resume.projects.items.length > 0)
-            facts.push(`${resume.projects.items.length} projects`);
+            facts.push(
+              `${resume.projects.items.length} ${
+                resume.projects.items.length === 1 ? 'key project' : 'key projects'
+              }`
+            );
+          if (resume.certifications.items.length > 0)
+            facts.push(
+              `${resume.certifications.items.length} ${
+                resume.certifications.items.length === 1
+                  ? 'certification'
+                  : 'certifications'
+              }`
+            );
           if (resume.skills.groups.length > 0)
             facts.push(`${resume.skills.groups.length} skill domains`);
 
@@ -1619,13 +1632,18 @@ export function exportResumeToPdf(
       doc.setLineWidth(0.7);
       doc.line(0, stripY + 36, pageWidth, stripY + 36);
 
-      const metrics = [
+      const metrics: Array<[string, string]> = [
         ['CAREER SPAN', expBreakdown ? `${expBreakdown.spanYears} yrs` : '—'],
         ['ROLES HELD', String(resume.experience.items.length)],
         ['KEY PROJECTS', String(resume.projects.items.length)],
-        ['CERTIFICATIONS', String(resume.certifications.items.length)],
       ];
-      const cellW = contentW / 4;
+      if (resume.certifications.items.length > 0) {
+        metrics.push([
+          'CERTIFICATIONS',
+          String(resume.certifications.items.length),
+        ]);
+      }
+      const cellW = contentW / metrics.length;
       metrics.forEach(([label, val], idx) => {
         const cx = marginX + idx * cellW;
         doc.setFont('helvetica', 'bold');
@@ -1734,8 +1752,8 @@ export function exportResumeToPdf(
               (r) =>
                 r.role.trim().toLowerCase() === focusNorm || r.key === focusNorm
             );
-            if (found && !list.some((r) => r.key === found.key)) {
-              list = [found, ...list.slice(0, 3)];
+            if (found) {
+              list = [found, ...list.filter((r) => r.key !== found.key)].slice(0, 4);
             }
           }
           segs = list.map((r) => ({
