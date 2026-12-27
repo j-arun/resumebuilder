@@ -1,5 +1,8 @@
 import { Camera } from 'lucide-react';
-import type { ExperienceBreakdown } from '@/src/lib/analytics';
+import type {
+  ExperienceBreakdown,
+  RoleExperienceBreakdown,
+} from '@/src/lib/analytics';
 
 interface ProfilePhotoFrameProps {
   photoDataUrl?: string | null;
@@ -186,13 +189,102 @@ export function ExperienceDonutChart({
 }
 
 interface CareerTimelineChartProps {
-  breakdown: ExperienceBreakdown;
+  breakdown?: ExperienceBreakdown | null;
+  roleBreakdown?: RoleExperienceBreakdown | null;
+  mode?: 'role' | 'company';
+  focusRole?: string | null;
 }
 
-export function CareerTimelineChart({ breakdown }: CareerTimelineChartProps) {
-  const segs = breakdown.segments.slice(0, 4);
-  const min = breakdown.minYear;
-  const max = Math.max(breakdown.maxYear + 1, min + 1);
+export function CareerTimelineChart({
+  breakdown,
+  roleBreakdown,
+  mode = roleBreakdown ? 'role' : 'company',
+  focusRole,
+}: CareerTimelineChartProps) {
+  const useRoleMode = mode === 'role' && Boolean(roleBreakdown);
+
+  const normalizedFocus = (focusRole || '').trim().toLowerCase();
+
+  type PlotRow = {
+    key: string;
+    primary: string;
+    secondary: string;
+    startYear: number;
+    endYear: number;
+    years: number;
+    pct?: number;
+    color: string;
+    isCurrent: boolean;
+    dimmed: boolean;
+  };
+
+  let rows: PlotRow[] = [];
+  let min = 2020;
+  let max = 2025;
+
+  if (useRoleMode && roleBreakdown) {
+    let list = roleBreakdown.rolesByTimeline.slice(0, 4);
+    if (normalizedFocus) {
+      const found = roleBreakdown.rolesByTimeline.find(
+        (r) =>
+          r.role.trim().toLowerCase() === normalizedFocus ||
+          r.key === normalizedFocus
+      );
+      if (found && !list.some((r) => r.key === found.key)) {
+        list = [found, ...list.slice(0, 3)];
+      }
+    }
+    rows = list.map((r) => {
+      const orgHint =
+        r.companies.length === 1
+          ? r.companies[0]
+          : r.companies.length > 1
+            ? `${r.companies.length} orgs`
+            : '';
+      const isMatch =
+        !normalizedFocus ||
+        r.role.trim().toLowerCase() === normalizedFocus ||
+        r.key === normalizedFocus;
+      return {
+        key: r.key,
+        primary: r.role,
+        secondary: orgHint,
+        startYear: r.startYear,
+        endYear: r.endYear,
+        years: r.years,
+        pct: r.pct,
+        color: r.color,
+        isCurrent: r.isCurrent,
+        dimmed: Boolean(normalizedFocus) && !isMatch,
+      };
+    });
+    min = roleBreakdown.minYear;
+    max = Math.max(roleBreakdown.maxYear + 1, min + 1);
+  } else if (breakdown) {
+    rows = breakdown.segments.slice(0, 4).map((seg, i) => ({
+      key: `${seg.company}-${i}`,
+      primary: seg.company,
+      secondary: seg.role && seg.role !== 'Role' ? seg.role : '',
+      startYear: seg.startYear,
+      endYear: seg.endYear,
+      years: seg.years,
+      pct: seg.pct,
+      color: seg.color,
+      isCurrent: seg.isCurrent,
+      dimmed: false,
+    }));
+    min = breakdown.minYear;
+    max = Math.max(breakdown.maxYear + 1, min + 1);
+  }
+
+  if (rows.length === 0) {
+    return (
+      <p className="text-[10.5px] italic text-slate-400">
+        Add role titles and dates in Experience to render the tenure timeline.
+      </p>
+    );
+  }
+
   const span = max - min;
   const mid = Math.round((min + max) / 2);
 
@@ -208,7 +300,7 @@ export function CareerTimelineChart({ breakdown }: CareerTimelineChartProps) {
   const svgW = 300;
   const rowH = 26;
   const topPad = 4;
-  const axisY = topPad + segs.length * rowH + 2;
+  const axisY = topPad + rows.length * rowH + 2;
   const svgH = axisY + 14;
 
   return (
@@ -236,8 +328,8 @@ export function CareerTimelineChart({ breakdown }: CareerTimelineChartProps) {
           );
         })}
 
-        {/* Rows: label + duration + rounded Gantt bar */}
-        {segs.map((seg, i) => {
+        {/* Rows: role (or company) label + duration + rounded Gantt bar */}
+        {rows.map((seg, i) => {
           const ry = topPad + i * rowH;
           const barY = ry + 11;
           const barH = 8.5;
@@ -248,18 +340,23 @@ export function CareerTimelineChart({ breakdown }: CareerTimelineChartProps) {
           );
           const barW = Math.max(18, endX - startX);
           const clampedX = startX + barW > svgW ? svgW - barW : startX;
-          const companyLabel =
-            seg.company.length > 26 ? `${seg.company.slice(0, 24)}…` : seg.company;
-          const roleShort =
-            seg.role && seg.role !== 'Role'
-              ? seg.role.length > 20
-                ? ` · ${seg.role.slice(0, 18)}…`
-                : ` · ${seg.role}`
+          const primaryLabel =
+            seg.primary.length > 26
+              ? `${seg.primary.slice(0, 24)}…`
+              : seg.primary;
+          const secondaryShort =
+            seg.secondary
+              ? seg.secondary.length > 18
+                ? ` · ${seg.secondary.slice(0, 16)}…`
+                : ` · ${seg.secondary}`
               : '';
           const yrsLabel = seg.years === 1 ? '1 yr' : `${seg.years} yrs`;
 
           return (
-            <g key={`${seg.company}-tl-${i}`}>
+            <g
+              key={`${seg.key}-tl-${i}`}
+              opacity={seg.dimmed ? 0.36 : 1}
+            >
               <text
                 x={0}
                 y={ry + 7.5}
@@ -268,10 +365,12 @@ export function CareerTimelineChart({ breakdown }: CareerTimelineChartProps) {
                 fill="#0f172a"
                 fontFamily="inherit"
               >
-                {companyLabel}
-                <tspan fontWeight="400" fill="#64748b" fontSize="7.6">
-                  {roleShort}
-                </tspan>
+                {primaryLabel}
+                {secondaryShort && (
+                  <tspan fontWeight="400" fill="#64748b" fontSize="7.4">
+                    {secondaryShort}
+                  </tspan>
+                )}
               </text>
               <text
                 x={svgW}
@@ -305,7 +404,7 @@ export function CareerTimelineChart({ breakdown }: CareerTimelineChartProps) {
                 ry={2.5}
                 fill={seg.color}
               />
-              {/* Subtle white start/end dot indicator for current role */}
+              {/* Subtle white dot indicator for current role */}
               {seg.isCurrent && (
                 <circle
                   cx={clampedX + barW - 4.25}
@@ -421,16 +520,22 @@ interface GenericChartProps {
   totalLabel?: string;
   totalValue?: string;
   emptyText: string;
+  focusLabel?: string | null;
 }
 
 /**
  * True solid filled Pie Chart with distinct colored wedges for each skill/segment.
  */
-export function GenericSolidPieChart({ items, emptyText }: GenericChartProps) {
+export function GenericSolidPieChart({
+  items,
+  emptyText,
+  focusLabel,
+}: GenericChartProps) {
   if (items.length === 0) {
     return <p className="text-[10.5px] italic text-slate-400">{emptyText}</p>;
   }
 
+  const focusNorm = (focusLabel || '').trim().toLowerCase();
   const sliceItems = items.slice(0, 4);
   const total = sliceItems.reduce((acc, i) => acc + Math.max(0, i.value), 0) || 1;
   const cx = 50;
@@ -470,49 +575,60 @@ export function GenericSolidPieChart({ items, emptyText }: GenericChartProps) {
     <div className="flex items-center gap-4">
       <div className="h-[104px] w-[104px] shrink-0">
         <svg viewBox="0 0 100 100" className="h-full w-full">
-          {slices.map((s, idx) =>
-            s.fullCircle ? (
+          {slices.map((s, idx) => {
+            const dimmed =
+              Boolean(focusNorm) &&
+              s.item.label.trim().toLowerCase() !== focusNorm;
+            return s.fullCircle ? (
               <circle
                 key={`${s.item.label}-${idx}`}
                 cx={cx}
                 cy={cy}
                 r={r}
                 fill={s.item.color}
+                opacity={dimmed ? 0.35 : 1}
               />
             ) : (
               <path
                 key={`${s.item.label}-${idx}`}
                 d={s.d}
                 fill={s.item.color}
+                opacity={dimmed ? 0.35 : 1}
                 stroke="#ffffff"
                 strokeWidth="1.6"
                 strokeLinejoin="round"
               />
-            )
-          )}
+            );
+          })}
         </svg>
       </div>
 
       <ul className="min-w-0 flex-1 space-y-1.5">
-        {sliceItems.map((item, i) => (
-          <li
-            key={`${item.label}-pie-leg-${i}`}
-            className="flex items-center justify-between gap-2 text-[10px]"
-          >
-            <span className="flex items-center gap-1.5 min-w-0">
-              <span
-                className="h-2.5 w-2.5 rounded-full shrink-0"
-                style={{ backgroundColor: item.color }}
-              />
-              <span className="truncate font-medium text-slate-800">
-                {item.label}
+        {sliceItems.map((item, i) => {
+          const dimmed =
+            Boolean(focusNorm) && item.label.trim().toLowerCase() !== focusNorm;
+          return (
+            <li
+              key={`${item.label}-pie-leg-${i}`}
+              className={`flex items-center justify-between gap-2 text-[10px] ${
+                dimmed ? 'opacity-45' : ''
+              }`}
+            >
+              <span className="flex items-center gap-1.5 min-w-0">
+                <span
+                  className="h-2.5 w-2.5 rounded-full shrink-0"
+                  style={{ backgroundColor: item.color }}
+                />
+                <span className="truncate font-medium text-slate-800">
+                  {item.label}
+                </span>
               </span>
-            </span>
-            <span className="text-[9.5px] text-slate-500 tabular-nums shrink-0">
-              {item.displayValue}
-            </span>
-          </li>
-        ))}
+              <span className="text-[9.5px] text-slate-500 tabular-nums shrink-0">
+                {item.displayValue}
+              </span>
+            </li>
+          );
+        })}
       </ul>
     </div>
   );
@@ -523,11 +639,13 @@ export function GenericPieChart({
   totalLabel,
   totalValue,
   emptyText,
+  focusLabel,
 }: GenericChartProps) {
   if (items.length === 0) {
     return <p className="text-[10.5px] italic text-slate-400">{emptyText}</p>;
   }
 
+  const focusNorm = (focusLabel || '').trim().toLowerCase();
   const radius = 38;
   const strokeWidth = 14;
   const circumference = 2 * Math.PI * radius;
@@ -553,6 +671,8 @@ export function GenericPieChart({
             const dash = Math.max(0, frac * circumference);
             const offset = -offsetAcc;
             offsetAcc += dash;
+            const dimmed =
+              Boolean(focusNorm) && item.label.trim().toLowerCase() !== focusNorm;
             return (
               <circle
                 key={`${item.label}-${i}`}
@@ -561,6 +681,7 @@ export function GenericPieChart({
                 r={radius}
                 fill="none"
                 stroke={item.color}
+                opacity={dimmed ? 0.35 : 1}
                 strokeWidth={strokeWidth}
                 strokeDasharray={`${dash} ${circumference}`}
                 strokeDashoffset={offset}
@@ -583,45 +704,60 @@ export function GenericPieChart({
       </div>
 
       <ul className="min-w-0 flex-1 space-y-1.5">
-        {visibleItems.map((item, i) => (
-          <li
-            key={`${item.label}-leg-${i}`}
-            className="flex items-center justify-between gap-2 text-[10px]"
-          >
-            <span className="flex items-center gap-1.5 min-w-0">
-              <span
-                className="h-2.5 w-2.5 rounded-[2px] shrink-0"
-                style={{ backgroundColor: item.color }}
-              />
-              <span className="truncate font-medium text-slate-800">
-                {item.label}
+        {visibleItems.map((item, i) => {
+          const dimmed =
+            Boolean(focusNorm) && item.label.trim().toLowerCase() !== focusNorm;
+          return (
+            <li
+              key={`${item.label}-leg-${i}`}
+              className={`flex items-center justify-between gap-2 text-[10px] ${
+                dimmed ? 'opacity-45' : ''
+              }`}
+            >
+              <span className="flex items-center gap-1.5 min-w-0">
+                <span
+                  className="h-2.5 w-2.5 rounded-[2px] shrink-0"
+                  style={{ backgroundColor: item.color }}
+                />
+                <span className="truncate font-medium text-slate-800">
+                  {item.label}
+                </span>
               </span>
-            </span>
-            <span className="text-[9.5px] text-slate-500 tabular-nums shrink-0">
-              {item.displayValue}
-            </span>
-          </li>
-        ))}
+              <span className="text-[9.5px] text-slate-500 tabular-nums shrink-0">
+                {item.displayValue}
+              </span>
+            </li>
+          );
+        })}
       </ul>
     </div>
   );
 }
 
-export function GenericBarChart({ items, emptyText }: GenericChartProps) {
+export function GenericBarChart({
+  items,
+  emptyText,
+  focusLabel,
+}: GenericChartProps) {
   if (items.length === 0) {
     return <p className="text-[10.5px] italic text-slate-400">{emptyText}</p>;
   }
 
+  const focusNorm = (focusLabel || '').trim().toLowerCase();
   const maxVal = Math.max(1, ...items.map((i) => i.value));
 
   return (
     <div className="space-y-1.5">
       {items.slice(0, 4).map((item, idx) => {
         const widthPct = Math.max(8, Math.round((item.value / maxVal) * 100));
+        const dimmed =
+          Boolean(focusNorm) && item.label.trim().toLowerCase() !== focusNorm;
         return (
           <div
             key={`${item.label}-${idx}`}
-            className="grid grid-cols-[92px_1fr_64px] items-center gap-2 text-[10.5px]"
+            className={`grid grid-cols-[100px_1fr_62px] items-center gap-2 text-[10.5px] ${
+              dimmed ? 'opacity-40' : ''
+            }`}
           >
             <span className="truncate font-medium text-slate-800">
               {item.label}

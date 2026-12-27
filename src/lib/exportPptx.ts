@@ -71,12 +71,14 @@ export async function exportResumeToPptx(
   if (headline) {
     profileSlide.addText(headline, {
       x: 0.65,
-      y: 1.15,
-      w: headerW,
-      h: 0.38,
+      y: 1.12,
+      w: headerW * 0.82,
+      h: 0.62,
       fontFace: 'Calibri',
-      fontSize: 16,
+      fontSize: headline.length > 65 ? 13.5 : 15.5,
       color: accent,
+      valign: 'top',
+      shrinkText: true,
     });
   }
 
@@ -94,9 +96,9 @@ export async function exportResumeToPptx(
   if (contactLine) {
     profileSlide.addText(contactLine, {
       x: 0.65,
-      y: 1.56,
+      y: 1.76,
       w: headerW,
-      h: 0.3,
+      h: 0.28,
       fontFace: 'Calibri',
       fontSize: 10.5,
       color: '64748B',
@@ -142,7 +144,11 @@ export async function exportResumeToPptx(
   const leftData = buildHybridChartData(
     hybridCfg.leftSource,
     resume,
-    layout.accentColor
+    layout.accentColor,
+    hybridCfg.leftSource === 'experience-role' ||
+      hybridCfg.leftSource === 'experience-timeline'
+      ? hybridCfg.focusRole
+      : null
   );
   const rightData = buildHybridChartData(
     hybridCfg.rightSource,

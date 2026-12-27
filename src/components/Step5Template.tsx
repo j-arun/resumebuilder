@@ -1,7 +1,9 @@
 import { useRef, useState } from 'react';
 import {
   AlertCircle,
+  ArrowDown,
   ArrowRight,
+  ArrowUp,
   Camera,
   ClipboardPaste,
   Eye,
@@ -30,6 +32,7 @@ import {
 } from '@/src/types/resume';
 import {
   computeExperienceBreakdown,
+  getDetectedRoleOptions,
   getUniqueSkillsFromResume,
   processProfilePhotoFile,
 } from '@/src/lib/analytics';
@@ -97,6 +100,10 @@ export function Step5Template({
   );
 
   const detectedExp = computeExperienceBreakdown(
+    resumeData.experience.items,
+    layout.accentColor
+  );
+  const detectedRoles = getDetectedRoleOptions(
     resumeData.experience.items,
     layout.accentColor
   );
@@ -216,10 +223,29 @@ export function Step5Template({
     targetZone: 'main' | 'sidebar',
     targetKey?: SectionKey
   ) => {
+    if (!isTwoCol) {
+      // Unify main + sidebar order on single-column templates so cross-list drags never jump
+      const combined = [...layout.mainOrder, ...layout.sidebarOrder].filter(
+        (k) => k !== sourceKey
+      );
+      if (targetKey) {
+        const idx = combined.indexOf(targetKey);
+        combined.splice(idx >= 0 ? idx : combined.length, 0, sourceKey);
+      } else {
+        combined.push(sourceKey);
+      }
+      onChangeLayout({
+        ...layout,
+        mainOrder: combined,
+        sidebarOrder: [],
+      });
+      return;
+    }
+
     const nextMain = layout.mainOrder.filter((k) => k !== sourceKey);
     const nextSidebar = layout.sidebarOrder.filter((k) => k !== sourceKey);
 
-    if (targetZone === 'sidebar' && isTwoCol) {
+    if (targetZone === 'sidebar') {
       if (targetKey) {
         const idx = nextSidebar.indexOf(targetKey);
         nextSidebar.splice(idx >= 0 ? idx : nextSidebar.length, 0, sourceKey);
@@ -239,6 +265,38 @@ export function Step5Template({
       ...layout,
       mainOrder: nextMain,
       sidebarOrder: nextSidebar,
+    });
+  };
+
+  const moveSectionStep = (key: SectionKey, direction: 'up' | 'down') => {
+    if (key === 'other') return;
+    const delta = direction === 'up' ? -1 : 1;
+    if (!isTwoCol) {
+      const combined = [...layout.mainOrder, ...layout.sidebarOrder].filter(
+        (k) => k !== 'other'
+      );
+      const idx = combined.indexOf(key);
+      const target = idx + delta;
+      if (idx < 0 || target < 0 || target >= combined.length) return;
+      [combined[idx], combined[target]] = [combined[target], combined[idx]];
+      onChangeLayout({
+        ...layout,
+        mainOrder: combined,
+        sidebarOrder: [],
+      });
+      return;
+    }
+
+    const inMain = layout.mainOrder.includes(key);
+    const list = [...(inMain ? layout.mainOrder : layout.sidebarOrder)];
+    const idx = list.indexOf(key);
+    const target = idx + delta;
+    if (idx < 0 || target < 0 || target >= list.length) return;
+    [list[idx], list[target]] = [list[target], list[idx]];
+    onChangeLayout({
+      ...layout,
+      mainOrder: inMain ? list : layout.mainOrder,
+      sidebarOrder: inMain ? layout.sidebarOrder : list,
     });
   };
 
@@ -320,7 +378,27 @@ export function Step5Template({
                   {SECTION_META[key].label}
                 </span>
               </div>
-              <div className="flex items-center gap-1 shrink-0">
+              <div className="flex items-center gap-0.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => moveSectionStep(key, 'up')}
+                  disabled={keys.indexOf(key) === 0}
+                  aria-label={`Move ${SECTION_META[key].label} up`}
+                  title={`Move ${SECTION_META[key].label} up`}
+                  className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-800 disabled:opacity-30"
+                >
+                  <ArrowUp className="h-3 w-3" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => moveSectionStep(key, 'down')}
+                  disabled={keys.indexOf(key) === keys.length - 1}
+                  aria-label={`Move ${SECTION_META[key].label} down`}
+                  title={`Move ${SECTION_META[key].label} down`}
+                  className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-800 disabled:opacity-30"
+                >
+                  <ArrowDown className="h-3 w-3" />
+                </button>
                 {isTwoCol && (
                   <button
                     type="button"
@@ -876,7 +954,8 @@ export function Step5Template({
               accentColor={layout.accentColor}
               hybridConfig={hybridCfg}
               sectionStyles={sectionStyles}
-              detectedRoleCount={detectedExp?.segments.length ?? 0}
+              detectedRoleCount={detectedRoles.length || detectedExp?.segments.length || 0}
+              detectedRoles={detectedRoles}
               detectedSkillCount={skillYears.length}
               detectedDomainCount={detectedDomainsCount}
               onChangeHybridConfig={handleChangeHybridConfig}
@@ -902,6 +981,14 @@ export function Step5Template({
               setProjectsModalOpen(true);
             }}
             onMoveSection={moveSection}
+            onMoveSectionStep={moveSectionStep}
+            onToggleProjectsPage={(separate) =>
+              onChangeLayout({
+                ...layout,
+                separateProjectsPage: separate,
+                layoutVersion: 2,
+              })
+            }
           />
         </div>
       </div>

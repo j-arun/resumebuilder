@@ -1,20 +1,26 @@
 import { useState } from 'react';
 import {
+  ArrowDown,
+  ArrowUp,
   BookmarkPlus,
   CheckCircle2,
   Download,
   FileDown,
   FileJson,
   FolderArchive,
+  GripVertical,
   Loader2,
   Presentation,
   Printer,
 } from 'lucide-react';
 import {
+  SECTION_META,
   TEMPLATE_DEFINITIONS,
+  shouldUseSeparateProjectsPage,
   type PublishedFormat,
   type PublishedResumeRecord,
   type ResumeData,
+  type SectionKey,
   type TemplateId,
   type TemplateLayout,
 } from '@/src/types/resume';
@@ -34,6 +40,7 @@ interface Step6ExportProps {
   onOpenFolder: () => void;
   onReviewGaps: () => void;
   onBack: () => void;
+  onChangeLayout?: (next: TemplateLayout) => void;
 }
 
 export function Step6Export({
@@ -47,13 +54,127 @@ export function Step6Export({
   onOpenFolder,
   onReviewGaps,
   onBack,
+  onChangeLayout,
 }: Step6ExportProps) {
   const [exporting, setExporting] = useState<'pdf' | 'docx' | 'pptx' | 'print' | 'save' | null>(
     null
   );
   const [includeExpSlide, setIncludeExpSlide] = useState(true);
+  const [draggingKey, setDraggingKey] = useState<SectionKey | null>(null);
+  const [overKey, setOverKey] = useState<SectionKey | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const isTwoCol = selectedTemplate === 'modern';
+  const useSeparateProjectsPage = shouldUseSeparateProjectsPage(
+    selectedTemplate,
+    layout
+  );
+
+  const moveSection = (
+    sourceKey: SectionKey,
+    targetZone: 'main' | 'sidebar',
+    targetKey?: SectionKey
+  ) => {
+    if (!onChangeLayout) return;
+    if (!isTwoCol) {
+      const combined = [...layout.mainOrder, ...layout.sidebarOrder].filter(
+        (k) => k !== sourceKey
+      );
+      if (targetKey) {
+        const idx = combined.indexOf(targetKey);
+        combined.splice(idx >= 0 ? idx : combined.length, 0, sourceKey);
+      } else {
+        combined.push(sourceKey);
+      }
+      onChangeLayout({
+        ...layout,
+        mainOrder: combined,
+        sidebarOrder: [],
+      });
+      return;
+    }
+
+    const nextMain = layout.mainOrder.filter((k) => k !== sourceKey);
+    const nextSidebar = layout.sidebarOrder.filter((k) => k !== sourceKey);
+    if (targetZone === 'sidebar') {
+      if (targetKey) {
+        const idx = nextSidebar.indexOf(targetKey);
+        nextSidebar.splice(idx >= 0 ? idx : nextSidebar.length, 0, sourceKey);
+      } else {
+        nextSidebar.push(sourceKey);
+      }
+    } else {
+      if (targetKey) {
+        const idx = nextMain.indexOf(targetKey);
+        nextMain.splice(idx >= 0 ? idx : nextMain.length, 0, sourceKey);
+      } else {
+        nextMain.push(sourceKey);
+      }
+    }
+    onChangeLayout({
+      ...layout,
+      mainOrder: nextMain,
+      sidebarOrder: nextSidebar,
+    });
+  };
+
+  const moveSectionStep = (key: SectionKey, direction: 'up' | 'down') => {
+    if (!onChangeLayout || key === 'other') return;
+    const delta = direction === 'up' ? -1 : 1;
+    if (!isTwoCol) {
+      const combined = [...layout.mainOrder, ...layout.sidebarOrder].filter(
+        (k) => k !== 'other'
+      );
+      const idx = combined.indexOf(key);
+      const target = idx + delta;
+      if (idx < 0 || target < 0 || target >= combined.length) return;
+      [combined[idx], combined[target]] = [combined[target], combined[idx]];
+      onChangeLayout({
+        ...layout,
+        mainOrder: combined,
+        sidebarOrder: [],
+      });
+      return;
+    }
+
+    const inMain = layout.mainOrder.includes(key);
+    const list = [...(inMain ? layout.mainOrder : layout.sidebarOrder)];
+    const idx = list.indexOf(key);
+    const target = idx + delta;
+    if (idx < 0 || target < 0 || target >= list.length) return;
+    [list[idx], list[target]] = [list[target], list[idx]];
+    onChangeLayout({
+      ...layout,
+      mainOrder: inMain ? list : layout.mainOrder,
+      sidebarOrder: inMain ? layout.sidebarOrder : list,
+    });
+  };
+
+  const handleToggleProjectsPage = (separate: boolean) => {
+    if (!onChangeLayout) return;
+    onChangeLayout({
+      ...layout,
+      separateProjectsPage: separate,
+      layoutVersion: 2,
+    });
+  };
+
+  const orderedSections: Array<{
+    key: Exclude<SectionKey, 'other'>;
+    zone: 'main' | 'sidebar';
+  }> = isTwoCol
+    ? [
+        ...layout.mainOrder
+          .filter((k) => k !== 'other')
+          .map((key) => ({ key, zone: 'main' as const })),
+        ...layout.sidebarOrder
+          .filter((k) => k !== 'other')
+          .map((key) => ({ key, zone: 'sidebar' as const })),
+      ]
+    : [...layout.mainOrder, ...layout.sidebarOrder]
+        .filter((k) => k !== 'other')
+        .map((key) => ({ key, zone: 'main' as const }));
 
   const tplName =
     TEMPLATE_DEFINITIONS.find((t) => t.id === selectedTemplate)?.name ??
@@ -376,6 +497,116 @@ export function Step6Export({
             </div>
           </div>
 
+          {/* Move Sections / Projects Card */}
+          {onChangeLayout && (
+            <div className="rounded-2xl border p-5 space-y-3 glass-panel">
+              <div>
+                <h2 className="text-sm font-semibold text-slate-900">
+                  Arrange Sections
+                </h2>
+                <p className="mt-1 text-xs leading-relaxed text-slate-500">
+                  Drag sections in the preview or use the arrows below to move Projects (or any section) before exporting.
+                </p>
+              </div>
+              <div className="space-y-1.5">
+                {orderedSections.map(({ key, zone }) => {
+                  const zoneList =
+                    zone === 'sidebar'
+                      ? layout.sidebarOrder.filter((k) => k !== 'other')
+                      : (isTwoCol
+                          ? layout.mainOrder
+                          : [...layout.mainOrder, ...layout.sidebarOrder]
+                        ).filter((k) => k !== 'other');
+                  const zIdx = zoneList.indexOf(key);
+                  const isOver = overKey === key;
+                  return (
+                    <div
+                      key={`${zone}-${key}`}
+                      draggable
+                      onDragStart={(e) => {
+                        setDraggingKey(key);
+                        e.dataTransfer.setData('text/plain', key);
+                        e.dataTransfer.effectAllowed = 'move';
+                      }}
+                      onDragEnd={() => {
+                        setDraggingKey(null);
+                        setOverKey(null);
+                      }}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        if (draggingKey && draggingKey !== key) setOverKey(key);
+                      }}
+                      onDragLeave={() => {
+                        if (overKey === key) setOverKey(null);
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        const src =
+                          (e.dataTransfer.getData('text/plain') as SectionKey) ||
+                          draggingKey;
+                        if (src && src !== key) moveSection(src, zone, key);
+                        setDraggingKey(null);
+                        setOverKey(null);
+                      }}
+                      className={`flex items-center justify-between gap-2 rounded-md border px-2.5 py-1.5 text-xs transition-all cursor-grab active:cursor-grabbing ${
+                        isOver
+                          ? 'border-blue-600 bg-blue-50'
+                          : key === 'projects'
+                            ? 'border-slate-300 bg-white font-medium text-slate-900'
+                            : 'border-slate-200 bg-white/80 text-slate-700'
+                      }`}
+                    >
+                      <span className="flex items-center gap-1.5 min-w-0">
+                        <GripVertical className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                        <span className="truncate">{SECTION_META[key].label}</span>
+                      </span>
+                      <span className="flex items-center gap-0.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => moveSectionStep(key, 'up')}
+                          disabled={zIdx === 0}
+                          aria-label={`Move ${SECTION_META[key].label} up`}
+                          className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-800 disabled:opacity-30"
+                        >
+                          <ArrowUp className="h-3 w-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => moveSectionStep(key, 'down')}
+                          disabled={zIdx === zoneList.length - 1}
+                          aria-label={`Move ${SECTION_META[key].label} down`}
+                          className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-800 disabled:opacity-30"
+                        >
+                          <ArrowDown className="h-3 w-3" />
+                        </button>
+                        {isTwoCol && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              moveSection(key, zone === 'main' ? 'sidebar' : 'main')
+                            }
+                            className="rounded px-1 py-0.5 text-[10px] font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+                          >
+                            {zone === 'main' ? 'Side' : 'Main'}
+                          </button>
+                        )}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+              <label className="flex items-start gap-2 pt-1 text-[11px] leading-snug text-slate-600 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={useSeparateProjectsPage}
+                  onChange={(e) => handleToggleProjectsPage(e.target.checked)}
+                  className="mt-0.5 rounded border-slate-300 text-slate-900 focus:ring-slate-900"
+                />
+                <span>Put Projects on a separate final page</span>
+              </label>
+            </div>
+          )}
+
           {/* JSON Backup */}
           <button
             type="button"
@@ -400,12 +631,18 @@ export function Step6Export({
           )}
         </aside>
 
-        {/* Final reviewed resume */}
+        {/* Final reviewed resume (interactive drag & section move before export) */}
         <div className="print-container overflow-x-auto pb-10">
           <ResumePreviewSheet
             resumeData={resumeData}
             templateId={selectedTemplate}
             layout={layout}
+            interactiveDrag={Boolean(onChangeLayout)}
+            onMoveSection={onChangeLayout ? moveSection : undefined}
+            onMoveSectionStep={onChangeLayout ? moveSectionStep : undefined}
+            onToggleProjectsPage={
+              onChangeLayout ? handleToggleProjectsPage : undefined
+            }
           />
         </div>
       </div>

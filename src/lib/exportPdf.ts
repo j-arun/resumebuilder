@@ -17,8 +17,29 @@ import {
 import {
   buildHybridChartData,
   computeExperienceBreakdown,
+  computeRoleBreakdown,
   getRankedSkillYears,
 } from '@/src/lib/analytics';
+
+/**
+ * Wraps a resume headline/role subtitle using ~82% of the line's available width
+ * and caps the output strictly at 2 lines (ellipsizing line 2 if longer).
+ */
+function wrapHeadlineTwoLines(
+  doc: jsPDF,
+  text: string,
+  fullLineWidth: number,
+  ratio = 0.82
+): string[] {
+  const maxW = Math.max(60, fullLineWidth * ratio);
+  const rawLines = doc.splitTextToSize(text.trim(), maxW) as string[];
+  if (rawLines.length <= 2) return rawLines;
+  let second = rawLines[1].trim();
+  while (second.length > 3 && doc.getTextWidth(`${second}…`) > maxW) {
+    second = second.slice(0, -1).trimEnd();
+  }
+  return [rawLines[0], `${second}…`];
+}
 
 type EnsureSpaceFn = (currentY: number, needed: number) => number;
 type HeadingStyle = 'rule' | 'plain' | 'mono' | 'sidebar' | 'clean' | 'rail';
@@ -1340,10 +1361,12 @@ export function exportResumeToPdf(
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(9.5 * fontScale);
       doc.setTextColor(ar, ag, ab);
-      const hlLines = doc.splitTextToSize(
+      const hlLines = wrapHeadlineTwoLines(
+        doc,
         resume.contact.headline,
-        sidebarW - 34
-      ) as string[];
+        sidebarW - 34,
+        0.85
+      );
       for (const line of hlLines) {
         doc.text(line, 20, sideY);
         sideY += 12;
@@ -1458,6 +1481,11 @@ export function exportResumeToPdf(
       resume.experience.items,
       layout.accentColor
     );
+    const roleBreakdown = computeRoleBreakdown(
+      resume.experience.items,
+      layout.accentColor
+    );
+    const focusRole = hybridCfg.focusRole ?? null;
     const rankedSkills = getRankedSkillYears(resume, 8);
     let y = 0;
 
@@ -1563,24 +1591,35 @@ export function exportResumeToPdf(
     };
 
     if (isBoardroom) {
-      const bannerH = 92;
+      const textMaxW = resume.photoDataUrl ? Math.min(contentW * 0.64, pageWidth - marginX - 110) : contentW;
+      let hlLines: string[] = [];
+      if (resume.contact.headline) {
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(10.5 * fontScale);
+        hlLines = wrapHeadlineTwoLines(doc, resume.contact.headline, textMaxW, 0.84);
+      }
+      const extraLineH = hlLines.length > 1 ? 13 : 0;
+      const bannerH = 92 + extraLineH;
       doc.setFillColor(ar, ag, ab);
       doc.rect(0, 0, pageWidth, bannerH, 'F');
 
-      const textMaxW = resume.photoDataUrl ? Math.min(contentW * 0.64, pageWidth - marginX - 110) : contentW;
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(22 * fontScale);
       doc.setTextColor(255, 255, 255);
       doc.text(resume.contact.fullName || 'Your Name', marginX, 29);
 
-      if (resume.contact.headline) {
+      if (hlLines.length > 0) {
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(10.5 * fontScale);
         doc.setTextColor(226, 232, 240);
-        doc.text(resume.contact.headline, marginX, 45);
+        let hly = 45;
+        for (const hl of hlLines) {
+          doc.text(hl, marginX, hly);
+          hly += 13;
+        }
       }
 
-      drawHeaderContacts(marginX, 62, textMaxW, true, false, 'helvetica');
+      drawHeaderContacts(marginX, 62 + extraLineH, textMaxW, true, false, 'helvetica');
 
       drawFlushRightPhoto(0, bannerH, pageWidth - marginX - textMaxW - 12);
 
@@ -1625,23 +1664,30 @@ export function exportResumeToPdf(
       doc.setTextColor(15, 23, 42);
       doc.text(resume.contact.fullName || 'Your Name', marginX, 30);
 
+      let extraLineH = 0;
       if (resume.contact.headline) {
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(10.5 * fontScale);
         doc.setTextColor(ar, ag, ab);
-        doc.text(resume.contact.headline, marginX, 46);
+        const hlLines = wrapHeadlineTwoLines(doc, resume.contact.headline, textMaxW, 0.84);
+        let hly = 46;
+        for (const hl of hlLines) {
+          doc.text(hl, marginX, hly);
+          hly += 13;
+        }
+        if (hlLines.length > 1) extraLineH = 13;
       }
 
       const contactBottom = drawHeaderContacts(
         marginX,
-        62,
+        62 + extraLineH,
         textMaxW,
         false,
         false,
         'helvetica'
       );
 
-      const ruleY = Math.max(contactBottom + 2, 84);
+      const ruleY = Math.max(contactBottom + 2, 84 + extraLineH);
       drawFlushRightPhoto(5, ruleY - 5, pageWidth - marginX - textMaxW - 12);
 
       doc.setDrawColor(226, 232, 240);
@@ -1656,18 +1702,89 @@ export function exportResumeToPdf(
       colW: number,
       boxY: number,
       source: HybridChartSource,
-      chartType: HybridChartType
+      chartType: HybridChartType,
+      activeFocusRole?: string | null
     ) => {
-      const data = buildHybridChartData(source, resume, layout.accentColor);
+      const isRoleSource =
+        source === 'experience-role' || source === 'experience-timeline';
+      const data = buildHybridChartData(
+        source,
+        resume,
+        layout.accentColor,
+        isRoleSource ? activeFocusRole : null
+      );
+      const focusNorm =
+        isRoleSource && activeFocusRole
+          ? activeFocusRole.trim().toLowerCase()
+          : '';
+
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(7.4);
       doc.setTextColor(ar, ag, ab);
       doc.text(data.title.toUpperCase(), x, boxY + 16);
 
-      if (chartType === 'timeline' && expBreakdown) {
-        const segs = expBreakdown.segments.slice(0, 4);
-        const min = expBreakdown.minYear;
-        const max = Math.max(expBreakdown.maxYear + 1, min + 1);
+      if (chartType === 'timeline' && (roleBreakdown || expBreakdown)) {
+        type PdfRow = {
+          primary: string;
+          secondary: string;
+          startYear: number;
+          endYear: number;
+          years: number;
+          color: string;
+          isCurrent: boolean;
+          dimmed: boolean;
+        };
+
+        let segs: PdfRow[] = [];
+        let min = 2020;
+        let max = 2025;
+
+        if (isRoleSource && roleBreakdown) {
+          let list = roleBreakdown.rolesByTimeline.slice(0, 4);
+          if (focusNorm) {
+            const found = roleBreakdown.rolesByTimeline.find(
+              (r) =>
+                r.role.trim().toLowerCase() === focusNorm || r.key === focusNorm
+            );
+            if (found && !list.some((r) => r.key === found.key)) {
+              list = [found, ...list.slice(0, 3)];
+            }
+          }
+          segs = list.map((r) => ({
+            primary: r.role,
+            secondary:
+              r.companies.length === 1
+                ? r.companies[0]
+                : r.companies.length > 1
+                  ? `${r.companies.length} orgs`
+                  : '',
+            startYear: r.startYear,
+            endYear: r.endYear,
+            years: r.years,
+            color: r.color,
+            isCurrent: r.isCurrent,
+            dimmed:
+              Boolean(focusNorm) &&
+              r.role.trim().toLowerCase() !== focusNorm &&
+              r.key !== focusNorm,
+          }));
+          min = roleBreakdown.minYear;
+          max = Math.max(roleBreakdown.maxYear + 1, min + 1);
+        } else if (expBreakdown) {
+          segs = expBreakdown.segments.slice(0, 4).map((seg) => ({
+            primary: seg.company,
+            secondary: seg.role && seg.role !== 'Role' ? seg.role : '',
+            startYear: seg.startYear,
+            endYear: seg.endYear,
+            years: seg.years,
+            color: seg.color,
+            isCurrent: seg.isCurrent,
+            dimmed: false,
+          }));
+          min = expBreakdown.minYear;
+          max = Math.max(expBreakdown.maxYear + 1, min + 1);
+        }
+
         const span = max - min;
         const rowTop = boxY + 26;
         const rowStep = 19.5;
@@ -1691,37 +1808,45 @@ export function exportResumeToPdf(
 
         let by = rowTop;
         for (const seg of segs) {
-          const [sr, sg, sb] = hexToRgb(seg.color);
+          const rawRgb = hexToRgb(seg.color);
+          const [sr, sg, sb] = seg.dimmed
+            ? mixWithWhite(rawRgb, 0.65)
+            : rawRgb;
+          const textRgb: [number, number, number] = seg.dimmed
+            ? [148, 163, 184]
+            : [15, 23, 42];
           doc.setFont('helvetica', 'bold');
           doc.setFontSize(7.1);
-          doc.setTextColor(15, 23, 42);
-          const compLbl =
-            seg.company.length > 20 ? `${seg.company.slice(0, 18)}…` : seg.company;
-          doc.text(compLbl, x, by + 3);
-          const compW = doc.getTextWidth(compLbl);
+          doc.setTextColor(textRgb[0], textRgb[1], textRgb[2]);
+          const primLbl =
+            seg.primary.length > 24
+              ? `${seg.primary.slice(0, 22)}…`
+              : seg.primary;
+          doc.text(primLbl, x, by + 3);
+          const primW = doc.getTextWidth(primLbl);
 
           const yrsText = seg.years === 1 ? '1 yr' : `${seg.years} yrs`;
           doc.setFont('helvetica', 'bold');
           doc.setFontSize(6.8);
           const yrsW = doc.getTextWidth(yrsText);
 
-          if (seg.role && seg.role !== 'Role') {
+          if (seg.secondary) {
             doc.setFont('helvetica', 'normal');
-            doc.setFontSize(6.5);
-            doc.setTextColor(100, 116, 139);
-            const availW = colW - compW - yrsW - 10;
-            if (availW > 30) {
-              let rLbl = ` · ${seg.role}`;
+            doc.setFontSize(6.4);
+            doc.setTextColor(seg.dimmed ? 186 : 100, seg.dimmed ? 196 : 116, seg.dimmed ? 208 : 139);
+            const availW = colW - primW - yrsW - 10;
+            if (availW > 28) {
+              let rLbl = ` · ${seg.secondary}`;
               while (rLbl.length > 6 && doc.getTextWidth(rLbl) > availW) {
                 rLbl = `${rLbl.slice(0, -2)}…`;
               }
-              doc.text(rLbl, x + compW, by + 3);
+              doc.text(rLbl, x + primW, by + 3);
             }
           }
 
           doc.setFont('helvetica', 'bold');
           doc.setFontSize(6.8);
-          doc.setTextColor(51, 65, 85);
+          doc.setTextColor(seg.dimmed ? 148 : 51, seg.dimmed ? 163 : 65, seg.dimmed ? 184 : 85);
           doc.text(yrsText, x + colW, by + 3, { align: 'right' });
 
           // Rounded track
@@ -1779,7 +1904,17 @@ export function exportResumeToPdf(
         return;
       }
 
-      const items = data.items.slice(0, 4);
+      const items = data.items.slice(0, 4).map((it) => {
+        if (focusNorm && it.label.trim().toLowerCase() !== focusNorm) {
+          const softened = mixWithWhite(hexToRgb(it.color), 0.65);
+          return {
+            ...it,
+            color: `#${softened.map((v) => v.toString(16).padStart(2, '0')).join('')}`,
+            _dimmed: true,
+          };
+        }
+        return { ...it, _dimmed: false };
+      });
       if (chartType === 'pie' || chartType === 'donut') {
         const pieR = 35;
         const pieCx = x + pieR + 2;
@@ -1805,11 +1940,11 @@ export function exportResumeToPdf(
           doc.circle(legX + 3, ly - 2.3, 2.5, 'F');
           doc.setFont('helvetica', 'normal');
           doc.setFontSize(7.2);
-          doc.setTextColor(15, 23, 42);
+          doc.setTextColor(it._dimmed ? 148 : 15, it._dimmed ? 163 : 23, it._dimmed ? 184 : 42);
           const lbl =
-            it.label.length > 14 ? `${it.label.slice(0, 12)}…` : it.label;
+            it.label.length > 16 ? `${it.label.slice(0, 14)}…` : it.label;
           doc.text(lbl, legX + 8.5, ly);
-          doc.setTextColor(100, 116, 139);
+          doc.setTextColor(it._dimmed ? 186 : 100, it._dimmed ? 196 : 116, it._dimmed ? 208 : 139);
           doc.text(it.displayValue, legX + legW, ly, { align: 'right' });
           ly += 15.5;
         }
@@ -1818,15 +1953,15 @@ export function exportResumeToPdf(
         const maxVal = isPct ? 100 : Math.max(1, ...items.map((it) => it.value));
         let sy = boxY + 38;
         for (const it of items) {
-          const barX = x + 68;
-          const valW = isPct ? 44 : 30;
-          const maxBarW = Math.max(30, colW - 68 - valW);
+          const barX = x + 76;
+          const valW = isPct ? 44 : 38;
+          const maxBarW = Math.max(30, colW - 76 - valW);
           const [sr, sg, sb] = hexToRgb(it.color);
           doc.setFont('helvetica', 'normal');
-          doc.setFontSize(7.3);
-          doc.setTextColor(15, 23, 42);
+          doc.setFontSize(7.2);
+          doc.setTextColor(it._dimmed ? 148 : 15, it._dimmed ? 163 : 23, it._dimmed ? 184 : 42);
           const lbl =
-            it.label.length > 13 ? `${it.label.slice(0, 11)}…` : it.label;
+            it.label.length > 16 ? `${it.label.slice(0, 14)}…` : it.label;
           doc.text(lbl, x, sy);
           doc.setFillColor(238, 242, 246);
           doc.roundedRect(barX, sy - 5, maxBarW, 6.5, 2, 2, 'F');
@@ -1840,7 +1975,7 @@ export function exportResumeToPdf(
             2,
             'F'
           );
-          doc.setTextColor(71, 85, 105);
+          doc.setTextColor(it._dimmed ? 160 : 71, it._dimmed ? 174 : 85, it._dimmed ? 192 : 105);
           doc.text(it.displayValue, x + colW, sy, { align: 'right' });
           sy += 18;
         }
@@ -1848,6 +1983,7 @@ export function exportResumeToPdf(
     };
 
     if (
+      roleBreakdown ||
       expBreakdown ||
       rankedSkills.length > 0 ||
       resume.projects.items.length > 0
@@ -1858,7 +1994,7 @@ export function exportResumeToPdf(
       doc.setLineWidth(0.7);
       doc.roundedRect(marginX, y, contentW, boxH, 3, 3, 'FD');
 
-      const colW = (contentW - 36) / 2;
+      const colW = (contentW - 42) / 2;
       const leftX = marginX + 12;
       const rightX = leftX + colW + 18;
 
@@ -1870,14 +2006,16 @@ export function exportResumeToPdf(
         colW,
         y,
         hybridCfg.leftSource,
-        hybridCfg.leftChartType
+        hybridCfg.leftChartType,
+        focusRole
       );
       drawHybridColumn(
         rightX,
         colW,
         y,
         hybridCfg.rightSource,
-        hybridCfg.rightChartType
+        hybridCfg.rightChartType,
+        null
       );
       y += boxH + 22;
     }
@@ -1950,13 +2088,22 @@ export function exportResumeToPdf(
       doc.setFont(templateId === 'technical' ? 'courier' : baseFont, 'normal');
       doc.setFontSize(10.5 * fontScale);
       doc.setTextColor(ar, ag, ab);
-      doc.text(
+      const hlLines = wrapHeadlineTwoLines(
+        doc,
         resume.contact.headline,
-        alignCenter ? pageWidth / 2 : marginX,
-        y,
-        alignCenter ? { align: 'center' } : undefined
+        contentW,
+        0.82
       );
-      y += 15;
+      for (const hl of hlLines) {
+        doc.text(
+          hl,
+          alignCenter ? pageWidth / 2 : marginX,
+          y,
+          alignCenter ? { align: 'center' } : undefined
+        );
+        y += 13.5;
+      }
+      y += 2;
     }
 
     const cFont: 'times' | 'helvetica' | 'courier' =
@@ -2080,7 +2227,19 @@ export function exportResumeToPdf(
     );
 
     const drawPortfolioHeader = (): number => {
-      const hdrH = 66;
+      const pHeadlineMaxW = pContentW - 92;
+      let pHlLines: string[] = [];
+      if (resume.contact.headline) {
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8.8);
+        pHlLines = wrapHeadlineTwoLines(
+          doc,
+          resume.contact.headline,
+          pHeadlineMaxW,
+          0.84
+        );
+      }
+      const hdrH = pHlLines.length > 1 ? 76 : 66;
       doc.setFillColor(ar, ag, ab);
       doc.rect(0, 0, pageWidth, hdrH, 'F');
 
@@ -2094,11 +2253,15 @@ export function exportResumeToPdf(
       doc.setTextColor(255, 255, 255);
       doc.text(resume.contact.fullName || 'Your Name', pMarginX, 39);
 
-      if (resume.contact.headline) {
+      if (pHlLines.length > 0) {
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(8.8);
         doc.setTextColor(226, 232, 240);
-        doc.text(resume.contact.headline, pMarginX, 53);
+        let pHy = 53;
+        for (const hl of pHlLines) {
+          doc.text(hl, pMarginX, pHy);
+          pHy += 11;
+        }
       }
 
       doc.setFont('helvetica', 'bold');

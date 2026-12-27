@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import {
+  ArrowDown,
+  ArrowUp,
   Award,
   Briefcase,
   Cpu,
@@ -26,6 +28,7 @@ import {
 import {
   buildHybridChartData,
   computeExperienceBreakdown,
+  computeRoleBreakdown,
   getRankedSkillYears,
 } from '@/src/lib/analytics';
 import {
@@ -59,6 +62,8 @@ interface ResumePreviewSheetProps {
     targetZone: 'main' | 'sidebar',
     targetKey?: SectionKey
   ) => void;
+  onMoveSectionStep?: (key: SectionKey, direction: 'up' | 'down') => void;
+  onToggleProjectsPage?: (separate: boolean) => void;
 }
 
 function getContactItems(resume: ResumeData): string[] {
@@ -114,6 +119,8 @@ export function ResumePreviewSheet({
   onRequestPhotoUpload,
   onRequestManageProjects,
   onMoveSection,
+  onMoveSectionStep,
+  onToggleProjectsPage,
 }: ResumePreviewSheetProps) {
   const [draggingKey, setDraggingKey] = useState<SectionKey | null>(null);
   const [dragOverKey, setDragOverKey] = useState<SectionKey | null>(null);
@@ -225,11 +232,15 @@ export function ResumePreviewSheet({
   const expBreakdown = isAnyExecVisual
     ? computeExperienceBreakdown(resumeData.experience.items, accent)
     : null;
+  const roleBreakdown = isAnyExecVisual
+    ? computeRoleBreakdown(resumeData.experience.items, accent)
+    : null;
+  const focusRole = chartCfg.focusRole ?? null;
   const rankedSkillYears = isAnyExecVisual
     ? getRankedSkillYears(resumeData, 8)
     : [];
   const leftChartData = isAnyExecVisual
-    ? buildHybridChartData(chartCfg.leftSource, resumeData, accent)
+    ? buildHybridChartData(chartCfg.leftSource, resumeData, accent, focusRole)
     : null;
   const rightChartData = isAnyExecVisual
     ? buildHybridChartData(chartCfg.rightSource, resumeData, accent)
@@ -251,16 +262,33 @@ export function ResumePreviewSheet({
     source: HybridChartSource,
     chartType: HybridChartType,
     data: NonNullable<typeof leftChartData>,
-    emptyText: string
+    emptyText: string,
+    activeFocusRole?: string | null
   ) => {
-    if (chartType === 'timeline' && source === 'experience-timeline' && expBreakdown) {
-      return <CareerTimelineChart breakdown={expBreakdown} />;
+    const isRoleSource =
+      source === 'experience-role' || source === 'experience-timeline';
+    const focusLabel = isRoleSource ? activeFocusRole : null;
+
+    if (chartType === 'timeline' && isRoleSource && roleBreakdown) {
+      return (
+        <CareerTimelineChart
+          roleBreakdown={roleBreakdown}
+          mode="role"
+          focusRole={activeFocusRole}
+        />
+      );
     }
     if (chartType === 'timeline' && expBreakdown && source === 'experience-company') {
-      return <CareerTimelineChart breakdown={expBreakdown} />;
+      return <CareerTimelineChart breakdown={expBreakdown} mode="company" />;
     }
     if (chartType === 'pie') {
-      return <GenericSolidPieChart items={data.items} emptyText={emptyText} />;
+      return (
+        <GenericSolidPieChart
+          items={data.items}
+          emptyText={emptyText}
+          focusLabel={focusLabel}
+        />
+      );
     }
     if (chartType === 'donut') {
       return (
@@ -269,10 +297,17 @@ export function ResumePreviewSheet({
           totalLabel={data.totalLabel}
           totalValue={data.totalValue}
           emptyText={emptyText}
+          focusLabel={focusLabel}
         />
       );
     }
-    return <GenericBarChart items={data.items} emptyText={emptyText} />;
+    return (
+      <GenericBarChart
+        items={data.items}
+        emptyText={emptyText}
+        focusLabel={focusLabel}
+      />
+    );
   };
 
   const renderSectionBody = (key: SectionKey, inSidebar: boolean) => {
@@ -1105,6 +1140,77 @@ export function ResumePreviewSheet({
       !useSeparateProjectsPage &&
       interactiveDrag &&
       Boolean(onRequestManageProjects);
+    const showProjectsPageToggle =
+      key === 'projects' &&
+      !useSeparateProjectsPage &&
+      interactiveDrag &&
+      Boolean(onToggleProjectsPage);
+    const showStepButtons = interactiveDrag && Boolean(onMoveSectionStep);
+
+    const renderHeadingControls = () => {
+      if (!showInlineManageProjects && !showProjectsPageToggle && !showStepButtons) {
+        return null;
+      }
+      return (
+        <div
+          className={`no-print flex items-center gap-1 normal-case tracking-normal shrink-0 ${
+            key === 'projects'
+              ? 'opacity-100'
+              : 'opacity-0 group-hover:opacity-100 transition-opacity'
+          }`}
+        >
+          {showStepButtons && onMoveSectionStep && (
+            <>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onMoveSectionStep(key, 'up');
+                }}
+                title={`Move ${SECTION_META[key].label} up`}
+                aria-label={`Move ${SECTION_META[key].label} up`}
+                className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-800"
+              >
+                <ArrowUp className="h-3 w-3" />
+              </button>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onMoveSectionStep(key, 'down');
+                }}
+                title={`Move ${SECTION_META[key].label} down`}
+                aria-label={`Move ${SECTION_META[key].label} down`}
+                className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-800"
+              >
+                <ArrowDown className="h-3 w-3" />
+              </button>
+            </>
+          )}
+          {showProjectsPageToggle && onToggleProjectsPage && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleProjectsPage(true);
+              }}
+              className="rounded px-1.5 py-0.5 text-[10px] font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+            >
+              Separate page
+            </button>
+          )}
+          {showInlineManageProjects && (
+            <button
+              type="button"
+              onClick={onRequestManageProjects}
+              className="rounded px-1.5 py-0.5 text-[10px] font-medium text-blue-700 hover:bg-blue-50 hover:text-blue-800"
+            >
+              Add / Edit
+            </button>
+          )}
+        </div>
+      );
+    };
 
     if (isAnyExecVisual) {
       const headingStyle = styles.headingStyle;
@@ -1133,15 +1239,7 @@ export function ResumePreviewSheet({
             )}
             <span>{SECTION_META[key].label}</span>
           </h3>
-          {showInlineManageProjects && (
-            <button
-              type="button"
-              onClick={onRequestManageProjects}
-              className="no-print text-[10px] font-medium text-blue-700 hover:text-blue-800 normal-case tracking-normal"
-            >
-              Add / Edit
-            </button>
-          )}
+          {renderHeadingControls()}
         </div>
       );
     }
@@ -1168,15 +1266,7 @@ export function ResumePreviewSheet({
         >
           {SECTION_META[key].label}
         </h3>
-        {showInlineManageProjects && (
-          <button
-            type="button"
-            onClick={onRequestManageProjects}
-            className="no-print text-[10px] font-medium text-blue-700 hover:text-blue-800 normal-case tracking-normal"
-          >
-            Add / Edit
-          </button>
-        )}
+        {renderHeadingControls()}
       </div>
     );
   };
@@ -1272,7 +1362,8 @@ export function ResumePreviewSheet({
             chartCfg.leftSource,
             chartCfg.leftChartType,
             leftChartData,
-            'Add dates, skills, or project domains in the wizard to render this chart.'
+            'Add role titles and dates in Experience to render this chart.',
+            focusRole
           )}
         </div>
 
@@ -1287,7 +1378,8 @@ export function ResumePreviewSheet({
             chartCfg.rightSource,
             chartCfg.rightChartType,
             rightChartData,
-            'Add skill years & % weights in the left panel to render this chart.'
+            'Add skill years & % weights in the left panel to render this chart.',
+            null
           )}
         </div>
       </div>
@@ -1349,7 +1441,10 @@ export function ResumePreviewSheet({
                 {resumeData.contact.fullName || 'Your Name'}
               </h1>
               {resumeData.contact.headline && (
-                <p className="mt-1 text-xs font-medium" style={{ color: accent }}>
+                <p
+                  className="mt-1 max-w-[85%] text-xs font-medium leading-snug break-words line-clamp-2"
+                  style={{ color: accent }}
+                >
                   {resumeData.contact.headline}
                 </p>
               )}
@@ -1437,7 +1532,7 @@ export function ResumePreviewSheet({
                 {resumeData.contact.fullName || 'Your Name'}
               </h1>
               {resumeData.contact.headline && (
-                <p className="mt-0.5 text-[13.5px] font-medium text-white/85">
+                <p className="mt-0.5 max-w-[84%] text-[13.5px] font-medium leading-snug text-white/85 break-words line-clamp-2">
                   {resumeData.contact.headline}
                 </p>
               )}
@@ -1511,7 +1606,7 @@ export function ResumePreviewSheet({
               </h1>
               {resumeData.contact.headline && (
                 <p
-                  className="mt-0.5 text-sm font-semibold"
+                  className="mt-0.5 max-w-[84%] text-sm font-semibold leading-snug break-words line-clamp-2"
                   style={{ color: accent }}
                 >
                   {resumeData.contact.headline}
@@ -1560,7 +1655,9 @@ export function ResumePreviewSheet({
             </h1>
             {resumeData.contact.headline && (
               <p
-                className={`mt-0.5 text-sm ${isTechnical ? 'font-mono text-xs' : ''}`}
+                className={`mt-0.5 max-w-[82%] leading-snug break-words line-clamp-2 ${
+                  templateId === 'classic' || isExecutive ? 'mx-auto' : ''
+                } text-sm ${isTechnical ? 'font-mono text-xs' : ''}`}
                 style={{ color: accent }}
               >
                 {resumeData.contact.headline}
@@ -1598,17 +1695,28 @@ export function ResumePreviewSheet({
 
         return (
           <div className="mt-6 print:mt-0 print:break-before-page">
-            <div className="no-print mx-auto mb-2 flex max-w-[816px] items-center justify-between px-1 text-[11px] font-medium text-slate-500">
+            <div className="no-print mx-auto mb-2 flex max-w-[816px] items-center justify-between gap-3 px-1 text-[11px] font-medium text-slate-500">
               <span>PAGE 3 · PROJECT PORTFOLIO APPENDIX</span>
-              {onRequestManageProjects && (
-                <button
-                  type="button"
-                  onClick={onRequestManageProjects}
-                  className="text-blue-700 hover:text-blue-800"
-                >
-                  Add or paste projects
-                </button>
-              )}
+              <div className="flex items-center gap-3">
+                {interactiveDrag && onToggleProjectsPage && (
+                  <button
+                    type="button"
+                    onClick={() => onToggleProjectsPage(false)}
+                    className="text-slate-600 hover:text-slate-900"
+                  >
+                    Move back inline (reorderable)
+                  </button>
+                )}
+                {onRequestManageProjects && (
+                  <button
+                    type="button"
+                    onClick={onRequestManageProjects}
+                    className="text-blue-700 hover:text-blue-800"
+                  >
+                    Add or paste projects
+                  </button>
+                )}
+              </div>
             </div>
 
             <article
@@ -1629,7 +1737,7 @@ export function ResumePreviewSheet({
                     {resumeData.contact.fullName || 'Your Name'}
                   </h2>
                   {resumeData.contact.headline && (
-                    <p className="text-[11px] text-white/80">
+                    <p className="mt-0.5 max-w-[82%] text-[11px] leading-snug text-white/80 break-words line-clamp-2">
                       {resumeData.contact.headline}
                     </p>
                   )}

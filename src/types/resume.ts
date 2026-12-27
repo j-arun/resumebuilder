@@ -451,6 +451,7 @@ export const TEMPLATE_DEFINITIONS: TemplateDefinition[] = [
 ];
 
 export type HybridChartSource =
+  | 'experience-role'
   | 'experience-timeline'
   | 'experience-company'
   | 'skills-pct'
@@ -467,13 +468,15 @@ export interface ExecutiveHybridConfig {
   leftChartType: HybridChartType;
   rightSource: HybridChartSource;
   rightChartType: HybridChartType;
+  focusRole?: string | null;
 }
 
 export const DEFAULT_HYBRID_CONFIG: ExecutiveHybridConfig = {
-  leftSource: 'experience-timeline',
+  leftSource: 'experience-role',
   leftChartType: 'timeline',
   rightSource: 'skills-pct',
   rightChartType: 'pie',
+  focusRole: null,
 };
 
 export type HeadingDecorationStyle = 'clean' | 'underline' | 'rail';
@@ -508,10 +511,11 @@ export function getDefaultHybridConfigForTemplate(
 ): ExecutiveHybridConfig {
   if (templateId === 'executive-visual') {
     return {
-      leftSource: 'experience-company',
+      leftSource: 'experience-role',
       leftChartType: 'donut',
       rightSource: 'skills-years',
       rightChartType: 'bar',
+      focusRole: null,
     };
   }
   if (templateId === 'executive-boardroom') {
@@ -520,6 +524,7 @@ export function getDefaultHybridConfigForTemplate(
       leftChartType: 'timeline',
       rightSource: 'skills-years',
       rightChartType: 'bar',
+      focusRole: null,
     };
   }
   return { ...DEFAULT_HYBRID_CONFIG };

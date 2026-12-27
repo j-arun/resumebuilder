@@ -29,6 +29,7 @@ import {
   getDefaultHybridConfigForTemplate,
   getDefaultSectionStylesForTemplate,
 } from '@/src/types/resume';
+import type { DetectedRoleOption } from '@/src/lib/analytics';
 
 type WizardTabId =
   | 'charts'
@@ -52,8 +53,9 @@ const WIZARD_TABS: Array<{
 ];
 
 const CHART_SOURCES: Array<{ value: HybridChartSource; label: string }> = [
-  { value: 'experience-timeline', label: 'Relevant Experience (Timeline)' },
-  { value: 'experience-company', label: 'Relevant Experience (by Company)' },
+  { value: 'experience-role', label: 'Role-Specific Experience (by Role)' },
+  { value: 'experience-timeline', label: 'Career Tenure Timeline (by Role)' },
+  { value: 'experience-company', label: 'Experience (by Organization)' },
   { value: 'skills-pct', label: 'Core Technical Skills (% Weight)' },
   { value: 'skills-years', label: 'Core Technical Skills (Years)' },
   { value: 'skills-share', label: 'Technical Skills Share (%)' },
@@ -73,6 +75,7 @@ interface ExecutiveDesignWizardProps {
   hybridConfig: ExecutiveHybridConfig;
   sectionStyles: ExecutiveSectionStyles;
   detectedRoleCount: number;
+  detectedRoles: DetectedRoleOption[];
   detectedSkillCount: number;
   detectedDomainCount: number;
   onChangeHybridConfig: (next: ExecutiveHybridConfig) => void;
@@ -86,6 +89,7 @@ export function ExecutiveDesignWizard({
   hybridConfig,
   sectionStyles,
   detectedRoleCount,
+  detectedRoles,
   detectedSkillCount,
   detectedDomainCount,
   onChangeHybridConfig,
@@ -223,7 +227,7 @@ export function ExecutiveDesignWizard({
                     Left visual chart
                   </span>
                   <span className="text-[10.5px] text-slate-500">
-                    Default: Experience
+                    Default: Role-Specific
                   </span>
                 </div>
                 <select
@@ -241,6 +245,33 @@ export function ExecutiveDesignWizard({
                     </option>
                   ))}
                 </select>
+                {(hybridConfig.leftSource === 'experience-role' ||
+                  hybridConfig.leftSource === 'experience-timeline') &&
+                  detectedRoles.length > 0 && (
+                    <div className="space-y-1">
+                      <label className="block text-[10.5px] font-medium text-slate-600">
+                        Career role focus (detected from resume)
+                      </label>
+                      <select
+                        value={hybridConfig.focusRole || ''}
+                        onChange={(e) =>
+                          updateHybrid({
+                            focusRole: e.target.value || null,
+                          })
+                        }
+                        className="w-full rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 focus:border-slate-900 focus:outline-none"
+                      >
+                        <option value="">
+                          All detected roles ({detectedRoles.length})
+                        </option>
+                        {detectedRoles.map((r) => (
+                          <option key={r.key} value={r.role}>
+                            {r.role} — {r.years === 1 ? '1 yr' : `${r.years} yrs`} ({r.pct}%)
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
                 <div className="grid grid-cols-4 gap-1 rounded-md bg-slate-200/70 p-0.5">
                   {CHART_TYPES.map((ct) => (
                     <button

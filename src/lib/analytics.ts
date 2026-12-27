@@ -205,6 +205,204 @@ export function computeExperienceBreakdown(
   };
 }
 
+export interface RoleExperienceSegment {
+  role: string;
+  key: string;
+  years: number;
+  pct: number;
+  startYear: number;
+  endYear: number;
+  companies: string[];
+  stintCount: number;
+  isCurrent: boolean;
+  color: string;
+}
+
+export interface RoleExperienceBreakdown {
+  rolesByTenure: RoleExperienceSegment[];
+  rolesByTimeline: RoleExperienceSegment[];
+  totalRoleYears: number;
+  spanYears: number;
+  minYear: number;
+  maxYear: number;
+}
+
+function normalizeRoleKey(raw: string): string {
+  return raw
+    .trim()
+    .replace(/\s*\([^)]*\)\s*$/g, '')
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
+}
+
+function cleanRoleDisplay(raw: string): string {
+  const cleaned = raw
+    .trim()
+    .replace(/\s*\((?:contract|remote|hybrid|full[-\s]?time|part[-\s]?time|freelance|consultant)\)\s*$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return cleaned || raw.trim() || 'Role';
+}
+
+function mergeIntervalYears(intervals: Array<[number, number]>): number {
+  if (intervals.length === 0) return 0;
+  const sorted = [...intervals].sort((a, b) => a[0] - b[0]);
+  let total = 0;
+  let [curS, curE] = sorted[0];
+  for (let i = 1; i < sorted.length; i++) {
+    const [s, e] = sorted[i];
+    if (s <= curE) {
+      curE = Math.max(curE, e);
+    } else {
+      total += curE - curS;
+      curS = s;
+      curE = e;
+    }
+  }
+  total += curE - curS;
+  return Math.max(0.25, Math.round(total * 10) / 10);
+}
+
+/**
+ * Aggregates resume experience entries by ROLE rather than organization,
+ * summing non-overlapping tenure when the same role is held across multiple companies.
+ */
+export function computeRoleBreakdown(
+  items: ExperienceItem[],
+  accentColor = '#0f4c5c'
+): RoleExperienceBreakdown | null {
+  type Bucket = {
+    key: string;
+    role: string;
+    intervals: Array<[number, number]>;
+    startYear: number;
+    endYear: number;
+    companies: Set<string>;
+    stintCount: number;
+    isCurrent: boolean;
+  };
+
+  const buckets = new Map<string, Bucket>();
+  const allIntervals: Array<[number, number]> = [];
+  let minYear = Infinity;
+  let maxYear = -Infinity;
+
+  for (const item of items) {
+    const range = parseDateRange(item.dates);
+    if (!range) continue;
+
+    const displayRole = cleanRoleDisplay(item.role || '');
+    const key = normalizeRoleKey(displayRole);
+    if (!key) continue;
+
+    const interval: [number, number] = [
+      range.startYear + range.startMonth / 12,
+      range.endYear + (range.endMonth + 1) / 12,
+    ];
+    allIntervals.push(interval);
+    minYear = Math.min(minYear, range.startYear);
+    maxYear = Math.max(maxYear, range.endYear);
+
+    const existing = buckets.get(key);
+    if (existing) {
+      existing.intervals.push(interval);
+      existing.startYear = Math.min(existing.startYear, range.startYear);
+      existing.endYear = Math.max(existing.endYear, range.endYear);
+      if (item.company?.trim()) existing.companies.add(item.company.trim());
+      existing.stintCount += 1;
+      existing.isCurrent = existing.isCurrent || range.isCurrent;
+    } else {
+      buckets.set(key, {
+        key,
+        role: displayRole,
+        intervals: [interval],
+        startYear: range.startYear,
+        endYear: range.endYear,
+        companies: new Set(item.company?.trim() ? [item.company.trim()] : []),
+        stintCount: 1,
+        isCurrent: range.isCurrent,
+      });
+    }
+  }
+
+  if (buckets.size === 0) return null;
+
+  const palette = tintPalette(accentColor);
+  const rawEntries = Array.from(buckets.values()).map((b) => ({
+    ...b,
+    years: mergeIntervalYears(b.intervals),
+  }));
+
+  const totalRoleYears =
+    Math.round(rawEntries.reduce((acc, e) => acc + e.years, 0) * 10) / 10;
+  const spanYears = Math.max(0.5, mergeIntervalYears(allIntervals));
+
+  const rolesByTenure: RoleExperienceSegment[] = [...rawEntries]
+    .sort((a, b) => b.years - a.years || b.endYear - a.endYear)
+    .map((entry, idx) => ({
+      role: entry.role,
+      key: entry.key,
+      years: entry.years,
+      pct:
+        totalRoleYears > 0 ? Math.round((entry.years / totalRoleYears) * 100) : 0,
+      startYear: entry.startYear,
+      endYear: entry.endYear,
+      companies: Array.from(entry.companies),
+      stintCount: entry.stintCount,
+      isCurrent: entry.isCurrent,
+      color: palette[idx % palette.length],
+    }));
+
+  const colorByKey = new Map(rolesByTenure.map((r) => [r.key, r.color]));
+  const rolesByTimeline: RoleExperienceSegment[] = [...rawEntries]
+    .sort((a, b) => b.endYear - a.endYear || b.startYear - a.startYear)
+    .map((entry) => ({
+      role: entry.role,
+      key: entry.key,
+      years: entry.years,
+      pct:
+        totalRoleYears > 0 ? Math.round((entry.years / totalRoleYears) * 100) : 0,
+      startYear: entry.startYear,
+      endYear: entry.endYear,
+      companies: Array.from(entry.companies),
+      stintCount: entry.stintCount,
+      isCurrent: entry.isCurrent,
+      color: colorByKey.get(entry.key) ?? palette[0],
+    }));
+
+  return {
+    rolesByTenure,
+    rolesByTimeline,
+    totalRoleYears,
+    spanYears,
+    minYear,
+    maxYear,
+  };
+}
+
+export interface DetectedRoleOption {
+  role: string;
+  key: string;
+  years: number;
+  pct: number;
+  companies: string[];
+}
+
+export function getDetectedRoleOptions(
+  items: ExperienceItem[],
+  accentColor = '#0f4c5c'
+): DetectedRoleOption[] {
+  const rb = computeRoleBreakdown(items, accentColor);
+  if (!rb) return [];
+  return rb.rolesByTenure.map((r) => ({
+    role: r.role,
+    key: r.key,
+    years: r.years,
+    pct: r.pct,
+    companies: r.companies,
+  }));
+}
+
 export function getRankedSkillYears(
   resume: ResumeData,
   limit = 10
@@ -221,25 +419,28 @@ export interface ChartDatum {
   value: number;
   displayValue: string;
   color: string;
+  sublabel?: string;
 }
 
 export function buildHybridChartData(
   source:
+    | 'experience-role'
+    | 'experience-timeline'
+    | 'experience-company'
     | 'skills-years'
     | 'skills-pct'
     | 'project-domains'
-    | 'experience-company'
-    | 'experience-timeline'
     | 'skills-share',
   resume: ResumeData,
-  accentColor: string
+  accentColor: string,
+  focusRole?: string | null
 ): { title: string; items: ChartDatum[]; totalLabel?: string; totalValue?: string } {
   const palette = tintPalette(accentColor);
   const exp = computeExperienceBreakdown(resume.experience.items, accentColor);
+  const roleExp = computeRoleBreakdown(resume.experience.items, accentColor);
   const ranked = getRankedSkillYears(resume, 4);
 
   if (source === 'skills-years') {
-    const sum = ranked.reduce((acc, s) => acc + s.years, 0);
     return {
       title: 'Core Technical Skills (Years)',
       items: ranked.map((s, i) => ({
@@ -301,19 +502,71 @@ export function buildHybridChartData(
     };
   }
 
-  // experience-company or experience-timeline
+  // experience-role or experience-timeline (role-specific by default!)
+  if (source === 'experience-role' || source === 'experience-timeline') {
+    if (!roleExp) {
+      return {
+        title:
+          source === 'experience-timeline'
+            ? 'Career Tenure Timeline (by Role)'
+            : 'Role-Specific Experience',
+        items: [],
+      };
+    }
+
+    const baseList =
+      source === 'experience-timeline'
+        ? roleExp.rolesByTimeline
+        : roleExp.rolesByTenure;
+    let visible = baseList.slice(0, 4);
+
+    // If user selected a specific role from the dropdown outside top 4, keep it visible
+    if (focusRole) {
+      const focusKey = normalizeRoleKey(focusRole);
+      const found = baseList.find((r) => r.key === focusKey);
+      if (found && !visible.some((r) => r.key === focusKey)) {
+        visible = [found, ...visible.slice(0, 3)];
+      }
+    }
+
+    const focusedEntry = focusRole
+      ? baseList.find((r) => r.key === normalizeRoleKey(focusRole))
+      : null;
+
+    return {
+      title:
+        source === 'experience-timeline'
+          ? 'Career Tenure Timeline (by Role)'
+          : 'Role-Specific Experience',
+      items: visible.map((r) => ({
+        label: r.role,
+        value: r.years,
+        displayValue: `${r.years}y · ${r.pct}%`,
+        color: r.color,
+        sublabel:
+          r.companies.length === 1
+            ? r.companies[0]
+            : r.companies.length > 1
+              ? `${r.companies.length} orgs`
+              : undefined,
+      })),
+      totalLabel: focusedEntry ? 'selected' : 'total',
+      totalValue: focusedEntry
+        ? `${focusedEntry.years}y`
+        : `${roleExp.spanYears}y`,
+    };
+  }
+
+  // experience-company (organization-wise option)
   if (!exp) {
     return {
-      title: 'Relevant Experience Breakdown',
+      title: 'Experience (by Organization)',
       items: [],
     };
   }
 
   return {
-    title:
-      source === 'experience-timeline'
-        ? 'Career Tenure Timeline'
-        : 'Relevant Experience Breakdown',
+    title: 'Experience (by Organization)',
     items: exp.segments.slice(0, 4).map((seg) => ({
       label: seg.company,
       value: seg.years,

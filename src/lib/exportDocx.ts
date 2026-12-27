@@ -490,6 +490,7 @@ export async function exportResumeToDocx(
         ? [
             new Paragraph({
               spacing: { after: 120 },
+              indent: { right: 520 },
               children: [
                 new TextRun({
                   text: resume.contact.headline,
@@ -606,6 +607,7 @@ export async function exportResumeToDocx(
         ? [
             new Paragraph({
               spacing: { after: 50 },
+              indent: { right: 860 },
               children: [
                 new TextRun({
                   text: resume.contact.headline,
@@ -695,7 +697,14 @@ export async function exportResumeToDocx(
     const rankedSkills = getRankedSkillYears(resume, 8);
     if (expBreakdown || rankedSkills.length > 0 || resume.projects.items.length > 0) {
       const buildHybridParas = (source: HybridChartSource): Paragraph[] => {
-        const data = buildHybridChartData(source, resume, layout.accentColor);
+        const isRoleSource =
+          source === 'experience-role' || source === 'experience-timeline';
+        const data = buildHybridChartData(
+          source,
+          resume,
+          layout.accentColor,
+          isRoleSource ? hybridCfg.focusRole : null
+        );
         return [
           new Paragraph({
             spacing: { after: 60 },
@@ -823,6 +832,10 @@ export async function exportResumeToDocx(
         new Paragraph({
           alignment: align,
           spacing: { after: 60 },
+          indent:
+            align === AlignmentType.CENTER
+              ? { left: 860, right: 860 }
+              : { right: 1720 },
           children: [
             new TextRun({
               text: resume.contact.headline,

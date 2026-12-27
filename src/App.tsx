@@ -643,6 +643,7 @@ export default function App() {
               goToStep(4);
             }}
             onBack={() => goToStep(5)}
+            onChangeLayout={setLayout}
           />
         )}
       </main>
