@@ -27,13 +27,18 @@ import {
   SECTION_META,
   getDefaultHybridConfigForTemplate,
   getDefaultSectionStylesForTemplate,
+  resolveAccentGroup,
   shouldUseSeparateProjectsPage,
+  type AccentGroup,
+  type ExecutiveSectionStyles,
   type HybridChartSource,
 } from '@/src/types/resume';
 
+type DocChild = Paragraph | Table;
+
 function cleanHex(hex: string): string {
   const c = hex.replace('#', '').trim();
-  return c.length === 6 ? c.toUpperCase() : '1E293B';
+  return c.length === 6 ? c.toUpperCase() : '111827';
 }
 
 function sanitizeFilename(name: string): string {
@@ -44,6 +49,16 @@ function sanitizeFilename(name: string): string {
       .replace(/\s+/g, '_') || 'Resume'
   );
 }
+
+const NO_BORDER = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' };
+const NO_BORDERS = {
+  top: NO_BORDER,
+  bottom: NO_BORDER,
+  left: NO_BORDER,
+  right: NO_BORDER,
+  insideHorizontal: NO_BORDER,
+  insideVertical: NO_BORDER,
+};
 
 function hasContent(resume: ResumeData, key: SectionKey): boolean {
   switch (key) {
@@ -66,45 +81,159 @@ function hasContent(resume: ResumeData, key: SectionKey): boolean {
   }
 }
 
-function buildSectionParagraphs(
-  resume: ResumeData,
-  key: SectionKey,
-  accent: string,
+function makeSpacer(afterTwips = 120): Paragraph {
+  return new Paragraph({ text: '', spacing: { before: 0, after: afterTwips } });
+}
+
+function makeHeadingParagraph(
+  label: string,
+  palette: AccentGroup,
   font: string,
   compact: boolean,
-  noUnderline = false
-): Paragraph[] {
-  const paras: Paragraph[] = [];
-  const headingText = SECTION_META[key].label.toUpperCase();
+  execStyles?: ExecutiveSectionStyles
+): Paragraph {
+  const primary = cleanHex(palette.value);
+  const secondary = cleanHex(palette.isMonochrome ? palette.value : palette.secondary);
+  const softBorder = cleanHex(palette.softBorder);
+  const headingStyle = execStyles?.headingStyle ?? 'underline';
 
-  paras.push(
-    new Paragraph({
-      spacing: { before: compact ? 180 : 240, after: 80 },
-      border: noUnderline
-        ? undefined
-        : {
-            bottom: {
-              color: accent,
-              size: 6,
-              style: BorderStyle.SINGLE,
+  return new Paragraph({
+    spacing: { before: compact ? 220 : 280, after: 100 },
+    indent: headingStyle === 'rail' ? { left: 100 } : undefined,
+    border:
+      headingStyle === 'rail'
+        ? {
+            left: { style: BorderStyle.SINGLE, size: 18, color: secondary, space: 6 },
+          }
+        : headingStyle === 'clean'
+          ? {
+              bottom: { style: BorderStyle.SINGLE, size: 4, color: softBorder },
+            }
+          : {
+              bottom: { style: BorderStyle.SINGLE, size: 6, color: primary },
             },
-          },
-      children: [
-        new TextRun({
-          text: headingText,
-          bold: true,
-          font,
-          size: 20,
-          color: accent,
-        }),
-      ],
-    })
+    children: [
+      new TextRun({
+        text: label.toUpperCase(),
+        bold: true,
+        font,
+        size: 20,
+        color: primary,
+      }),
+    ],
+  });
+}
+
+function buildSectionBlocks(
+  resume: ResumeData,
+  key: SectionKey,
+  palette: AccentGroup,
+  font: string,
+  compact: boolean,
+  execStyles?: ExecutiveSectionStyles,
+  expSpanYears?: number | null
+): DocChild[] {
+  const blocks: DocChild[] = [];
+  const primary = cleanHex(palette.value);
+  const secondary = cleanHex(palette.isMonochrome ? palette.value : palette.secondary);
+  const tintBg = cleanHex(palette.tintBg);
+  const softBorder = cleanHex(palette.softBorder);
+
+  blocks.push(
+    makeHeadingParagraph(SECTION_META[key].label, palette, font, compact, execStyles)
   );
 
+  // SUMMARY
   if (key === 'summary' && resume.summary.text) {
-    paras.push(
+    if (execStyles?.summaryStyle === 'card') {
+      const facts: string[] = [];
+      if (expSpanYears) facts.push(`${expSpanYears} yrs experience`);
+      if (resume.experience.items.length > 0)
+        facts.push(`${resume.experience.items.length} roles`);
+      if (resume.projects.items.length > 0)
+        facts.push(
+          `${resume.projects.items.length} ${
+            resume.projects.items.length === 1 ? 'key project' : 'key projects'
+          }`
+        );
+      if (resume.certifications.items.length > 0)
+        facts.push(
+          `${resume.certifications.items.length} ${
+            resume.certifications.items.length === 1
+              ? 'certification'
+              : 'certifications'
+          }`
+        );
+      if (resume.skills.groups.length > 0)
+        facts.push(`${resume.skills.groups.length} skill domains`);
+
+      blocks.push(
+        new Table({
+          width: { size: 100, type: WidthType.PERCENTAGE },
+          borders: {
+            top: { style: BorderStyle.SINGLE, size: 4, color: softBorder },
+            bottom: { style: BorderStyle.SINGLE, size: 4, color: softBorder },
+            right: { style: BorderStyle.SINGLE, size: 4, color: softBorder },
+            left: { style: BorderStyle.SINGLE, size: 18, color: secondary },
+            insideHorizontal: NO_BORDER,
+            insideVertical: NO_BORDER,
+          },
+          rows: [
+            new TableRow({
+              children: [
+                new TableCell({
+                  width: { size: 100, type: WidthType.PERCENTAGE },
+                  shading: { type: ShadingType.CLEAR, color: 'auto', fill: tintBg },
+                  margins: { top: 140, bottom: 130, left: 180, right: 160 },
+                  children: [
+                    new Paragraph({
+                      spacing: { after: facts.length > 0 ? 80 : 0 },
+                      children: [
+                        new TextRun({
+                          text: resume.summary.text,
+                          font,
+                          size: 19,
+                          color: '334155',
+                        }),
+                      ],
+                    }),
+                    ...(facts.length > 0
+                      ? [
+                          new Paragraph({
+                            border: {
+                              top: {
+                                style: BorderStyle.SINGLE,
+                                size: 4,
+                                color: softBorder,
+                              },
+                            },
+                            spacing: { before: 40, after: 0 },
+                            children: [
+                              new TextRun({
+                                text: facts.join('   ·   '),
+                                bold: true,
+                                font,
+                                size: 17,
+                                color: primary,
+                              }),
+                            ],
+                          }),
+                        ]
+                      : []),
+                  ],
+                }),
+              ],
+            }),
+          ],
+        }),
+        makeSpacer(120)
+      );
+      return blocks;
+    }
+
+    blocks.push(
       new Paragraph({
-        spacing: { after: 100 },
+        spacing: { after: 120 },
         children: [
           new TextRun({
             text: resume.summary.text,
@@ -115,11 +244,231 @@ function buildSectionParagraphs(
         ],
       })
     );
+    return blocks;
   }
 
+  // SKILLS
   if (key === 'skills') {
+    if (execStyles?.skillsStyle === 'tiles') {
+      const rows: TableRow[] = [];
+      for (let i = 0; i < resume.skills.groups.length; i += 2) {
+        const pair = resume.skills.groups.slice(i, i + 2);
+        const cells = pair.map(
+          (group) =>
+            new TableCell({
+              width: { size: 49, type: WidthType.PERCENTAGE },
+              shading: { type: ShadingType.CLEAR, color: 'auto', fill: tintBg },
+              margins: { top: 100, bottom: 100, left: 140, right: 120 },
+              borders: {
+                top: { style: BorderStyle.SINGLE, size: 4, color: softBorder },
+                bottom: { style: BorderStyle.SINGLE, size: 4, color: softBorder },
+                right: { style: BorderStyle.SINGLE, size: 4, color: softBorder },
+                left: { style: BorderStyle.SINGLE, size: 14, color: secondary },
+              },
+              children: [
+                new Paragraph({
+                  spacing: { after: 40 },
+                  children: [
+                    new TextRun({
+                      text: group.category.toUpperCase(),
+                      bold: true,
+                      font,
+                      size: 16,
+                      color: primary,
+                    }),
+                  ],
+                }),
+                new Paragraph({
+                  children: [
+                    new TextRun({
+                      text: group.items.join(' · '),
+                      font,
+                      size: 18,
+                      color: '334155',
+                    }),
+                  ],
+                }),
+              ],
+            })
+        );
+
+        const rowCells: TableCell[] = [cells[0]];
+        rowCells.push(
+          new TableCell({
+            width: { size: 2, type: WidthType.PERCENTAGE },
+            borders: NO_BORDERS,
+            children: [new Paragraph({ text: '' })],
+          })
+        );
+        rowCells.push(
+          cells[1] ??
+            new TableCell({
+              width: { size: 49, type: WidthType.PERCENTAGE },
+              borders: NO_BORDERS,
+              children: [new Paragraph({ text: '' })],
+            })
+        );
+        rows.push(new TableRow({ children: rowCells }));
+        if (i + 2 < resume.skills.groups.length) {
+          rows.push(
+            new TableRow({
+              children: [
+                new TableCell({ borders: NO_BORDERS, children: [makeSpacer(40)] }),
+                new TableCell({ borders: NO_BORDERS, children: [new Paragraph({ text: '' })] }),
+                new TableCell({ borders: NO_BORDERS, children: [new Paragraph({ text: '' })] }),
+              ],
+            })
+          );
+        }
+      }
+
+      blocks.push(
+        new Table({
+          width: { size: 100, type: WidthType.PERCENTAGE },
+          borders: NO_BORDERS,
+          rows,
+        }),
+        makeSpacer(140)
+      );
+      return blocks;
+    }
+
+    if (execStyles?.skillsStyle === 'bars') {
+      const ranked = getRankedSkillYears(resume, 16);
+      const metaMap = new Map(ranked.map((s) => [s.name.toLowerCase(), s]));
+      const maxYears = Math.max(1, ...ranked.map((s) => s.years));
+
+      for (const group of resume.skills.groups) {
+        blocks.push(
+          new Paragraph({
+            spacing: { after: 40 },
+            children: [
+              new TextRun({
+                text: `${group.category}: `,
+                bold: true,
+                font,
+                size: 19,
+                color: '0F172A',
+              }),
+              new TextRun({
+                text: group.items.join(' · '),
+                font,
+                size: 19,
+                color: '334155',
+              }),
+            ],
+          })
+        );
+
+        const tracked = group.items
+          .map((n) => metaMap.get(n.toLowerCase()) ?? null)
+          .filter((x): x is NonNullable<typeof x> => Boolean(x))
+          .slice(0, 4);
+
+        if (tracked.length > 0) {
+          const barRows = tracked.map((t) => {
+            const pct =
+              typeof t.pct === 'number' && t.pct > 0
+                ? Math.min(100, Math.max(8, Math.round(t.pct)))
+                : Math.min(100, Math.max(10, Math.round((t.years / maxYears) * 100)));
+            const rest = Math.max(0, 100 - pct);
+            const label = t.pct ? `${t.pct}%` : `${t.years}y`;
+            return new TableRow({
+              children: [
+                new TableCell({
+                  width: { size: 28, type: WidthType.PERCENTAGE },
+                  borders: NO_BORDERS,
+                  margins: { top: 20, bottom: 20, left: 0, right: 60 },
+                  children: [
+                    new Paragraph({
+                      children: [
+                        new TextRun({ text: t.name, font, size: 16, color: '334155' }),
+                      ],
+                    }),
+                  ],
+                }),
+                new TableCell({
+                  width: { size: 58, type: WidthType.PERCENTAGE },
+                  borders: NO_BORDERS,
+                  margins: { top: 55, bottom: 55, left: 0, right: 0 },
+                  children: [
+                    new Table({
+                      width: { size: 100, type: WidthType.PERCENTAGE },
+                      borders: NO_BORDERS,
+                      rows: [
+                        new TableRow({
+                          children: [
+                            new TableCell({
+                              width: { size: pct, type: WidthType.PERCENTAGE },
+                              shading: {
+                                type: ShadingType.CLEAR,
+                                color: 'auto',
+                                fill: primary,
+                              },
+                              borders: NO_BORDERS,
+                              margins: { top: 20, bottom: 20, left: 0, right: 0 },
+                              children: [new Paragraph({ text: '' })],
+                            }),
+                            ...(rest > 0
+                              ? [
+                                  new TableCell({
+                                    width: { size: rest, type: WidthType.PERCENTAGE },
+                                    shading: {
+                                      type: ShadingType.CLEAR,
+                                      color: 'auto',
+                                      fill: 'E2E8F0',
+                                    },
+                                    borders: NO_BORDERS,
+                                    margins: { top: 20, bottom: 20, left: 0, right: 0 },
+                                    children: [new Paragraph({ text: '' })],
+                                  }),
+                                ]
+                              : []),
+                          ],
+                        }),
+                      ],
+                    }),
+                  ],
+                }),
+                new TableCell({
+                  width: { size: 14, type: WidthType.PERCENTAGE },
+                  borders: NO_BORDERS,
+                  margins: { top: 20, bottom: 20, left: 60, right: 0 },
+                  children: [
+                    new Paragraph({
+                      alignment: AlignmentType.RIGHT,
+                      children: [
+                        new TextRun({
+                          text: label,
+                          bold: true,
+                          font,
+                          size: 16,
+                          color: secondary,
+                        }),
+                      ],
+                    }),
+                  ],
+                }),
+              ],
+            });
+          });
+
+          blocks.push(
+            new Table({
+              width: { size: 100, type: WidthType.PERCENTAGE },
+              borders: NO_BORDERS,
+              rows: barRows,
+            }),
+            makeSpacer(50)
+          );
+        }
+      }
+      blocks.push(makeSpacer(120));
+      return blocks;
+    }
+
     for (const group of resume.skills.groups) {
-      paras.push(
+      blocks.push(
         new Paragraph({
           spacing: { after: 60 },
           children: [
@@ -140,15 +489,18 @@ function buildSectionParagraphs(
         })
       );
     }
+    blocks.push(makeSpacer(120));
+    return blocks;
   }
 
+  // EXPERIENCE
   if (key === 'experience') {
     for (const item of resume.experience.items) {
       const header = [item.role, item.company].filter(Boolean).join(' — ');
       const meta = [item.location, item.dates].filter(Boolean).join(' · ');
-      paras.push(
+      blocks.push(
         new Paragraph({
-          spacing: { before: 110, after: 20 },
+          spacing: { before: 110, after: 25 },
           children: [
             new TextRun({
               text: header || 'Experience',
@@ -172,7 +524,7 @@ function buildSectionParagraphs(
         })
       );
       for (const bullet of item.bullets) {
-        paras.push(
+        blocks.push(
           new Paragraph({
             bullet: { level: 0 },
             spacing: { after: 40 },
@@ -188,18 +540,16 @@ function buildSectionParagraphs(
         );
       }
     }
+    blocks.push(makeSpacer(100));
+    return blocks;
   }
 
+  // KEY PROJECTS
   if (key === 'projects') {
-    resume.projects.items.forEach((proj, idx) => {
-      const cardBorder = {
-        left: { style: BorderStyle.SINGLE, size: 18, color: accent, space: 10 },
-      };
-      const shading = {
-        fill: 'F8FAFC',
-        type: ShadingType.CLEAR,
-        color: 'auto',
-      };
+    const buildProjectCellContent = (
+      proj: ResumeData['projects']['items'][number],
+      idx: number
+    ): DocChild[] => {
       const eyebrow = [
         `PROJECT ${String(idx + 1).padStart(2, '0')}`,
         proj.domain ? `  ·  ${proj.domain.toUpperCase()}` : null,
@@ -207,36 +557,27 @@ function buildSectionParagraphs(
         .filter(Boolean)
         .join('');
 
-      paras.push(
+      const out: DocChild[] = [
         new Paragraph({
-          border: cardBorder,
-          shading,
-          spacing: { before: 120, after: 15 },
-          indent: { left: 160, right: 80 },
+          spacing: { after: 25 },
           children: [
             new TextRun({
               text: eyebrow,
               bold: true,
               font,
               size: 14,
-              color: accent,
+              color: secondary,
             }),
           ],
-        })
-      );
-
-      paras.push(
+        }),
         new Paragraph({
-          border: cardBorder,
-          shading,
-          spacing: { after: 20 },
-          indent: { left: 160, right: 80 },
+          spacing: { after: 25 },
           children: [
             new TextRun({
               text: proj.name || `Project ${idx + 1}`,
               bold: true,
               font,
-              size: 21,
+              size: 20,
               color: '0F172A',
             }),
             ...(proj.role
@@ -250,22 +591,19 @@ function buildSectionParagraphs(
                 ]
               : []),
           ],
-        })
-      );
+        }),
+      ];
 
       if (proj.techStack.length > 0) {
-        paras.push(
+        out.push(
           new Paragraph({
-            border: cardBorder,
-            shading,
-            spacing: { after: 35 },
-            indent: { left: 160, right: 80 },
+            spacing: { after: 40 },
             children: [
               new TextRun({
                 text: `Stack: ${proj.techStack.join(' · ')}`,
                 font,
                 size: 17,
-                color: accent,
+                color: primary,
                 italics: true,
               }),
             ],
@@ -274,134 +612,488 @@ function buildSectionParagraphs(
       }
 
       for (const r of proj.responsibilities) {
-        paras.push(
+        out.push(
           new Paragraph({
             bullet: { level: 0 },
-            border: cardBorder,
-            shading,
-            spacing: { after: 30 },
-            indent: { left: 360, hanging: 180, right: 80 },
+            spacing: { after: 28 },
             children: [
-              new TextRun({ text: r, font, size: 18, color: '334155' }),
+              new TextRun({ text: r, font, size: 17, color: '334155' }),
             ],
           })
         );
       }
 
       if (proj.outcomes.length > 0) {
-        paras.push(
-          new Paragraph({
-            border: cardBorder,
-            shading,
-            spacing: { before: 40, after: 15 },
-            indent: { left: 160, right: 80 },
-            children: [
-              new TextRun({
-                text: 'KEY OUTCOMES',
-                bold: true,
-                font,
-                size: 14,
-                color: accent,
+        out.push(
+          new Paragraph({ text: '', spacing: { before: 30, after: 0 } }),
+          new Table({
+            width: { size: 100, type: WidthType.PERCENTAGE },
+            borders: {
+              top: { style: BorderStyle.SINGLE, size: 4, color: softBorder },
+              bottom: { style: BorderStyle.SINGLE, size: 4, color: softBorder },
+              right: { style: BorderStyle.SINGLE, size: 4, color: softBorder },
+              left: { style: BorderStyle.SINGLE, size: 14, color: secondary },
+              insideHorizontal: NO_BORDER,
+              insideVertical: NO_BORDER,
+            },
+            rows: [
+              new TableRow({
+                children: [
+                  new TableCell({
+                    width: { size: 100, type: WidthType.PERCENTAGE },
+                    shading: {
+                      type: ShadingType.CLEAR,
+                      color: 'auto',
+                      fill: 'FFFFFF',
+                    },
+                    margins: { top: 70, bottom: 60, left: 110, right: 100 },
+                    children: [
+                      new Paragraph({
+                        spacing: { after: 20 },
+                        children: [
+                          new TextRun({
+                            text: 'KEY OUTCOMES',
+                            bold: true,
+                            font,
+                            size: 14,
+                            color: primary,
+                          }),
+                        ],
+                      }),
+                      ...proj.outcomes.map(
+                        (o) =>
+                          new Paragraph({
+                            bullet: { level: 0 },
+                            spacing: { after: 20 },
+                            children: [
+                              new TextRun({
+                                text: o,
+                                font,
+                                size: 17,
+                                color: '0F172A',
+                              }),
+                            ],
+                          })
+                      ),
+                    ],
+                  }),
+                ],
               }),
             ],
           })
         );
-        for (const o of proj.outcomes) {
-          paras.push(
-            new Paragraph({
-              bullet: { level: 0 },
-              border: cardBorder,
-              shading,
-              spacing: { after: 30 },
-              indent: { left: 360, hanging: 180, right: 80 },
+      }
+
+      return out;
+    };
+
+    if (execStyles?.projectsStyle === 'grid') {
+      const rows: TableRow[] = [];
+      for (let i = 0; i < resume.projects.items.length; i += 2) {
+        const pair = resume.projects.items.slice(i, i + 2);
+        const cells = pair.map(
+          (proj, idx) =>
+            new TableCell({
+              width: { size: 49, type: WidthType.PERCENTAGE },
+              shading: { type: ShadingType.CLEAR, color: 'auto', fill: tintBg },
+              margins: { top: 110, bottom: 110, left: 130, right: 120 },
+              borders: {
+                top: { style: BorderStyle.SINGLE, size: 18, color: primary },
+                bottom: { style: BorderStyle.SINGLE, size: 4, color: softBorder },
+                left: { style: BorderStyle.SINGLE, size: 4, color: softBorder },
+                right: { style: BorderStyle.SINGLE, size: 4, color: softBorder },
+              },
+              children: buildProjectCellContent(proj, i + idx),
+            })
+        );
+        rows.push(
+          new TableRow({
+            children: [
+              cells[0],
+              new TableCell({
+                width: { size: 2, type: WidthType.PERCENTAGE },
+                borders: NO_BORDERS,
+                children: [new Paragraph({ text: '' })],
+              }),
+              cells[1] ??
+                new TableCell({
+                  width: { size: 49, type: WidthType.PERCENTAGE },
+                  borders: NO_BORDERS,
+                  children: [new Paragraph({ text: '' })],
+                }),
+            ],
+          })
+        );
+        if (i + 2 < resume.projects.items.length) {
+          rows.push(
+            new TableRow({
               children: [
-                new TextRun({ text: o, font, size: 18, color: '0F172A' }),
+                new TableCell({ borders: NO_BORDERS, children: [makeSpacer(60)] }),
+                new TableCell({ borders: NO_BORDERS, children: [new Paragraph({ text: '' })] }),
+                new TableCell({ borders: NO_BORDERS, children: [new Paragraph({ text: '' })] }),
               ],
             })
           );
         }
       }
-    });
-  }
+      blocks.push(
+        new Table({
+          width: { size: 100, type: WidthType.PERCENTAGE },
+          borders: NO_BORDERS,
+          rows,
+        }),
+        makeSpacer(120)
+      );
+      return blocks;
+    }
 
-  if (key === 'education') {
-    for (const edu of resume.education.items) {
-      paras.push(
-        new Paragraph({
-          spacing: { before: 90, after: 20 },
-          children: [
-            new TextRun({
-              text: edu.degree || edu.institution || 'Education',
-              bold: true,
-              font,
-              size: 20,
-              color: '0F172A',
+    resume.projects.items.forEach((proj, idx) => {
+      blocks.push(
+        new Table({
+          width: { size: 100, type: WidthType.PERCENTAGE },
+          borders: {
+            top: { style: BorderStyle.SINGLE, size: 4, color: softBorder },
+            bottom: { style: BorderStyle.SINGLE, size: 4, color: softBorder },
+            right: { style: BorderStyle.SINGLE, size: 4, color: softBorder },
+            left: { style: BorderStyle.SINGLE, size: 20, color: secondary },
+            insideHorizontal: NO_BORDER,
+            insideVertical: NO_BORDER,
+          },
+          rows: [
+            new TableRow({
+              children: [
+                new TableCell({
+                  width: { size: 100, type: WidthType.PERCENTAGE },
+                  shading: { type: ShadingType.CLEAR, color: 'auto', fill: tintBg },
+                  margins: { top: 110, bottom: 110, left: 160, right: 140 },
+                  children: buildProjectCellContent(proj, idx),
+                }),
+              ],
             }),
           ],
-        })
+        }),
+        makeSpacer(90)
       );
+    });
+    return blocks;
+  }
+
+  // EDUCATION
+  if (key === 'education') {
+    if (execStyles?.credentialsStyle === 'split-grid') {
+      const rows: TableRow[] = [];
+      for (let i = 0; i < resume.education.items.length; i += 2) {
+        const pair = resume.education.items.slice(i, i + 2);
+        const cells = pair.map((edu) => {
+          const meta = [edu.institution, edu.location, edu.dates]
+            .filter(Boolean)
+            .join(' · ');
+          return new TableCell({
+            width: { size: 49, type: WidthType.PERCENTAGE },
+            shading: { type: ShadingType.CLEAR, color: 'auto', fill: tintBg },
+            margins: { top: 95, bottom: 95, left: 130, right: 120 },
+            borders: {
+              top: { style: BorderStyle.SINGLE, size: 4, color: softBorder },
+              bottom: { style: BorderStyle.SINGLE, size: 4, color: softBorder },
+              right: { style: BorderStyle.SINGLE, size: 4, color: softBorder },
+              left: { style: BorderStyle.SINGLE, size: 14, color: secondary },
+            },
+            children: [
+              new Paragraph({
+                spacing: { after: 25 },
+                children: [
+                  new TextRun({
+                    text: edu.degree || edu.institution || 'Education',
+                    bold: true,
+                    font,
+                    size: 19,
+                    color: '0F172A',
+                  }),
+                ],
+              }),
+              ...(meta
+                ? [
+                    new Paragraph({
+                      spacing: { after: edu.details.length > 0 ? 20 : 0 },
+                      children: [
+                        new TextRun({
+                          text: meta,
+                          font,
+                          size: 17,
+                          color: '475569',
+                        }),
+                      ],
+                    }),
+                  ]
+                : []),
+              ...(edu.details.length > 0
+                ? [
+                    new Paragraph({
+                      children: [
+                        new TextRun({
+                          text: edu.details.join(' · '),
+                          font,
+                          size: 16,
+                          color: '64748B',
+                        }),
+                      ],
+                    }),
+                  ]
+                : []),
+            ],
+          });
+        });
+        rows.push(
+          new TableRow({
+            children: [
+              cells[0],
+              new TableCell({
+                width: { size: 2, type: WidthType.PERCENTAGE },
+                borders: NO_BORDERS,
+                children: [new Paragraph({ text: '' })],
+              }),
+              cells[1] ??
+                new TableCell({
+                  width: { size: 49, type: WidthType.PERCENTAGE },
+                  borders: NO_BORDERS,
+                  children: [new Paragraph({ text: '' })],
+                }),
+            ],
+          })
+        );
+        if (i + 2 < resume.education.items.length) {
+          rows.push(
+            new TableRow({
+              children: [
+                new TableCell({ borders: NO_BORDERS, children: [makeSpacer(40)] }),
+                new TableCell({ borders: NO_BORDERS, children: [new Paragraph({ text: '' })] }),
+                new TableCell({ borders: NO_BORDERS, children: [new Paragraph({ text: '' })] }),
+              ],
+            })
+          );
+        }
+      }
+      blocks.push(
+        new Table({
+          width: { size: 100, type: WidthType.PERCENTAGE },
+          borders: NO_BORDERS,
+          rows,
+        }),
+        makeSpacer(140)
+      );
+      return blocks;
+    }
+
+    for (const edu of resume.education.items) {
       const meta = [edu.institution, edu.location, edu.dates]
         .filter(Boolean)
         .join(' · ');
-      if (meta) {
-        paras.push(
+      if (execStyles?.credentialsStyle === 'rows') {
+        blocks.push(
+          new Table({
+            width: { size: 100, type: WidthType.PERCENTAGE },
+            borders: {
+              top: { style: BorderStyle.SINGLE, size: 4, color: softBorder },
+              bottom: { style: BorderStyle.SINGLE, size: 4, color: softBorder },
+              right: { style: BorderStyle.SINGLE, size: 4, color: softBorder },
+              left: { style: BorderStyle.SINGLE, size: 14, color: secondary },
+              insideHorizontal: NO_BORDER,
+              insideVertical: NO_BORDER,
+            },
+            rows: [
+              new TableRow({
+                children: [
+                  new TableCell({
+                    width: { size: 100, type: WidthType.PERCENTAGE },
+                    margins: { top: 80, bottom: 80, left: 130, right: 120 },
+                    children: [
+                      new Paragraph({
+                        spacing: { after: 20 },
+                        children: [
+                          new TextRun({
+                            text: edu.degree || edu.institution || 'Education',
+                            bold: true,
+                            font,
+                            size: 19,
+                            color: '0F172A',
+                          }),
+                        ],
+                      }),
+                      ...(meta
+                        ? [
+                            new Paragraph({
+                              children: [
+                                new TextRun({
+                                  text: [
+                                    meta,
+                                    edu.details.length > 0
+                                      ? edu.details.join(' · ')
+                                      : null,
+                                  ]
+                                    .filter(Boolean)
+                                    .join(' — '),
+                                  font,
+                                  size: 17,
+                                  color: '475569',
+                                }),
+                              ],
+                            }),
+                          ]
+                        : []),
+                    ],
+                  }),
+                ],
+              }),
+            ],
+          }),
+          makeSpacer(60)
+        );
+      } else {
+        blocks.push(
           new Paragraph({
-            spacing: { after: 30 },
+            spacing: { before: 90, after: 20 },
             children: [
               new TextRun({
-                text: meta,
+                text: edu.degree || edu.institution || 'Education',
+                bold: true,
                 font,
-                size: 18,
-                color: '64748B',
+                size: 20,
+                color: '0F172A',
               }),
             ],
           })
         );
-      }
-      if (edu.details.length > 0) {
-        paras.push(
-          new Paragraph({
-            spacing: { after: 40 },
-            children: [
-              new TextRun({
-                text: edu.details.join(' · '),
-                font,
-                size: 18,
-                color: '334155',
-                italics: true,
-              }),
-            ],
-          })
-        );
+        if (meta) {
+          blocks.push(
+            new Paragraph({
+              spacing: { after: 30 },
+              children: [
+                new TextRun({ text: meta, font, size: 18, color: '64748B' }),
+              ],
+            })
+          );
+        }
+        if (edu.details.length > 0) {
+          blocks.push(
+            new Paragraph({
+              spacing: { after: 40 },
+              children: [
+                new TextRun({
+                  text: edu.details.join(' · '),
+                  font,
+                  size: 18,
+                  color: '334155',
+                  italics: true,
+                }),
+              ],
+            })
+          );
+        }
       }
     }
+    blocks.push(makeSpacer(120));
+    return blocks;
   }
 
+  // CERTIFICATIONS
   if (key === 'certifications') {
+    if (execStyles?.credentialsStyle === 'split-grid') {
+      const rows: TableRow[] = [];
+      for (let i = 0; i < resume.certifications.items.length; i += 2) {
+        const pair = resume.certifications.items.slice(i, i + 2);
+        const cells = pair.map((cert) => {
+          const credText = cert.credentialId
+            ? `ID: ${cert.credentialId.trim().replace(/^id\s*[:#\-]?\s*/i, '')}`
+            : '';
+          const sub = [cert.issuer, cert.date, credText].filter(Boolean).join(' · ');
+          return new TableCell({
+            width: { size: 49, type: WidthType.PERCENTAGE },
+            shading: { type: ShadingType.CLEAR, color: 'auto', fill: tintBg },
+            margins: { top: 85, bottom: 85, left: 130, right: 120 },
+            borders: {
+              top: { style: BorderStyle.SINGLE, size: 4, color: softBorder },
+              bottom: { style: BorderStyle.SINGLE, size: 4, color: softBorder },
+              right: { style: BorderStyle.SINGLE, size: 4, color: softBorder },
+              left: { style: BorderStyle.SINGLE, size: 14, color: secondary },
+            },
+            children: [
+              new Paragraph({
+                spacing: { after: sub ? 20 : 0 },
+                children: [
+                  new TextRun({
+                    text: cert.name || 'Certification',
+                    bold: true,
+                    font,
+                    size: 18,
+                    color: '0F172A',
+                  }),
+                ],
+              }),
+              ...(sub
+                ? [
+                    new Paragraph({
+                      children: [
+                        new TextRun({ text: sub, font, size: 17, color: '475569' }),
+                      ],
+                    }),
+                  ]
+                : []),
+            ],
+          });
+        });
+        rows.push(
+          new TableRow({
+            children: [
+              cells[0],
+              new TableCell({
+                width: { size: 2, type: WidthType.PERCENTAGE },
+                borders: NO_BORDERS,
+                children: [new Paragraph({ text: '' })],
+              }),
+              cells[1] ??
+                new TableCell({
+                  width: { size: 49, type: WidthType.PERCENTAGE },
+                  borders: NO_BORDERS,
+                  children: [new Paragraph({ text: '' })],
+                }),
+            ],
+          })
+        );
+      }
+      blocks.push(
+        new Table({
+          width: { size: 100, type: WidthType.PERCENTAGE },
+          borders: NO_BORDERS,
+          rows,
+        }),
+        makeSpacer(120)
+      );
+      return blocks;
+    }
+
     for (const cert of resume.certifications.items) {
       const line = [cert.name, cert.issuer, cert.date].filter(Boolean).join(' — ');
-      paras.push(
+      const fullLine = cert.credentialId
+        ? `${line} (ID: ${cert.credentialId.trim().replace(/^id\s*[:#\-]?\s*/i, '')})`
+        : line;
+      blocks.push(
         new Paragraph({
           bullet: { level: 0 },
           spacing: { after: 40 },
           children: [
-            new TextRun({
-              text: cert.credentialId
-                ? `${line} (ID: ${cert.credentialId.trim().replace(/^id\s*[:#\-]?\s*/i, '')})`
-                : line,
-              font,
-              size: 19,
-              color: '334155',
-            }),
+            new TextRun({ text: fullLine, font, size: 19, color: '334155' }),
           ],
         })
       );
     }
+    blocks.push(makeSpacer(120));
+    return blocks;
   }
 
+  // OTHER
   if (key === 'other') {
     for (const group of resume.other.items) {
-      paras.push(
+      blocks.push(
         new Paragraph({
           spacing: { before: 70, after: 30 },
           children: [
@@ -426,9 +1118,10 @@ function buildSectionParagraphs(
         })
       );
     }
+    blocks.push(makeSpacer(100));
   }
 
-  return paras;
+  return blocks;
 }
 
 export async function exportResumeToDocx(
@@ -436,7 +1129,12 @@ export async function exportResumeToDocx(
   templateId: TemplateId,
   layout: TemplateLayout
 ): Promise<void> {
-  const accent = cleanHex(layout.accentColor);
+  const palette = resolveAccentGroup(layout.accentColor);
+  const accent = cleanHex(palette.value);
+  const secondary = cleanHex(palette.isMonochrome ? palette.value : palette.secondary);
+  const tintBg = cleanHex(palette.tintBg);
+  const softBorder = cleanHex(palette.softBorder);
+
   const font =
     templateId === 'classic' || templateId === 'executive'
       ? 'Georgia'
@@ -456,24 +1154,34 @@ export async function exportResumeToDocx(
     resume.contact.github,
     resume.contact.website,
     ...resume.contact.otherLinks,
-  ].filter((v): v is string => Boolean(v && v.trim()));
+  ]
+    .map((s) => (s ?? '').trim())
+    .filter(Boolean);
 
   const pageSize =
     layout.pageSize === 'a4'
       ? { width: 11906, height: 16838 }
       : { width: 12240, height: 15840 };
 
-  let children: Array<Paragraph | Table> = [];
+  let children: DocChild[] = [];
 
   if (templateId === 'modern') {
-    const noBorders = {
-      top: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-      bottom: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-      left: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-      right: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
+    const buildColumnContent = (keys: SectionKey[]): DocChild[] => {
+      const col: DocChild[] = [];
+      for (const k of keys) {
+        if (
+          hidden.has(k) ||
+          (useSeparateProjectsPage && k === 'projects') ||
+          !hasContent(resume, k)
+        ) {
+          continue;
+        }
+        col.push(...buildSectionBlocks(resume, k, palette, font, compact));
+      }
+      return col;
     };
 
-    const sideParas: Paragraph[] = [
+    const sidebarChildren: DocChild[] = [
       new Paragraph({
         spacing: { after: 60 },
         children: [
@@ -481,7 +1189,7 @@ export async function exportResumeToDocx(
             text: resume.contact.fullName || 'Your Name',
             bold: true,
             font,
-            size: 30,
+            size: 32,
             color: '0F172A',
           }),
         ],
@@ -490,12 +1198,11 @@ export async function exportResumeToDocx(
         ? [
             new Paragraph({
               spacing: { after: 120 },
-              indent: { right: 520 },
               children: [
                 new TextRun({
                   text: resume.contact.headline,
                   font,
-                  size: 19,
+                  size: 18,
                   color: accent,
                 }),
               ],
@@ -505,52 +1212,40 @@ export async function exportResumeToDocx(
       ...contactItems.map(
         (line) =>
           new Paragraph({
-            spacing: { after: 35 },
+            spacing: { after: 40 },
             children: [
-              new TextRun({ text: line, font, size: 17, color: '475569' }),
+              new TextRun({ text: line, font, size: 16, color: '475569' }),
             ],
           })
       ),
+      ...buildColumnContent(layout.sidebarOrder),
     ];
 
-    for (const key of layout.sidebarOrder) {
-      if (hidden.has(key) || !hasContent(resume, key)) continue;
-      sideParas.push(...buildSectionParagraphs(resume, key, accent, font, true));
-    }
-
-    const mainParas: Paragraph[] = [];
-    for (const key of layout.mainOrder) {
-      if (hidden.has(key) || !hasContent(resume, key)) continue;
-      mainParas.push(
-        ...buildSectionParagraphs(resume, key, accent, font, compact)
-      );
-    }
+    const mainChildren = buildColumnContent(layout.mainOrder);
 
     children = [
       new Table({
         width: { size: 100, type: WidthType.PERCENTAGE },
         borders: {
-          ...noBorders,
-          insideHorizontal: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-          insideVertical: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
+          ...NO_BORDERS,
+          top: { color: accent, size: 18, style: BorderStyle.SINGLE },
+          insideVertical: { color: softBorder, size: 6, style: BorderStyle.SINGLE },
         },
         rows: [
           new TableRow({
             children: [
               new TableCell({
-                width: { size: 33, type: WidthType.PERCENTAGE },
-                shading: { type: ShadingType.CLEAR, color: 'auto', fill: 'F1F5F9' },
-                margins: { top: 240, bottom: 240, left: 220, right: 200 },
-                borders: noBorders,
-                children: sideParas,
+                width: { size: 32, type: WidthType.PERCENTAGE },
+                shading: { type: ShadingType.CLEAR, color: 'auto', fill: tintBg },
+                margins: { top: 200, bottom: 200, left: 200, right: 200 },
+                children: sidebarChildren,
               }),
               new TableCell({
-                width: { size: 67, type: WidthType.PERCENTAGE },
-                margins: { top: 240, bottom: 240, left: 280, right: 180 },
-                borders: noBorders,
+                width: { size: 68, type: WidthType.PERCENTAGE },
+                margins: { top: 200, bottom: 200, left: 260, right: 200 },
                 children:
-                  mainParas.length > 0
-                    ? mainParas
+                  mainChildren.length > 0
+                    ? mainChildren
                     : [new Paragraph({ text: '' })],
               }),
             ],
@@ -563,17 +1258,12 @@ export async function exportResumeToDocx(
     templateId === 'executive-boardroom' ||
     templateId === 'executive-hybrid'
   ) {
-    const isHybrid = templateId === 'executive-hybrid';
+    const isBoardroom =
+      templateId === 'executive-boardroom' || templateId === 'executive-hybrid';
     const hybridCfg =
       layout.hybridConfig ?? getDefaultHybridConfigForTemplate(templateId);
     const execStyles =
       layout.sectionStyles ?? getDefaultSectionStylesForTemplate(templateId);
-    const noBorders = {
-      top: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-      bottom: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-      left: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-      right: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-    };
 
     let photoBytes: Uint8Array | null = null;
     if (resume.photoDataUrl) {
@@ -610,6 +1300,7 @@ export async function exportResumeToDocx(
               children: [
                 new TextRun({
                   text: resume.contact.headline,
+                  bold: true,
                   font,
                   size: 21,
                   color: accent,
@@ -653,11 +1344,9 @@ export async function exportResumeToDocx(
       new Table({
         width: { size: 100, type: WidthType.PERCENTAGE },
         borders: {
-          ...noBorders,
+          ...NO_BORDERS,
           top: { color: accent, size: 24, style: BorderStyle.SINGLE },
-          bottom: { color: 'E2E8F0', size: 6, style: BorderStyle.SINGLE },
-          insideHorizontal: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-          insideVertical: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
+          bottom: { color: softBorder, size: 6, style: BorderStyle.SINGLE },
         },
         rows: [
           new TableRow({
@@ -665,7 +1354,7 @@ export async function exportResumeToDocx(
               new TableCell({
                 width: { size: photoBytes ? 78 : 100, type: WidthType.PERCENTAGE },
                 margins: { top: 200, bottom: 200, left: 160, right: 160 },
-                borders: noBorders,
+                borders: NO_BORDERS,
                 children: headerLeft,
               }),
               ...(photoBytes
@@ -673,7 +1362,7 @@ export async function exportResumeToDocx(
                     new TableCell({
                       width: { size: 22, type: WidthType.PERCENTAGE },
                       margins: { top: 120, bottom: 120, left: 0, right: 120 },
-                      borders: noBorders,
+                      borders: NO_BORDERS,
                       children: headerRight,
                     }),
                   ]
@@ -688,6 +1377,76 @@ export async function exportResumeToDocx(
       resume.experience.items,
       layout.accentColor
     );
+
+    // At-a-glance KPI strip on Executive Boardroom & Hybrid (omit Certifications when 0)
+    if (isBoardroom) {
+      const stripItems: Array<{ label: string; value: string }> = [
+        {
+          label: 'CAREER SPAN',
+          value: expBreakdown ? `${expBreakdown.spanYears} yrs` : '—',
+        },
+        { label: 'ROLES HELD', value: String(resume.experience.items.length) },
+        { label: 'KEY PROJECTS', value: String(resume.projects.items.length) },
+      ];
+      if (resume.certifications.items.length > 0) {
+        stripItems.push({
+          label: 'CERTIFICATIONS',
+          value: String(resume.certifications.items.length),
+        });
+      }
+      const pctW = Math.floor(100 / stripItems.length);
+      children.push(
+        new Table({
+          width: { size: 100, type: WidthType.PERCENTAGE },
+          borders: {
+            top: NO_BORDER,
+            bottom: { style: BorderStyle.SINGLE, size: 6, color: softBorder },
+            left: NO_BORDER,
+            right: NO_BORDER,
+            insideVertical: { style: BorderStyle.SINGLE, size: 4, color: softBorder },
+            insideHorizontal: NO_BORDER,
+          },
+          rows: [
+            new TableRow({
+              children: stripItems.map(
+                (m) =>
+                  new TableCell({
+                    width: { size: pctW, type: WidthType.PERCENTAGE },
+                    shading: { type: ShadingType.CLEAR, color: 'auto', fill: tintBg },
+                    margins: { top: 100, bottom: 100, left: 140, right: 100 },
+                    children: [
+                      new Paragraph({
+                        spacing: { after: 20 },
+                        children: [
+                          new TextRun({
+                            text: m.label,
+                            bold: true,
+                            font,
+                            size: 14,
+                            color: secondary,
+                          }),
+                        ],
+                      }),
+                      new Paragraph({
+                        children: [
+                          new TextRun({
+                            text: m.value,
+                            bold: true,
+                            font,
+                            size: 24,
+                            color: accent,
+                          }),
+                        ],
+                      }),
+                    ],
+                  })
+              ),
+            }),
+          ],
+        })
+      );
+    }
+
     const rankedSkills = getRankedSkillYears(resume, 8);
     if (expBreakdown || rankedSkills.length > 0 || resume.projects.items.length > 0) {
       const buildHybridParas = (source: HybridChartSource): Paragraph[] => {
@@ -701,7 +1460,7 @@ export async function exportResumeToDocx(
         );
         return [
           new Paragraph({
-            spacing: { after: 60 },
+            spacing: { after: 70 },
             children: [
               new TextRun({
                 text: data.title.toUpperCase(),
@@ -716,8 +1475,14 @@ export async function exportResumeToDocx(
             ? data.items.slice(0, 6).map(
                 (it) =>
                   new Paragraph({
-                    spacing: { after: 30 },
+                    spacing: { after: 40 },
                     children: [
+                      new TextRun({
+                        text: '■ ',
+                        font,
+                        size: 16,
+                        color: cleanHex(it.color),
+                      }),
                       new TextRun({
                         text: `${it.label}: `,
                         bold: true,
@@ -763,30 +1528,30 @@ export async function exportResumeToDocx(
       const rightParas: Paragraph[] = buildHybridParas(hybridCfg.rightSource);
 
       children.push(
-        new Paragraph({ text: '', spacing: { before: 100 } }),
+        makeSpacer(100),
         new Table({
           width: { size: 100, type: WidthType.PERCENTAGE },
           borders: {
-            top: { style: BorderStyle.SINGLE, size: 4, color: 'E2E8F0' },
-            bottom: { style: BorderStyle.SINGLE, size: 4, color: 'E2E8F0' },
-            left: { style: BorderStyle.SINGLE, size: 4, color: 'E2E8F0' },
-            right: { style: BorderStyle.SINGLE, size: 4, color: 'E2E8F0' },
-            insideVertical: { style: BorderStyle.SINGLE, size: 4, color: 'E2E8F0' },
-            insideHorizontal: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
+            top: { style: BorderStyle.SINGLE, size: 4, color: softBorder },
+            bottom: { style: BorderStyle.SINGLE, size: 4, color: softBorder },
+            left: { style: BorderStyle.SINGLE, size: 4, color: softBorder },
+            right: { style: BorderStyle.SINGLE, size: 4, color: softBorder },
+            insideVertical: { style: BorderStyle.SINGLE, size: 4, color: softBorder },
+            insideHorizontal: NO_BORDER,
           },
           rows: [
             new TableRow({
               children: [
                 new TableCell({
                   width: { size: 50, type: WidthType.PERCENTAGE },
-                  shading: { type: ShadingType.CLEAR, color: 'auto', fill: 'F8FAFC' },
-                  margins: { top: 120, bottom: 120, left: 160, right: 160 },
+                  shading: { type: ShadingType.CLEAR, color: 'auto', fill: tintBg },
+                  margins: { top: 130, bottom: 130, left: 160, right: 160 },
                   children: leftParas,
                 }),
                 new TableCell({
                   width: { size: 50, type: WidthType.PERCENTAGE },
-                  shading: { type: ShadingType.CLEAR, color: 'auto', fill: 'F8FAFC' },
-                  margins: { top: 120, bottom: 120, left: 160, right: 160 },
+                  shading: { type: ShadingType.CLEAR, color: 'auto', fill: tintBg },
+                  margins: { top: 130, bottom: 130, left: 160, right: 160 },
                   children: rightParas,
                 }),
               ],
@@ -796,7 +1561,6 @@ export async function exportResumeToDocx(
       );
     }
 
-    const noUnderline = execStyles.headingStyle !== 'underline';
     for (const key of [...layout.mainOrder, ...layout.sidebarOrder]) {
       if (
         hidden.has(key) ||
@@ -806,7 +1570,15 @@ export async function exportResumeToDocx(
         continue;
       }
       children.push(
-        ...buildSectionParagraphs(resume, key, accent, font, compact, noUnderline)
+        ...buildSectionBlocks(
+          resume,
+          key,
+          palette,
+          font,
+          compact,
+          execStyles,
+          expBreakdown?.spanYears ?? null
+        )
       );
     }
   } else {
@@ -856,7 +1628,7 @@ export async function exportResumeToDocx(
       children.push(
         new Paragraph({
           alignment: align,
-          spacing: { after: 120 },
+          spacing: { after: 140 },
           border: {
             bottom: { color: accent, size: 8, style: BorderStyle.SINGLE },
           },
@@ -881,7 +1653,7 @@ export async function exportResumeToDocx(
         continue;
       }
       children.push(
-        ...buildSectionParagraphs(resume, key, accent, font, compact)
+        ...buildSectionBlocks(resume, key, palette, font, compact)
       );
     }
   }
@@ -891,6 +1663,12 @@ export async function exportResumeToDocx(
     !hidden.has('projects') &&
     resume.projects.items.length > 0
   ) {
+    const execStyles =
+      templateId === 'executive-visual' ||
+      templateId === 'executive-boardroom' ||
+      templateId === 'executive-hybrid'
+        ? layout.sectionStyles ?? getDefaultSectionStylesForTemplate(templateId)
+        : undefined;
     children.push(
       new Paragraph({
         pageBreakBefore: true,
@@ -908,7 +1686,7 @@ export async function exportResumeToDocx(
           }),
         ],
       }),
-      ...buildSectionParagraphs(resume, 'projects', accent, font, compact, true)
+      ...buildSectionBlocks(resume, 'projects', palette, font, compact, execStyles)
     );
   }
 

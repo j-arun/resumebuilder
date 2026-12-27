@@ -549,7 +549,7 @@ export function exportResumeToPdf(
           });
           y += rowH + 7;
         }
-        return y + sectionGap * 0.5;
+        return y + sectionGap * 1.15;
       }
 
       if (execStyles?.skillsStyle === 'bars') {
@@ -679,7 +679,7 @@ export function exportResumeToPdf(
           }
           y += 4;
         }
-        return y + sectionGap * 0.4;
+        return y + sectionGap * 1.15;
       }
 
       for (const group of resume.skills.groups) {
@@ -753,7 +753,7 @@ export function exportResumeToPdf(
           y += 2.5;
         }
       }
-      return y + sectionGap * 0.55;
+      return y + sectionGap * 1.05;
     }
 
     // EXPERIENCE
@@ -923,7 +923,7 @@ export function exportResumeToPdf(
 
         y += 8;
       }
-      return y + sectionGap * 0.4;
+      return y + sectionGap * 0.95;
     }
 
     // PROJECTS
@@ -1155,7 +1155,7 @@ export function exportResumeToPdf(
 
           y = rowTop + rowH + 10;
         }
-        return y + sectionGap * 0.4;
+        return y + sectionGap * 1.0;
       }
 
       for (let pIdx = 0; pIdx < projList.length; pIdx++) {
@@ -1558,7 +1558,7 @@ export function exportResumeToPdf(
 
         y = cardTop + cardH + 10;
       }
-      return y + sectionGap * 0.4;
+      return y + sectionGap * 0.95;
     }
 
     // EDUCATION
@@ -1643,7 +1643,7 @@ export function exportResumeToPdf(
           });
           y = rowTop + rowH + 8;
         }
-        return y + sectionGap * 0.4;
+        return y + sectionGap * 1.15;
       }
 
       for (const edu of resume.education.items) {
@@ -1740,7 +1740,7 @@ export function exportResumeToPdf(
         }
         y += 6;
       }
-      return y + sectionGap * 0.4;
+      return y + sectionGap * 1.1;
     }
 
     // CERTIFICATIONS
@@ -1811,7 +1811,7 @@ export function exportResumeToPdf(
           });
           y = rowTop + rowH + 8;
         }
-        return y + sectionGap * 0.4;
+        return y + sectionGap * 1.05;
       }
 
       for (const cert of resume.certifications.items) {
@@ -1872,7 +1872,7 @@ export function exportResumeToPdf(
         );
         y += 2.5;
       }
-      return y + sectionGap * 0.4;
+      return y + sectionGap * 1.05;
     }
 
     // OTHER
