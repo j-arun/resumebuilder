@@ -37,6 +37,7 @@ import {
   getUniqueSkillsFromResume,
   processProfilePhotoFile,
 } from '@/src/lib/analytics';
+import { sortProjectsByTimeline } from '@/src/lib/projectParser';
 import { ExecutiveDesignWizard } from '@/src/components/ExecutiveDesignWizard';
 import { ProjectsManagerModal } from '@/src/components/ProjectsManagerModal';
 import { ResumePreviewSheet } from '@/src/components/ResumePreviewSheet';
@@ -775,10 +776,28 @@ export function Step5Template({
                 <FolderKanban className="h-3.5 w-3.5 text-slate-600" />
                 <span>Projects</span>
               </h2>
-              <span className="text-[11px] text-slate-500 tabular-nums">
-                {resumeData.projects.items.length}
-                {detectedDomainsCount > 0 ? ` · ${detectedDomainsCount} ${detectedDomainsCount === 1 ? 'domain' : 'domains'}` : ''}
-              </span>
+              <div className="flex items-center gap-2">
+                {resumeData.projects.items.length >= 2 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onUpdateResume({
+                        ...resumeData,
+                        projects: {
+                          items: sortProjectsByTimeline(resumeData.projects.items),
+                        },
+                      })
+                    }
+                    className="text-[10.5px] font-medium text-blue-700 hover:text-blue-900"
+                  >
+                    Sort by date
+                  </button>
+                )}
+                <span className="text-[11px] text-slate-500 tabular-nums">
+                  {resumeData.projects.items.length}
+                  {detectedDomainsCount > 0 ? ` · ${detectedDomainsCount} ${detectedDomainsCount === 1 ? 'domain' : 'domains'}` : ''}
+                </span>
+              </div>
             </div>
             {resumeData.projects.items.length > 0 && (
               <div className="space-y-1 max-h-36 overflow-y-auto pr-0.5">
@@ -797,8 +816,10 @@ export function Step5Template({
                       title={proj.name || `Project ${idx + 1}`}
                     >
                       <span className="font-medium">{proj.name || `Project ${idx + 1}`}</span>
-                      {proj.domain && (
-                        <span className="ml-1 text-[10px] text-slate-400">· {proj.domain}</span>
+                      {(proj.dates || proj.domain) && (
+                        <span className="ml-1 text-[10px] text-slate-400">
+                          · {[proj.dates, proj.domain].filter(Boolean).join(' · ')}
+                        </span>
                       )}
                     </button>
                     <button

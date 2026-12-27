@@ -23,6 +23,7 @@ import {
   clearAllPublishedResumes,
   deleteCachedResume,
   deletePublishedResume,
+  deleteResumeCompletely,
   listCachedResumes,
   listPublishedResumes,
   loadLLMSettings,
@@ -636,6 +637,36 @@ export default function App() {
     await refreshSavedList(activeProfile);
   };
 
+  const handleDeleteResumeCompletely = async (sourceHash: string) => {
+    if (sourceHash === activeFileHash && persistTimerRef.current) {
+      window.clearTimeout(persistTimerRef.current);
+      persistTimerRef.current = null;
+    }
+    await deleteResumeCompletely(sourceHash, activeProfile);
+    if (sourceHash === activeFileHash) {
+      setActiveFileHash(null);
+      setFileName('');
+      setMimeType('');
+      setFileSize(0);
+      setFileBlob(null);
+      setPageCount(1);
+      setExtractedText('');
+      setUsedColumnHeuristic(false);
+      setBlocks([]);
+      setResumeData(createEmptyResumeData());
+      setEditedSections([]);
+      setStatuses(createInitialSectionStatuses());
+      setSelectedTemplate('classic');
+      setLayout(getDefaultLayoutForTemplate('classic'));
+      setSkippedQuestionIds([]);
+      setStep4InitialTab('review');
+      setShowPrePublishGate(false);
+      setCurrentStep(1);
+      setMaxReachedStep(1);
+    }
+    await refreshSavedList(activeProfile);
+  };
+
   const handlePublishVersion = async (
     format: PublishedFormat
   ): Promise<PublishedResumeRecord | null> => {
@@ -798,12 +829,15 @@ export default function App() {
       <main className="pb-16">
         {currentStep === 1 && (
           <Step1Upload
-            latestPublished={publishedRecords[0] ?? null}
-            latestDraft={savedRecords[0] ?? null}
-            publishedCount={publishedRecords.length}
+            savedRecords={savedRecords}
+            publishedRecords={publishedRecords}
+            activeProfile={activeProfile}
+            multiProfileEnabled={multiProfileEnabled}
+            activeFileHash={activeFileHash}
             onFreshUpload={handleFreshUpload}
             onLoadCached={handleLoadCached}
             onLoadPublished={handleLoadPublished}
+            onDeleteResumeCompletely={handleDeleteResumeCompletely}
             onImportLoadedJson={handleImportLoadedJson}
             onExportLoadedJson={handleExportLoadedJsonFromRecord}
             onOpenFolder={() => {
@@ -943,6 +977,39 @@ export default function App() {
         open={compareOpen && multiProfileEnabled}
         activeProfile={activeProfile}
         onClose={() => setCompareOpen(false)}
+        onProfileDataUpdated={(profileId, updatedRecord) => {
+          if (profileId !== activeProfile) return;
+          if (persistTimerRef.current) {
+            window.clearTimeout(persistTimerRef.current);
+            persistTimerRef.current = null;
+          }
+          if (activeFileHash && activeFileHash === updatedRecord.fileHash) {
+            // Update only data & edited markers; keep selectedTemplate, layout, and step unchanged.
+            setResumeData(structuredClone(updatedRecord.resumeData));
+            setEditedSections([...(updatedRecord.editedSections || [])]);
+          }
+          refreshSavedList(profileId);
+        }}
+        onProfileDataReverted={(profileId, targetFileHash, restoredRecord) => {
+          if (profileId !== activeProfile) return;
+          if (persistTimerRef.current) {
+            window.clearTimeout(persistTimerRef.current);
+            persistTimerRef.current = null;
+          }
+          if (activeFileHash && activeFileHash === targetFileHash) {
+            if (restoredRecord) {
+              setResumeData(structuredClone(restoredRecord.resumeData));
+              setEditedSections([...(restoredRecord.editedSections || [])]);
+            } else {
+              const pub = publishedRecords.find((r) => r.sourceHash === targetFileHash);
+              if (pub) {
+                setResumeData(structuredClone(pub.resumeData));
+                setEditedSections([]);
+              }
+            }
+          }
+          refreshSavedList(profileId);
+        }}
       />
 
       <SavedResumesDrawer

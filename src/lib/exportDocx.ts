@@ -592,10 +592,10 @@ function buildSectionBlocks(
               size: 20,
               color: '0F172A',
             }),
-            ...(proj.role
+            ...([proj.role, proj.dates].filter(Boolean).length > 0
               ? [
                   new TextRun({
-                    text: `   ·  ${proj.role}`,
+                    text: `   ·  ${[proj.role, proj.dates].filter(Boolean).join(' · ')}`,
                     font,
                     size: 17,
                     color: '64748B',

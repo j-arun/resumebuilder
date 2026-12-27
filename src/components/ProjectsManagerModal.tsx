@@ -9,7 +9,7 @@ import {
   X,
 } from 'lucide-react';
 import type { ProjectItem } from '@/src/types/resume';
-import { parsePastedProjects } from '@/src/lib/projectParser';
+import { parsePastedProjects, sortProjectsByTimeline } from '@/src/lib/projectParser';
 
 interface ProjectsManagerModalProps {
   open: boolean;
@@ -20,6 +20,7 @@ interface ProjectsManagerModalProps {
 }
 
 const SAMPLE_PASTE_PLACEHOLDER = `Project: Enterprise Billing Migration
+Dates: 2023 – Present
 Domain: FinTech / Cloud Platform
 Role: Principal Architect
 Summary: Led zero-downtime migration of 14 legacy billing services to event-driven Kubernetes architecture.
@@ -27,6 +28,7 @@ Outcomes: Reduced monthly infrastructure spend by 34% and cut invoice settlement
 Tech: Go, Kafka, PostgreSQL, Kubernetes, Terraform
 
 Project: Zero-Trust API Gateway
+Dates: 2021 – 2023
 Domain: Security & Compliance
 Role: Technical Lead
 Summary: Designed centralized mTLS gateway with automated token rotation across 80+ microservices.
@@ -38,6 +40,7 @@ function emptyDraft(): ProjectItem {
     name: '',
     domain: '',
     role: '',
+    dates: '',
     techStack: [],
     responsibilities: [],
     outcomes: [],
@@ -102,6 +105,7 @@ export function ProjectsManagerModal({
       name: cleanName || 'Untitled Project',
       domain: (draft.domain ?? '').trim() || null,
       role: (draft.role ?? '').trim() || null,
+      dates: (draft.dates ?? '').trim() || null,
       techStack: techList,
       responsibilities: respList,
       outcomes: outList,
@@ -232,19 +236,30 @@ export function ProjectsManagerModal({
             <div className="grid h-full min-h-0 md:grid-cols-[300px_1fr] lg:grid-cols-[320px_1fr]">
               {/* Existing list sidebar */}
               <div className="flex min-h-0 flex-col border-b border-slate-200 bg-slate-50/60 p-4 md:border-b-0 md:border-r overflow-y-auto space-y-2.5">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                     Current Projects ({projects.length})
                   </h3>
-                  {editingIndex !== null && (
-                    <button
-                      type="button"
-                      onClick={resetDraft}
-                      className="text-[11px] font-medium text-blue-700 hover:text-blue-800"
-                    >
-                      + New project
-                    </button>
-                  )}
+                  <div className="flex items-center gap-2">
+                    {projects.length >= 2 && (
+                      <button
+                        type="button"
+                        onClick={() => onSaveProjects(sortProjectsByTimeline(projects))}
+                        className="text-[11px] font-medium text-slate-700 hover:text-slate-950"
+                      >
+                        Sort by date
+                      </button>
+                    )}
+                    {editingIndex !== null && (
+                      <button
+                        type="button"
+                        onClick={resetDraft}
+                        className="text-[11px] font-medium text-blue-700 hover:text-blue-800"
+                      >
+                        + New
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 {projects.length === 0 ? (
@@ -277,7 +292,7 @@ export function ProjectsManagerModal({
                               {p.name || 'Untitled Project'}
                             </p>
                             <p className="mt-0.5 truncate text-[11px] text-slate-500">
-                              {[p.domain, p.role].filter(Boolean).join(' · ') ||
+                              {[p.dates, p.domain, p.role].filter(Boolean).join(' · ') ||
                                 'Click to edit summary & outcomes'}
                             </p>
                           </button>
@@ -363,7 +378,21 @@ export function ProjectsManagerModal({
                   />
                 </div>
 
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700">
+                      Dates / Year
+                    </label>
+                    <input
+                      type="text"
+                      value={draft.dates ?? ''}
+                      onChange={(e) =>
+                        setDraft({ ...draft, dates: e.target.value })
+                      }
+                      placeholder="e.g. 2022 – 2024"
+                      className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+                    />
+                  </div>
                   <div>
                     <label className="block text-xs font-medium text-slate-700">
                       Domain
@@ -467,11 +496,12 @@ export function ProjectsManagerModal({
                 <p className="text-xs text-slate-600">
                   Paste your separate list of projects below (separated by blank lines or{' '}
                   <span className="font-semibold text-slate-800">Project:</span> headings). Include{' '}
+                  <span className="font-semibold text-slate-800">Dates</span>,{' '}
                   <span className="font-semibold text-slate-800">Domain</span>,{' '}
                   <span className="font-semibold text-slate-800">Role</span>,{' '}
                   <span className="font-semibold text-slate-800">Summary</span>,{' '}
                   <span className="font-semibold text-slate-800">Outcomes</span>, and{' '}
-                  <span className="font-semibold text-slate-800">Tech</span> labels for best formatting.
+                  <span className="font-semibold text-slate-800">Tech</span> labels for best formatting. Projects with dates are automatically ordered newest first.
                 </p>
                 <textarea
                   rows={12}
@@ -516,9 +546,9 @@ export function ProjectsManagerModal({
                         className="rounded border border-slate-200 bg-white p-2.5 text-xs"
                       >
                         <p className="font-semibold text-slate-900">{p.name}</p>
-                        {(p.domain || p.role) && (
+                        {(p.dates || p.domain || p.role) && (
                           <p className="text-slate-500">
-                            {[p.domain, p.role].filter(Boolean).join(' · ')}
+                            {[p.dates, p.domain, p.role].filter(Boolean).join(' · ')}
                           </p>
                         )}
                         {p.responsibilities[0] && (

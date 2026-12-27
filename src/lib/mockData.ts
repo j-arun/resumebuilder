@@ -152,6 +152,7 @@ export const MOCK_RESUME_DATA: ResumeData = {
         name: 'TraceDeck Observability Console',
         domain: 'Developer Observability',
         role: 'Creator & Lead Engineer',
+        dates: '2023 – Present',
         techStack: ['React', 'TypeScript', 'Go', 'ClickHouse', 'Docker'],
         responsibilities: [
           'Built a lightweight self-hosted log and trace viewer with streaming tail filters and slow-span heatmaps.',
@@ -163,6 +164,7 @@ export const MOCK_RESUME_DATA: ResumeData = {
         name: 'DriftGuard Terraform Auditor',
         domain: null,
         role: 'Creator & Maintainer',
+        dates: '2021 – 2023',
         techStack: ['Go', 'OPA Rego', 'GitHub Actions'],
         responsibilities: [
           'Created a CLI and pull-request bot detecting IAM policy drift and overly permissive security groups before merge.',

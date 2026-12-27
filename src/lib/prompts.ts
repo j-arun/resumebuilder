@@ -154,8 +154,9 @@ Required JSON schema:
 }`,
   projects: `Extract EVERY project, project summary, client engagement, or key initiative from the text — including entries labeled "Project:", "Project Name:", "Project Summary:", "Client:", or listed as subheadings.
 - Do NOT skip, abbreviate, or drop later projects in the list.
-- Preserve exact project name (do not truncate or garble titles), domain (or client sector if stated, else null), role, complete techStack (including Tools/Environment/Technologies), full responsibilities (summaries/scope/descriptions), and ALL outcomes (impact/achievements/deliverables).
-- Use null or [] when a detail is absent; never invent metrics or tools.
+- TIMELINE & ORDERING (CRITICAL): Extract the exact year, date range, duration, or timeline for each project into "dates" (for example "2022 – 2024", "Mar 2021 – Present", or "2023"; use null if no date/year appears in the text). Keep all projects in the SAME chronological / timeline order as they appear in <resume_data> — when projects include dates or years, order them from most recent to oldest and NEVER shuffle or place older projects ahead of newer ones.
+- Preserve exact project name (do not truncate or garble titles), domain (or client sector if stated, else null), role, dates, complete techStack (including Tools/Environment/Technologies), full responsibilities (summaries/scope/descriptions), and ALL outcomes (impact/achievements/deliverables).
+- Use null or [] when a detail is absent; never invent dates, metrics, or tools.
 Required JSON schema:
 {
   "items": [
@@ -163,6 +164,7 @@ Required JSON schema:
       "name": string | null,
       "domain": string | null,
       "role": string | null,
+      "dates": string | null,
       "techStack": string[],
       "responsibilities": string[],
       "outcomes": string[]
@@ -209,8 +211,8 @@ Required JSON schema:
 const COMPACT_EXAMPLES: Partial<Record<SectionKey, string>> = {
   skills: `Example format (do NOT copy these values — extract only from <resume_data>):
 {"groups":[{"category":"Languages","items":["Java","SQL"]},{"category":"Cloud & Tools","items":["AWS","Docker"]}]}`,
-  projects: `Example format (do NOT copy these values — extract only from <resume_data>):
-{"items":[{"name":"Exact Project Title","domain":"Banking","role":"Lead Architect","techStack":["Java","AWS"],"responsibilities":["Led end-to-end platform migration"],"outcomes":["Reduced latency by 30%"]}]}`,
+  projects: `Example format (do NOT copy these values — extract only from <resume_data>, keeping timeline order most recent first):
+{"items":[{"name":"Exact Project Title","domain":"Banking","role":"Lead Architect","dates":"2022 – 2024","techStack":["Java","AWS"],"responsibilities":["Led end-to-end platform migration"],"outcomes":["Reduced latency by 30%"]}]}`,
   summary: `Checklist: Keep ALL key roles, years, domains, and technologies mentioned in <resume_data>. Do NOT return just one short sentence if the source text contains a full paragraph.`,
 };
 

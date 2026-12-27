@@ -600,6 +600,7 @@ export async function exportResumeToPptx(
     });
 
     const metaParts = [
+      proj.dates ? `Timeline: ${proj.dates}` : null,
       proj.role ? `Role: ${proj.role}` : null,
       proj.techStack.length > 0 ? `Stack: ${proj.techStack.join(', ')}` : null,
     ].filter(Boolean);

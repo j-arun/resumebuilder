@@ -956,7 +956,8 @@ export function exportResumeToPdf(
 
           doc.setFont('helvetica', 'normal');
           doc.setFontSize(7.6 * fontScale);
-          const roleLines = proj.role ? (doc.splitTextToSize(proj.role, innerW) as string[]) : [];
+          const roleMeta = [proj.role, proj.dates].filter(Boolean).join(' · ');
+          const roleLines = roleMeta ? (doc.splitTextToSize(roleMeta, innerW) as string[]) : [];
 
           doc.setFont('helvetica', 'bold');
           doc.setFontSize(7.2 * fontScale);
@@ -1174,14 +1175,15 @@ export function exportResumeToPdf(
           const rightColX = x + innerPad + leftColW + colGap;
           const rightColW = width - innerPad * 2 - leftColW - colGap;
 
-          // Measure wrapped role (capped width) & title (all lines!)
-          const maxRoleW = proj.role ? Math.min((width - innerPad * 2) * 0.36, 150) : 0;
+          // Measure wrapped role/dates (capped width) & title (all lines!)
+          const roleMeta = [proj.role, proj.dates].filter(Boolean).join(' · ');
+          const maxRoleW = roleMeta ? Math.min((width - innerPad * 2) * 0.36, 150) : 0;
           let roleLines: string[] = [];
           let roleReserveW = 0;
-          if (proj.role) {
+          if (roleMeta) {
             doc.setFont(projFont, 'normal');
             doc.setFontSize(8.0 * fontScale);
-            roleLines = doc.splitTextToSize(proj.role, maxRoleW) as string[];
+            roleLines = doc.splitTextToSize(roleMeta, maxRoleW) as string[];
             const widestRole = roleLines.reduce(
               (m, l) => Math.max(m, doc.getTextWidth(l)),
               0
@@ -1377,14 +1379,15 @@ export function exportResumeToPdf(
         const bulletIndent = 9.5;
         const innerW = width - padX * 2;
 
-        // Reserve capped width for role & wrap it safely
-        const maxRoleW = proj.role ? Math.min(innerW * 0.36, 145) : 0;
+        // Reserve capped width for role/dates & wrap it safely
+        const roleMeta = [proj.role, proj.dates].filter(Boolean).join(' · ');
+        const maxRoleW = roleMeta ? Math.min(innerW * 0.36, 145) : 0;
         let roleLines: string[] = [];
         let roleReserveW = 0;
-        if (proj.role) {
+        if (roleMeta) {
           doc.setFont(projFont, 'normal');
           doc.setFontSize(8.0 * fontScale);
-          roleLines = doc.splitTextToSize(proj.role, maxRoleW) as string[];
+          roleLines = doc.splitTextToSize(roleMeta, maxRoleW) as string[];
           const widestRole = roleLines.reduce(
             (m, l) => Math.max(m, doc.getTextWidth(l)),
             0
@@ -3091,8 +3094,9 @@ export function exportResumeToPdf(
 
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(8.2);
-      const roleLines = proj.role
-        ? (doc.splitTextToSize(proj.role, titleMaxW) as string[])
+      const roleMeta = [proj.role, proj.dates].filter(Boolean).join(' · ');
+      const roleLines = roleMeta
+        ? (doc.splitTextToSize(roleMeta, titleMaxW) as string[])
         : [];
 
       const eyebrowLH = 9.5;

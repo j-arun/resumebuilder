@@ -114,7 +114,10 @@ export async function parseLoadedResumeJson(
     },
     projects: {
       items: Array.isArray(rawResume.projects?.items)
-        ? rawResume.projects.items
+        ? rawResume.projects.items.map((p) => ({
+            ...p,
+            dates: p?.dates ?? null,
+          }))
         : [],
     },
     education: {

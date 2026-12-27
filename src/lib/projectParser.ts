@@ -1,4 +1,55 @@
 import type { ProjectItem } from '@/src/types/resume';
+import { parseDateRange } from '@/src/lib/analytics';
+
+const INLINE_DATE_PATTERN =
+  /((?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\s+)?(?:19|20)\d{2}(?:\s*(?:–|—|-|to)\s*(?:present|current|now|ongoing|(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\s+)?(?:19|20)\d{2}))?|\d{1,2}\/\d{4}\s*(?:–|—|-|to)\s*(?:present|current|now|ongoing|\d{1,2}\/\d{4}))/i;
+
+function extractInlineDates(text: string): { cleaned: string; dates: string | null } {
+  const parenMatch = text.match(
+    /\(\s*((?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\s+)?(?:19|20)\d{2}(?:\s*(?:–|—|-|to)\s*(?:present|current|now|ongoing|(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\s+)?(?:19|20)\d{2}))?|\d{1,2}\/\d{4}\s*(?:–|—|-|to)\s*(?:present|current|now|ongoing|\d{1,2}\/\d{4}))\s*\)/i
+  );
+  if (parenMatch) {
+    return {
+      cleaned: text.replace(parenMatch[0], '').replace(/\s{2,}/g, ' ').trim(),
+      dates: parenMatch[1].trim(),
+    };
+  }
+  const trailingMatch = text.match(
+    /\s*[|,\-–—]\s*((?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\s+)?(?:19|20)\d{2}(?:\s*(?:–|—|-|to)\s*(?:present|current|now|ongoing|(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\s+)?(?:19|20)\d{2}))?|\d{1,2}\/\d{4}\s*(?:–|—|-|to)\s*(?:present|current|now|ongoing|\d{1,2}\/\d{4}))\s*$/i
+  );
+  if (trailingMatch) {
+    return {
+      cleaned: text.slice(0, trailingMatch.index).trim(),
+      dates: trailingMatch[1].trim(),
+    };
+  }
+  return { cleaned: text, dates: null };
+}
+
+/**
+ * Orders projects chronologically (most recent first) using parsed project dates.
+ * Undated projects keep their relative original order after dated projects.
+ */
+export function sortProjectsByTimeline(projects: ProjectItem[]): ProjectItem[] {
+  const indexed = projects.map((item, idx) => {
+    const range = parseDateRange(item.dates ?? null);
+    const endScore = range ? (range.isCurrent ? 999999 : range.endYear * 12 + range.endMonth) : -1;
+    const startScore = range ? range.startYear * 12 + range.startMonth : -1;
+    return { item, idx, hasDate: Boolean(range), endScore, startScore };
+  });
+
+  const datedCount = indexed.filter((x) => x.hasDate).length;
+  if (datedCount < 2) return projects;
+
+  indexed.sort((a, b) => {
+    if (a.hasDate !== b.hasDate) return a.hasDate ? -1 : 1;
+    if (a.endScore !== b.endScore) return b.endScore - a.endScore;
+    if (a.startScore !== b.startScore) return b.startScore - a.startScore;
+    return a.idx - b.idx;
+  });
+
+  return indexed.map((x) => x.item);
+}
 
 /**
  * Pure local browser-side parser for freeform pasted or extracted project blocks.
@@ -36,6 +87,7 @@ export function parsePastedProjects(raw: string): ProjectItem[] {
     let name: string | null = null;
     let domain: string | null = null;
     let role: string | null = null;
+    let dates: string | null = null;
     const techStack: string[] = [];
     const responsibilities: string[] = [];
     const outcomes: string[] = [];
@@ -53,11 +105,25 @@ export function parsePastedProjects(raw: string): ProjectItem[] {
         if (/^(project(?:\s*(?:name|title|#\s*\d+|\d+))?|client\s+project|key\s+project|initiative|engagement|title|name)$/.test(key)) {
           if (val) {
             const pipeParts = val.split('|').map((p) => p.trim()).filter(Boolean);
-            name = pipeParts[0] || val;
-            if (!domain && pipeParts[1]) domain = pipeParts[1];
-            if (!role && pipeParts[2]) role = pipeParts[2];
+            const firstPart = extractInlineDates(pipeParts[0] || val);
+            name = firstPart.cleaned || pipeParts[0] || val;
+            if (!dates && firstPart.dates) dates = firstPart.dates;
+            for (const part of pipeParts.slice(1)) {
+              if (!dates && new RegExp(`^${INLINE_DATE_PATTERN.source}$`, 'i').test(part)) {
+                dates = part;
+              } else if (!domain) {
+                domain = part;
+              } else if (!role) {
+                role = part;
+              }
+            }
           }
           currentField = 'resp';
+          continue;
+        }
+        if (/^(dates?|years?|period|duration|timeline|timeframe|tenure|when)$/.test(key)) {
+          dates = val || dates;
+          currentField = null;
           continue;
         }
         if (/^(domain|industry|sector|area|vertical|practice|client|customer|account)$/.test(key)) {
@@ -106,11 +172,22 @@ export function parsePastedProjects(raw: string): ProjectItem[] {
       } else if (!name) {
         const pipeParts = line.split('|').map((p) => p.trim()).filter(Boolean);
         if (pipeParts.length >= 2) {
-          name = pipeParts[0];
-          domain = pipeParts[1] || null;
-          if (pipeParts[2]) role = pipeParts[2];
+          const firstPart = extractInlineDates(pipeParts[0]);
+          name = firstPart.cleaned || pipeParts[0];
+          if (!dates && firstPart.dates) dates = firstPart.dates;
+          for (const part of pipeParts.slice(1)) {
+            if (!dates && new RegExp(`^${INLINE_DATE_PATTERN.source}$`, 'i').test(part)) {
+              dates = part;
+            } else if (!domain) {
+              domain = part;
+            } else if (!role) {
+              role = part;
+            }
+          }
         } else {
-          name = line;
+          const parsedHeader = extractInlineDates(line);
+          name = parsedHeader.cleaned || line;
+          if (!dates && parsedHeader.dates) dates = parsedHeader.dates;
         }
         currentField = 'resp';
       } else {
@@ -123,6 +200,7 @@ export function parsePastedProjects(raw: string): ProjectItem[] {
         name: name || 'Untitled Project',
         domain,
         role,
+        dates,
         techStack: Array.from(new Set(techStack)),
         responsibilities,
         outcomes,
@@ -130,7 +208,7 @@ export function parsePastedProjects(raw: string): ProjectItem[] {
     }
   }
 
-  return results;
+  return sortProjectsByTimeline(results);
 }
 
 const PROJECT_HEADING_REGEX =
@@ -211,7 +289,7 @@ export function scanTextForProjects(fullText: string): {
     const inlineStartRegex =
       /^\s*(?:[-*•]\s*)?(?:project(?:\s*(?:name|title|summary|#\s*\d+|\d+))?|client\s+project|key\s+project|initiative|engagement)\s*[:\-–—]\s*\S+/i;
     const inlineAttrRegex =
-      /^\s*(?:[-*•]\s*)?(?:domain|industry|sector|client|customer|role|position|summary|description|overview|responsibilities|scope|details?|outcomes?|impact|results?|achievements?|tech(?:\s+stack)?|stack|technologies|tools|environment|platform)\s*[:\-–—]/i;
+      /^\s*(?:[-*•]\s*)?(?:dates?|years?|period|duration|timeline|timeframe|tenure|domain|industry|sector|client|customer|role|position|summary|description|overview|responsibilities|scope|details?|outcomes?|impact|results?|achievements?|tech(?:\s+stack)?|stack|technologies|tools|environment|platform)\s*[:\-–—]/i;
 
     let collecting = false;
     let buf: string[] = [];

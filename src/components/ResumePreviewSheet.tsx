@@ -944,9 +944,9 @@ export function ResumePreviewSheet({
                 <p className="mt-1.5 text-[11.5px] font-bold leading-snug text-slate-900 break-words">
                   {proj.name || `Project ${i + 1}`}
                 </p>
-                {proj.role && (
+                {(proj.role || proj.dates) && (
                   <p className="mt-0.5 text-[10px] font-medium leading-snug text-slate-600 break-words">
-                    {proj.role}
+                    {[proj.role, proj.dates].filter(Boolean).join(' · ')}
                   </p>
                 )}
                 {proj.techStack.length > 0 && (
@@ -1041,9 +1041,9 @@ export function ResumePreviewSheet({
                   </div>
                   <div className="flex flex-col items-end gap-1 max-w-[42%] shrink-0">
                     {renderProjectMoveControls(i, resumeData.projects.items.length)}
-                    {proj.role && (
+                    {(proj.role || proj.dates) && (
                       <span className="text-right text-[10px] font-medium leading-snug text-slate-600 break-words">
-                        {proj.role}
+                        {[proj.role, proj.dates].filter(Boolean).join(' · ')}
                       </span>
                     )}
                   </div>
@@ -1134,13 +1134,13 @@ export function ResumePreviewSheet({
                 </div>
                 <div className="flex flex-col items-end gap-1 max-w-[42%] shrink-0">
                   {renderProjectMoveControls(i, resumeData.projects.items.length)}
-                  {proj.role && (
+                  {(proj.role || proj.dates) && (
                     <span
                       className={`text-right text-[10.5px] font-medium leading-snug text-slate-600 break-words ${
                         isTechnical ? 'font-mono' : ''
                       }`}
                     >
-                      {proj.role}
+                      {[proj.role, proj.dates].filter(Boolean).join(' · ')}
                     </span>
                   )}
                 </div>
@@ -2184,9 +2184,9 @@ export function ResumePreviewSheet({
                           <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-900 break-words">
                             {proj.name || `Project ${idx + 1}`}
                           </h3>
-                          {proj.role && (
+                          {(proj.role || proj.dates) && (
                             <p className="mt-0.5 text-[10.5px] font-medium leading-snug text-slate-600 break-words">
-                              {proj.role}
+                              {[proj.role, proj.dates].filter(Boolean).join(' · ')}
                             </p>
                           )}
                         </div>

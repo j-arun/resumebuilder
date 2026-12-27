@@ -128,6 +128,7 @@ export const ProjectItemSchema = z.object({
   name: nullableStr,
   domain: nullableStr,
   role: nullableStr,
+  dates: nullableStr,
   techStack: strList,
   responsibilities: strList,
   outcomes: strList,
@@ -669,7 +670,7 @@ export interface MissingFieldQuestion {
     | { kind: 'contact'; field: keyof Omit<ContactData, 'otherLinks'> }
     | { kind: 'summary' }
     | { kind: 'experience'; index: number; field: 'company' | 'role' | 'dates' | 'location' | 'bullets' }
-    | { kind: 'projects'; index: number; field: 'name' | 'domain' | 'role' | 'techStack' | 'responsibilities' | 'outcomes' }
+    | { kind: 'projects'; index: number; field: 'name' | 'domain' | 'role' | 'dates' | 'techStack' | 'responsibilities' | 'outcomes' }
     | { kind: 'education'; index: number; field: 'institution' | 'degree' | 'dates' }
     | { kind: 'skills_empty' }
     | { kind: 'projects_empty' };

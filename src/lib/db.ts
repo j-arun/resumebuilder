@@ -1,12 +1,14 @@
 import Dexie, { type Table } from 'dexie';
 import {
   DEFAULT_LLM_SETTINGS,
+  createInitialSectionStatuses,
   type CachedResumeRecord,
   type LLMSettings,
   type PublishedFormat,
   type PublishedResumeRecord,
   type RawSectionBlock,
   type ResumeData,
+  type SectionKey,
   type TemplateId,
   type TemplateLayout,
 } from '@/src/types/resume';
@@ -123,8 +125,109 @@ export async function deleteCachedResume(
   await getDbForProfile(profileId).resumes.delete(fileHash);
 }
 
+export async function deleteResumeCompletely(
+  sourceHash: string,
+  profileId?: ProfileId
+): Promise<{ deletedPublishedCount: number }> {
+  const targetDb = getDbForProfile(profileId);
+  let deletedPublishedCount = 0;
+  await targetDb.transaction('rw', targetDb.resumes, targetDb.published, async () => {
+    await targetDb.resumes.delete(sourceHash);
+    deletedPublishedCount = await targetDb.published
+      .where('sourceHash')
+      .equals(sourceHash)
+      .delete();
+  });
+  return { deletedPublishedCount };
+}
+
 export async function clearAllCachedResumes(profileId?: ProfileId): Promise<void> {
   await getDbForProfile(profileId).resumes.clear();
+}
+
+export async function restoreCachedResume(
+  record: CachedResumeRecord,
+  profileId?: ProfileId
+): Promise<void> {
+  await getDbForProfile(profileId).resumes.put(structuredClone(record));
+}
+
+export interface ProfileDataCopyResult {
+  updatedRecord: CachedResumeRecord;
+  previousDraft: CachedResumeRecord | null;
+  targetFileHash: string;
+}
+
+export async function copyResumeDataToProfile(
+  profileId: ProfileId,
+  targetSnapshot: ProfileSnapshot,
+  nextResumeData: ResumeData,
+  touchedSection?: SectionKey
+): Promise<ProfileDataCopyResult> {
+  const pub = targetSnapshot.latestPublished;
+  const draft = targetSnapshot.latestDraft;
+  const usePublishedAsBase = Boolean(pub && (!draft || pub.publishedAt >= draft.updatedAt));
+
+  let baseRecord: CachedResumeRecord;
+  let previousDraft: CachedResumeRecord | null = null;
+  let targetFileHash: string;
+  let minTimestamp = Date.now();
+
+  if (usePublishedAsBase && pub) {
+    targetFileHash = pub.sourceHash;
+    minTimestamp = Math.max(minTimestamp, pub.publishedAt + 1);
+    const existingDraftForPub = await getCachedResume(pub.sourceHash, profileId);
+    if (existingDraftForPub) {
+      previousDraft = structuredClone(existingDraftForPub);
+      baseRecord = structuredClone(existingDraftForPub);
+    } else {
+      baseRecord = {
+        fileHash: pub.sourceHash,
+        fileName: pub.fileName,
+        mimeType: 'application/json',
+        fileSize: 0,
+        fileBlob: new ArrayBuffer(0),
+        pageCount: pub.pageCount,
+        extractedText: pub.extractedText,
+        rawBlocks: structuredClone(pub.rawBlocks),
+        resumeData: structuredClone(pub.resumeData),
+        editedSections: [],
+        sectionStatuses: createInitialSectionStatuses(),
+        selectedTemplate: pub.templateId,
+        templateLayout: structuredClone(pub.templateLayout),
+        skippedQuestionIds: [],
+        currentStep: 4,
+        createdAt: pub.publishedAt,
+        updatedAt: minTimestamp,
+      };
+    }
+  } else if (draft) {
+    targetFileHash = draft.fileHash;
+    minTimestamp = Math.max(minTimestamp, draft.updatedAt + 1);
+    previousDraft = structuredClone(draft);
+    baseRecord = structuredClone(draft);
+  } else {
+    throw new Error('Destination profile does not have a resume yet.');
+  }
+
+  const nextEditedSections = touchedSection
+    ? Array.from(new Set([...(baseRecord.editedSections || []), touchedSection]))
+    : [...(baseRecord.editedSections || [])];
+
+  // Only overwrite resumeData JSON (and mark the section edited); preserve template & layout.
+  const updatedRecord: CachedResumeRecord = {
+    ...baseRecord,
+    resumeData: structuredClone(nextResumeData),
+    editedSections: nextEditedSections,
+    updatedAt: minTimestamp,
+  };
+
+  await getDbForProfile(profileId).resumes.put(updatedRecord);
+  return {
+    updatedRecord,
+    previousDraft,
+    targetFileHash,
+  };
 }
 
 export async function publishResumeVersion(

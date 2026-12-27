@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import {
   AlertCircle,
+  ArrowDown,
   ArrowRight,
+  ArrowUp,
   CheckCircle2,
   Download,
   Loader2,
@@ -19,6 +21,29 @@ import {
   type SectionKey,
 } from '@/src/types/resume';
 import { combineBlocksForSection } from '@/src/lib/parser';
+import { sortProjectsByTimeline } from '@/src/lib/projectParser';
+
+function splitDateRange(raw: string | null | undefined): { start: string; end: string } {
+  const value = (raw || '').trim();
+  if (!value) return { start: '', end: '' };
+  const parts = value.split(/\s*(?:–|—|\s-\s|\s+to\s+)\s*/i);
+  if (parts.length >= 2) {
+    return {
+      start: parts[0].trim(),
+      end: parts.slice(1).join(' – ').trim(),
+    };
+  }
+  return { start: value, end: '' };
+}
+
+function joinDateRange(start: string, end: string): string | null {
+  const s = start.trim();
+  const e = end.trim();
+  if (s && e) return `${s} – ${e}`;
+  if (s) return s;
+  if (e) return e;
+  return null;
+}
 
 interface Step4ReviewProps {
   blocks: RawSectionBlock[];
@@ -567,56 +592,122 @@ export function Step4Review({
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       </div>
-                      <div className="grid gap-2 sm:grid-cols-2">
-                        <input
-                          type="text"
-                          value={item.company ?? ''}
-                          placeholder="Company"
-                          onChange={(e) =>
-                            patch((d) => {
-                              d.experience.items[idx].company =
-                                e.target.value || null;
-                            })
-                          }
-                          className="rounded border border-slate-200 px-2.5 py-1.5 text-xs text-slate-900 focus:border-slate-900 focus:outline-none"
-                        />
-                        <input
-                          type="text"
-                          value={item.role ?? ''}
-                          placeholder="Role / Title"
-                          onChange={(e) =>
-                            patch((d) => {
-                              d.experience.items[idx].role =
-                                e.target.value || null;
-                            })
-                          }
-                          className="rounded border border-slate-200 px-2.5 py-1.5 text-xs text-slate-900 focus:border-slate-900 focus:outline-none"
-                        />
-                        <input
-                          type="text"
-                          value={item.dates ?? ''}
-                          placeholder="Dates (e.g. 2022 – Present)"
-                          onChange={(e) =>
-                            patch((d) => {
-                              d.experience.items[idx].dates =
-                                e.target.value || null;
-                            })
-                          }
-                          className="rounded border border-slate-200 px-2.5 py-1.5 text-xs text-slate-900 focus:border-slate-900 focus:outline-none"
-                        />
-                        <input
-                          type="text"
-                          value={item.location ?? ''}
-                          placeholder="Location"
-                          onChange={(e) =>
-                            patch((d) => {
-                              d.experience.items[idx].location =
-                                e.target.value || null;
-                            })
-                          }
-                          className="rounded border border-slate-200 px-2.5 py-1.5 text-xs text-slate-900 focus:border-slate-900 focus:outline-none"
-                        />
-                      </div>
+                      {(() => {
+                        const { start, end } = splitDateRange(item.dates);
+                        const isLatestOrCurrent =
+                          idx === 0 || /present|current|now|ongoing/i.test(end);
+                        return (
+                          <div className="grid gap-2 sm:grid-cols-2">
+                            <div className="space-y-1">
+                              <label className="block text-[10.5px] font-medium text-slate-500">
+                                Company
+                              </label>
+                              <input
+                                type="text"
+                                value={item.company ?? ''}
+                                placeholder="Company"
+                                onChange={(e) =>
+                                  patch((d) => {
+                                    d.experience.items[idx].company =
+                                      e.target.value || null;
+                                  })
+                                }
+                                className="w-full rounded border border-slate-200 px-2.5 py-1.5 text-xs text-slate-900 focus:border-slate-900 focus:outline-none"
+                              />
+                            </div>
+                            <div className="space-y-1">
+                              <label className="block text-[10.5px] font-medium text-slate-500">
+                                Role / Title
+                              </label>
+                              <input
+                                type="text"
+                                value={item.role ?? ''}
+                                placeholder="Role / Title"
+                                onChange={(e) =>
+                                  patch((d) => {
+                                    d.experience.items[idx].role =
+                                      e.target.value || null;
+                                  })
+                                }
+                                className="w-full rounded border border-slate-200 px-2.5 py-1.5 text-xs text-slate-900 focus:border-slate-900 focus:outline-none"
+                              />
+                            </div>
+                            <div className="space-y-1">
+                              <label className="block text-[10.5px] font-medium text-slate-500">
+                                Start date
+                              </label>
+                              <input
+                                type="text"
+                                value={start}
+                                placeholder="e.g. Jan 2022"
+                                onChange={(e) =>
+                                  patch((d) => {
+                                    d.experience.items[idx].dates = joinDateRange(
+                                      e.target.value,
+                                      end
+                                    );
+                                  })
+                                }
+                                className="w-full rounded border border-slate-200 px-2.5 py-1.5 text-xs text-slate-900 focus:border-slate-900 focus:outline-none"
+                              />
+                            </div>
+                            <div className="space-y-1">
+                              <div className="flex items-center justify-between gap-2">
+                                <label className="block text-[10.5px] font-medium text-slate-500">
+                                  {isLatestOrCurrent
+                                    ? 'Last working date (End)'
+                                    : 'End date'}
+                                </label>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    patch((d) => {
+                                      d.experience.items[idx].dates = joinDateRange(
+                                        start,
+                                        'Present'
+                                      );
+                                    })
+                                  }
+                                  className="text-[10px] font-medium text-blue-700 hover:text-blue-900"
+                                >
+                                  Set Present
+                                </button>
+                              </div>
+                              <input
+                                type="text"
+                                value={end}
+                                placeholder="e.g. Present or Dec 2026"
+                                onChange={(e) =>
+                                  patch((d) => {
+                                    d.experience.items[idx].dates = joinDateRange(
+                                      start,
+                                      e.target.value
+                                    );
+                                  })
+                                }
+                                className="w-full rounded border border-slate-200 px-2.5 py-1.5 text-xs text-slate-900 focus:border-slate-900 focus:outline-none"
+                              />
+                            </div>
+                            <div className="space-y-1 sm:col-span-2">
+                              <label className="block text-[10.5px] font-medium text-slate-500">
+                                Location
+                              </label>
+                              <input
+                                type="text"
+                                value={item.location ?? ''}
+                                placeholder="Location"
+                                onChange={(e) =>
+                                  patch((d) => {
+                                    d.experience.items[idx].location =
+                                      e.target.value || null;
+                                  })
+                                }
+                                className="w-full rounded border border-slate-200 px-2.5 py-1.5 text-xs text-slate-900 focus:border-slate-900 focus:outline-none"
+                              />
+                            </div>
+                          </div>
+                        );
+                      })()}
                       <div className="space-y-1">
                         <label className="block text-[11px] font-medium text-slate-600">
                           Action Bullets (one per line)
@@ -682,26 +773,77 @@ export function Step4Review({
                       </button>
                     </div>
                   )}
+                  {resumeData.projects.items.length >= 2 && (
+                    <div className="flex items-center justify-between gap-2 rounded-md border border-slate-200 bg-slate-50/70 px-3 py-2">
+                      <span className="text-[11px] text-slate-600">
+                        Order projects chronologically using each project&apos;s year/date range.
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          patch((d) => {
+                            d.projects.items = sortProjectsByTimeline(d.projects.items);
+                          })
+                        }
+                        className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-800 hover:bg-slate-100 shrink-0"
+                      >
+                        Sort by date
+                      </button>
+                    </div>
+                  )}
                   {resumeData.projects.items.map((proj, idx) => (
                     <div
                       key={idx}
                       className="rounded-md border border-slate-200 p-3.5 space-y-2.5"
                     >
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-2">
                         <span className="text-[11px] font-semibold text-slate-500 tabular-nums">
                           Project #{idx + 1}
                         </span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            patch((d) => {
-                              d.projects.items.splice(idx, 1);
-                            })
-                          }
-                          className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-700"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                        <div className="flex items-center gap-0.5">
+                          <button
+                            type="button"
+                            disabled={idx === 0}
+                            onClick={() =>
+                              patch((d) => {
+                                const tmp = d.projects.items[idx - 1];
+                                d.projects.items[idx - 1] = d.projects.items[idx];
+                                d.projects.items[idx] = tmp;
+                              })
+                            }
+                            aria-label="Move project up"
+                            className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-800 disabled:opacity-30"
+                          >
+                            <ArrowUp className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={idx === resumeData.projects.items.length - 1}
+                            onClick={() =>
+                              patch((d) => {
+                                const tmp = d.projects.items[idx + 1];
+                                d.projects.items[idx + 1] = d.projects.items[idx];
+                                d.projects.items[idx] = tmp;
+                              })
+                            }
+                            aria-label="Move project down"
+                            className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-800 disabled:opacity-30"
+                          >
+                            <ArrowDown className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              patch((d) => {
+                                d.projects.items.splice(idx, 1);
+                              })
+                            }
+                            aria-label="Delete project"
+                            className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-700"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
                       </div>
                       <div className="grid gap-2 sm:grid-cols-2">
                         <input
@@ -739,6 +881,18 @@ export function Step4Review({
                             })
                           }
                           className="rounded border border-slate-200 px-2.5 py-1.5 text-xs text-slate-900 focus:border-slate-900 focus:outline-none"
+                        />
+                        <input
+                          type="text"
+                          value={proj.dates ?? ''}
+                          placeholder="Dates / Year (e.g. 2022 – 2024)"
+                          onChange={(e) =>
+                            patch((d) => {
+                              d.projects.items[idx].dates =
+                                e.target.value || null;
+                            })
+                          }
+                          className="rounded border border-slate-200 px-2.5 py-1.5 text-xs text-slate-900 focus:border-slate-900 focus:outline-none sm:col-span-2"
                         />
                       </div>
                       <input
@@ -794,6 +948,7 @@ export function Step4Review({
                           name: null,
                           domain: null,
                           role: null,
+                          dates: null,
                           techStack: [],
                           responsibilities: [],
                           outcomes: [],
