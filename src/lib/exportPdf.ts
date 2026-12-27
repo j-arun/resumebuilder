@@ -9,6 +9,7 @@ import {
   SECTION_META,
   getDefaultHybridConfigForTemplate,
   getDefaultSectionStylesForTemplate,
+  resolveAccentGroup,
   shouldUseSeparateProjectsPage,
   type ExecutiveSectionStyles,
   type HybridChartSource,
@@ -227,7 +228,11 @@ export function exportResumeToPdf(
 
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
-  const [ar, ag, ab] = hexToRgb(layout.accentColor);
+  const accentGroup = resolveAccentGroup(layout.accentColor);
+  const [ar, ag, ab] = hexToRgb(accentGroup.value);
+  const [sr, sg, sb] = hexToRgb(accentGroup.secondary);
+  const [tr, tg, tb] = hexToRgb(accentGroup.tintBg);
+  const [br, bg, bb] = hexToRgb(accentGroup.softBorder);
 
   const fontScale =
     layout.density === 'compact'
@@ -366,10 +371,16 @@ export function exportResumeToPdf(
 
         y = ensureSpace(y, boxH + 6);
         const boxTop = y - 6;
-        doc.setFillColor(248, 250, 252);
-        doc.setDrawColor(226, 232, 240);
+        doc.setFillColor(tr, tg, tb);
+        doc.setDrawColor(br, bg, bb);
         doc.setLineWidth(0.7);
         doc.roundedRect(x, boxTop, width, boxH, 3, 3, 'FD');
+        doc.setFillColor(
+          accentGroup.isMonochrome ? ar : sr,
+          accentGroup.isMonochrome ? ag : sg,
+          accentGroup.isMonochrome ? ab : sb
+        );
+        doc.rect(x, boxTop, 3, boxH, 'F');
 
         let ty = boxTop + innerPad + 6;
         doc.setFont('helvetica', 'normal');
@@ -1591,44 +1602,54 @@ export function exportResumeToPdf(
       }
     };
 
-    if (isBoardroom) {
-      const textMaxW = resume.photoDataUrl ? Math.min(contentW * 0.64, pageWidth - marginX - 110) : contentW;
-      let hlLines: string[] = [];
-      if (resume.contact.headline) {
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(10.5 * fontScale);
-        hlLines = wrapHeadlineTwoLines(doc, resume.contact.headline, textMaxW, 0.84);
-      }
-      const extraLineH = hlLines.length > 1 ? 13 : 0;
-      const bannerH = 92 + extraLineH;
-      doc.setFillColor(ar, ag, ab);
-      doc.rect(0, 0, pageWidth, bannerH, 'F');
+    // Unified clean white executive masthead with crisp top accent bar
+    doc.setFillColor(ar, ag, ab);
+    doc.rect(0, 0, pageWidth, 5, 'F');
 
+    const textMaxW = resume.photoDataUrl
+      ? Math.min(contentW * 0.64, pageWidth - marginX - 110)
+      : contentW;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(22 * fontScale);
+    doc.setTextColor(15, 23, 42);
+    doc.text(resume.contact.fullName || 'Your Name', marginX, 30);
+
+    let extraLineH = 0;
+    if (resume.contact.headline) {
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(22 * fontScale);
-      doc.setTextColor(255, 255, 255);
-      doc.text(resume.contact.fullName || 'Your Name', marginX, 29);
-
-      if (hlLines.length > 0) {
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(10.5 * fontScale);
-        doc.setTextColor(226, 232, 240);
-        let hly = 45;
-        for (const hl of hlLines) {
-          doc.text(hl, marginX, hly);
-          hly += 13;
-        }
+      doc.setFontSize(10.5 * fontScale);
+      doc.setTextColor(ar, ag, ab);
+      const hlLines = wrapHeadlineTwoLines(doc, resume.contact.headline, textMaxW, 0.84);
+      let hly = 46;
+      for (const hl of hlLines) {
+        doc.text(hl, marginX, hly);
+        hly += 13;
       }
+      if (hlLines.length > 1) extraLineH = 13;
+    }
 
-      drawHeaderContacts(marginX, 62 + extraLineH, textMaxW, true, false, 'helvetica');
+    const contactBottom = drawHeaderContacts(
+      marginX,
+      62 + extraLineH,
+      textMaxW,
+      false,
+      false,
+      'helvetica'
+    );
 
-      drawHeaderPhoto(0, bannerH);
+    const ruleY = Math.max(contactBottom + 2, 84 + extraLineH);
+    drawHeaderPhoto(5, ruleY - 5);
 
-      // Metric strip
-      const stripY = bannerH;
-      doc.setFillColor(248, 250, 252);
+    doc.setDrawColor(226, 232, 240);
+    doc.setLineWidth(0.8);
+    doc.line(0, ruleY, pageWidth, ruleY);
+
+    if (isBoardroom) {
+      // Fact-derived metric strip directly under clean masthead
+      const stripY = ruleY;
+      doc.setFillColor(tr, tg, tb);
       doc.rect(0, stripY, pageWidth, 36, 'F');
-      doc.setDrawColor(226, 232, 240);
+      doc.setDrawColor(br, bg, bb);
       doc.setLineWidth(0.7);
       doc.line(0, stripY + 36, pageWidth, stripY + 36);
 
@@ -1648,57 +1669,23 @@ export function exportResumeToPdf(
         const cx = marginX + idx * cellW;
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(6.8);
-        doc.setTextColor(100, 116, 139);
+        if (accentGroup.isMonochrome) {
+          doc.setTextColor(75, 85, 99);
+        } else {
+          doc.setTextColor(sr, sg, sb);
+        }
         doc.text(label, cx, stripY + 13);
         doc.setFontSize(11.5);
-        doc.setTextColor(15, 23, 42);
+        doc.setTextColor(ar, ag, ab);
         doc.text(val, cx, stripY + 27);
         if (idx > 0) {
-          doc.setDrawColor(226, 232, 240);
+          doc.setDrawColor(br, bg, bb);
           doc.line(cx - 8, stripY + 7, cx - 8, stripY + 29);
         }
       });
 
       y = stripY + 48;
     } else {
-      doc.setFillColor(ar, ag, ab);
-      doc.rect(0, 0, pageWidth, 5, 'F');
-
-      const textMaxW = resume.photoDataUrl ? Math.min(contentW * 0.64, pageWidth - marginX - 110) : contentW;
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(22 * fontScale);
-      doc.setTextColor(15, 23, 42);
-      doc.text(resume.contact.fullName || 'Your Name', marginX, 30);
-
-      let extraLineH = 0;
-      if (resume.contact.headline) {
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(10.5 * fontScale);
-        doc.setTextColor(ar, ag, ab);
-        const hlLines = wrapHeadlineTwoLines(doc, resume.contact.headline, textMaxW, 0.84);
-        let hly = 46;
-        for (const hl of hlLines) {
-          doc.text(hl, marginX, hly);
-          hly += 13;
-        }
-        if (hlLines.length > 1) extraLineH = 13;
-      }
-
-      const contactBottom = drawHeaderContacts(
-        marginX,
-        62 + extraLineH,
-        textMaxW,
-        false,
-        false,
-        'helvetica'
-      );
-
-      const ruleY = Math.max(contactBottom + 2, 84 + extraLineH);
-      drawHeaderPhoto(5, ruleY - 5);
-
-      doc.setDrawColor(226, 232, 240);
-      doc.setLineWidth(0.8);
-      doc.line(0, ruleY, pageWidth, ruleY);
       y = ruleY + 14;
     }
 

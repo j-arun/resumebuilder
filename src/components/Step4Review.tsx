@@ -3,6 +3,7 @@ import {
   AlertCircle,
   ArrowRight,
   CheckCircle2,
+  Download,
   Loader2,
   Plus,
   RefreshCw,
@@ -32,6 +33,7 @@ interface Step4ReviewProps {
   onRestoreSkipped: () => void;
   onReprocessSection: (sectionKey: SectionKey) => void;
   onScanProjects?: () => { found: number };
+  onSaveLoadedJson?: () => void;
   onBack: () => void;
   onContinue: () => void;
 }
@@ -49,6 +51,7 @@ export function Step4Review({
   onRestoreSkipped,
   onReprocessSection,
   onScanProjects,
+  onSaveLoadedJson,
   onBack,
   onContinue,
 }: Step4ReviewProps) {
@@ -125,16 +128,29 @@ export function Step4Review({
           </button>
         </div>
 
-        {tab === 'gaps' && skippedQuestionIds.length > 0 && (
-          <button
-            type="button"
-            onClick={onRestoreSkipped}
-            className="text-xs font-medium text-blue-700 hover:text-blue-800"
-          >
-            Restore {skippedQuestionIds.length} skipped{' '}
-            {skippedQuestionIds.length === 1 ? 'question' : 'questions'}
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {tab === 'gaps' && skippedQuestionIds.length > 0 && (
+            <button
+              type="button"
+              onClick={onRestoreSkipped}
+              className="text-xs font-medium text-blue-700 hover:text-blue-800"
+            >
+              Restore {skippedQuestionIds.length} skipped{' '}
+              {skippedQuestionIds.length === 1 ? 'question' : 'questions'}
+            </button>
+          )}
+          {onSaveLoadedJson && (
+            <button
+              type="button"
+              onClick={onSaveLoadedJson}
+              title="Download this processed resume as JSON so you never need to re-run the LLM"
+              className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>Save Loaded JSON</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {tab === 'gaps' ? (

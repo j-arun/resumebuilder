@@ -35,7 +35,7 @@ export async function exportResumeToPptx(
 ): Promise<void> {
   const pptx = new PptxGenJS();
   pptx.layout = 'LAYOUT_16x9';
-  pptx.author = resume.contact.fullName || 'Local Resume Studio';
+  pptx.author = resume.contact.fullName || 'Resume Studio';
   pptx.title = `${resume.contact.fullName || 'Candidate'} — Profile & Projects`;
 
   const accent = cleanHex(layout.accentColor);

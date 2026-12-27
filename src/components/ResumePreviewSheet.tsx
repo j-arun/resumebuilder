@@ -17,6 +17,7 @@ import {
   SECTION_META,
   getDefaultHybridConfigForTemplate,
   getDefaultSectionStylesForTemplate,
+  resolveAccentGroup,
   shouldUseSeparateProjectsPage,
   type HybridChartSource,
   type HybridChartType,
@@ -127,7 +128,9 @@ export function ResumePreviewSheet({
   const [dragOverZone, setDragOverZone] = useState<'main' | 'sidebar' | null>(null);
 
   const hidden = new Set(layout.hiddenSections);
-  const accent = layout.accentColor || '#1e293b';
+  const accentGroup = resolveAccentGroup(layout.accentColor);
+  const accent = accentGroup.value;
+  const secondaryAccent = accentGroup.secondary;
   const contactItems = getContactItems(resumeData);
   const emailText = resumeData.contact.email?.trim() || '';
   const phoneText = resumeData.contact.phone?.trim() || '';
@@ -159,15 +162,19 @@ export function ResumePreviewSheet({
                 style={
                   variant === 'light'
                     ? {
-                        backgroundColor: `${accent}12`,
-                        borderColor: `${accent}35`,
+                        backgroundColor: accentGroup.tintBg,
+                        borderColor: accentGroup.softBorder,
                       }
                     : undefined
                 }
               >
                 <Mail
                   className="h-3 w-3 shrink-0"
-                  style={variant === 'light' ? { color: accent } : undefined}
+                  style={
+                    variant === 'light'
+                      ? { color: accentGroup.isMonochrome ? accent : secondaryAccent }
+                      : undefined
+                  }
                 />
                 <span>{emailText}</span>
               </span>
@@ -182,15 +189,19 @@ export function ResumePreviewSheet({
                 style={
                   variant === 'light'
                     ? {
-                        backgroundColor: `${accent}12`,
-                        borderColor: `${accent}35`,
+                        backgroundColor: accentGroup.tintBg,
+                        borderColor: accentGroup.softBorder,
                       }
                     : undefined
                 }
               >
                 <Phone
                   className="h-3 w-3 shrink-0"
-                  style={variant === 'light' ? { color: accent } : undefined}
+                  style={
+                    variant === 'light'
+                      ? { color: accentGroup.isMonochrome ? accent : secondaryAccent }
+                      : undefined
+                  }
                 />
                 <span>{phoneText}</span>
               </span>
@@ -318,7 +329,15 @@ export function ResumePreviewSheet({
     if (key === 'summary') {
       if (isAnyExecVisual && styles.summaryStyle === 'card') {
         return (
-          <div className="rounded-md border border-slate-200 bg-slate-50/75 p-4">
+          <div
+            className="rounded-md border p-4"
+            style={{
+              backgroundColor: accentGroup.tintBg,
+              borderColor: accentGroup.softBorder,
+              borderLeftWidth: '3px',
+              borderLeftColor: accentGroup.isMonochrome ? accent : secondaryAccent,
+            }}
+          >
             <p className={`${densityCls.text} text-slate-700`}>
               {resumeData.summary.text}
             </p>
@@ -1242,7 +1261,12 @@ export function ResumePreviewSheet({
                 : ''
           }`}
           style={{
-            borderColor: headingStyle === 'underline' ? '#e2e8f0' : accent,
+            borderColor:
+              headingStyle === 'underline'
+                ? accentGroup.softBorder
+                : accentGroup.isMonochrome
+                  ? accent
+                  : secondaryAccent,
           }}
         >
           <h3
@@ -1252,7 +1276,9 @@ export function ResumePreviewSheet({
             {styles.showIcons && (
               <Icon
                 className="h-3.5 w-3.5 shrink-0"
-                style={{ color: accent }}
+                style={{
+                  color: accentGroup.isMonochrome ? accent : secondaryAccent,
+                }}
               />
             )}
             <span>{SECTION_META[key].label}</span>
@@ -1379,7 +1405,13 @@ export function ResumePreviewSheet({
     ].filter((it) => Boolean(it.sublabel && it.sublabel.trim()));
 
     return (
-      <div className="break-inside-avoid rounded-md border border-slate-200 bg-slate-50/60 p-4 space-y-3">
+      <div
+        className="break-inside-avoid rounded-md border p-4 space-y-3"
+        style={{
+          backgroundColor: accentGroup.tintBg,
+          borderColor: accentGroup.softBorder,
+        }}
+      >
         <div className="grid gap-5 sm:grid-cols-2 print:grid-cols-2">
           <div className="min-w-0">
             <h3
@@ -1450,10 +1482,10 @@ export function ResumePreviewSheet({
       } overflow-hidden print:overflow-visible`}
     >
       {/* Top accent strip for Executive / Modern / Technical */}
-      {(isExecutive || isModern || isTechnical || isExecVisual) && (
+      {(isExecutive || isModern || isTechnical || isAnyExecVisual) && (
         <div
           className={
-            isExecutive || isExecVisual
+            isExecutive || isAnyExecVisual
               ? 'h-2'
               : isModern
                 ? 'h-1.5'
@@ -1575,28 +1607,30 @@ export function ResumePreviewSheet({
         </div>
       ) : isExecHybrid || isExecBoardroom ? (
         <div className="min-h-[960px]">
-          {/* Deep executive banner with right-hand portrait */}
+          {/* Clean executive masthead (matches Executive Brief) with right-hand portrait */}
           <header
-            className="flex items-center justify-between gap-6 px-9 py-5 text-white"
-            style={{ backgroundColor: accent }}
+            className={`flex items-center justify-between gap-6 ${densityCls.padX} pt-5 pb-4 bg-white border-b`}
+            style={{ borderColor: '#e2e8f0' }}
           >
             <div className="min-w-0 flex-1 flex flex-col justify-center">
-              <h1 className="text-[28px] font-bold leading-tight tracking-tight text-white">
+              <h1 className="text-3xl font-bold leading-tight tracking-tight text-slate-900">
                 {resumeData.contact.fullName || 'Your Name'}
               </h1>
               {resumeData.contact.headline && (
-                <p className="mt-0.5 max-w-[84%] text-[13.5px] font-medium leading-snug text-white/85 break-words line-clamp-2">
+                <p
+                  className="mt-0.5 max-w-[84%] text-sm font-semibold leading-snug break-words line-clamp-2"
+                  style={{ color: accent }}
+                >
                   {resumeData.contact.headline}
                 </p>
               )}
-              {renderHighlightedContacts('dark', 'left')}
+              {renderHighlightedContacts('light', 'left')}
             </div>
             <ProfilePhotoFrame
               photoDataUrl={resumeData.photoDataUrl}
               fullName={resumeData.contact.fullName}
               accentColor={accent}
               size="lg"
-              darkSurface
               interactiveUpload={Boolean(onRequestPhotoUpload)}
               onUploadClick={onRequestPhotoUpload}
             />
@@ -1630,14 +1664,32 @@ export function ResumePreviewSheet({
               <div
                 className={`grid ${
                   bannerMetrics.length === 4 ? 'grid-cols-4' : 'grid-cols-3'
-                } border-b border-slate-200 bg-slate-50/90 divide-x divide-slate-200`}
+                } border-b divide-x`}
+                style={{
+                  backgroundColor: accentGroup.tintBg,
+                  borderColor: accentGroup.softBorder,
+                }}
               >
-                {bannerMetrics.map((m) => (
-                  <div key={m.label} className="px-5 py-3">
-                    <p className="text-[9.5px] font-medium uppercase tracking-wider text-slate-500">
+                {bannerMetrics.map((m, idx) => (
+                  <div
+                    key={m.label}
+                    className="px-5 py-3"
+                    style={
+                      idx > 0 ? { borderColor: accentGroup.softBorder } : undefined
+                    }
+                  >
+                    <p
+                      className="text-[9.5px] font-medium uppercase tracking-wider"
+                      style={{
+                        color: accentGroup.isMonochrome ? '#4b5563' : secondaryAccent,
+                      }}
+                    >
                       {m.label}
                     </p>
-                    <p className="mt-0.5 text-base font-bold text-slate-900 tabular-nums">
+                    <p
+                      className="mt-0.5 text-base font-bold tabular-nums"
+                      style={{ color: accent }}
+                    >
                       {m.value}
                     </p>
                   </div>

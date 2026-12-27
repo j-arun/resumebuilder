@@ -35,6 +35,10 @@ import { scanTextForProjects } from '@/src/lib/projectParser';
 import { processSectionWithLLM } from '@/src/lib/llm';
 import { applyQuestionAnswer, detectMissingFields } from '@/src/lib/gapCheck';
 import { MOCK_RESUME_DATA } from '@/src/lib/mockData';
+import {
+  exportLoadedResumeJson,
+  parseLoadedResumeJson,
+} from '@/src/lib/loadedResumeJson';
 import { TopHeader } from '@/src/components/TopHeader';
 import { WizardStepper } from '@/src/components/WizardStepper';
 import { SettingsModal } from '@/src/components/SettingsModal';
@@ -545,6 +549,49 @@ export default function App() {
     await refreshSavedList();
   };
 
+  const handleExportLoadedJsonFromRecord = (
+    source: CachedResumeRecord | PublishedResumeRecord
+  ) => {
+    exportLoadedResumeJson({
+      fileName: source.fileName,
+      pageCount: source.pageCount,
+      extractedText: source.extractedText,
+      rawBlocks: source.rawBlocks,
+      resumeData: source.resumeData,
+      editedSections: 'editedSections' in source ? source.editedSections : [],
+      sectionStatuses:
+        'sectionStatuses' in source
+          ? source.sectionStatuses
+          : createInitialSectionStatuses(),
+      selectedTemplate:
+        'selectedTemplate' in source
+          ? source.selectedTemplate
+          : source.templateId,
+      templateLayout: source.templateLayout,
+    });
+  };
+
+  const handleExportCurrentLoadedJson = () => {
+    exportLoadedResumeJson({
+      fileName,
+      pageCount,
+      extractedText,
+      rawBlocks: blocks,
+      resumeData,
+      editedSections,
+      sectionStatuses: statuses,
+      selectedTemplate,
+      templateLayout: layout,
+    });
+  };
+
+  const handleImportLoadedJson = async (file: File) => {
+    const record = await parseLoadedResumeJson(file);
+    await saveCachedResume(record);
+    await refreshSavedList();
+    handleLoadCached(record);
+  };
+
   const latestVersionForCurrent = useMemo(() => {
     if (!activeFileHash) return null;
     const versions = publishedRecords.filter(
@@ -591,6 +638,8 @@ export default function App() {
             onFreshUpload={handleFreshUpload}
             onLoadCached={handleLoadCached}
             onLoadPublished={handleLoadPublished}
+            onImportLoadedJson={handleImportLoadedJson}
+            onExportLoadedJson={handleExportLoadedJsonFromRecord}
             onOpenFolder={() => {
               setSavedDrawerTab('published');
               setSavedOpen(true);
@@ -646,6 +695,7 @@ export default function App() {
             onRestoreSkipped={() => setSkippedQuestionIds([])}
             onReprocessSection={handleReprocessFromReview}
             onScanProjects={handleScanDocumentForProjects}
+            onSaveLoadedJson={handleExportCurrentLoadedJson}
             onBack={() => goToStep(3)}
             onContinue={() => goToStep(5)}
           />

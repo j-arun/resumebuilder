@@ -1,7 +1,8 @@
-import type {
-  ExperienceItem,
-  ResumeData,
-  RoleExperienceGroup,
+import {
+  resolveAccentGroup,
+  type ExperienceItem,
+  type ResumeData,
+  type RoleExperienceGroup,
 } from '@/src/types/resume';
 
 export interface ParsedDateRange {
@@ -128,17 +129,8 @@ export interface ExperienceBreakdown {
   maxYear: number;
 }
 
-const CHART_PALETTE = [
-  '#0f4c5c',
-  '#1d4ed8',
-  '#0f766e',
-  '#475569',
-  '#64748b',
-  '#334155',
-];
-
 function tintPalette(accent: string): string[] {
-  return [accent, ...CHART_PALETTE.filter((c) => c.toLowerCase() !== accent.toLowerCase())];
+  return resolveAccentGroup(accent).chartPalette;
 }
 
 export function computeExperienceBreakdown(

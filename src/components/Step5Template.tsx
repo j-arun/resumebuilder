@@ -16,7 +16,8 @@ import {
   Trash2,
 } from 'lucide-react';
 import {
-  ACCENT_SWATCHES,
+  ACCENT_GROUPS,
+  resolveAccentGroup,
   SECTION_META,
   TEMPLATE_DEFINITIONS,
   getDefaultHybridConfigForTemplate,
@@ -893,26 +894,52 @@ export function Step5Template({
           <div className="border-t border-slate-100 pt-5 space-y-4">
             <div>
               <p className="text-[11px] font-medium text-slate-600">
-                Accent color
+                Accent theme (3 curated groups)
               </p>
-              <div className="mt-2 flex items-center gap-2">
-                {ACCENT_SWATCHES.map((sw) => (
-                  <button
-                    key={sw.value}
-                    type="button"
-                    title={sw.label}
-                    aria-label={`Accent ${sw.label}`}
-                    onClick={() =>
-                      onChangeLayout({ ...layout, accentColor: sw.value })
-                    }
-                    className={`h-6 w-6 rounded-full border-2 transition-transform ${
-                      layout.accentColor === sw.value
-                        ? 'border-slate-900 scale-110'
-                        : 'border-white ring-1 ring-slate-300 hover:scale-105'
-                    }`}
-                    style={{ backgroundColor: sw.value }}
-                  />
-                ))}
+              <div className="mt-2 grid gap-1.5">
+                {ACCENT_GROUPS.map((grp) => {
+                  const active =
+                    resolveAccentGroup(layout.accentColor).id === grp.id;
+                  return (
+                    <button
+                      key={grp.id}
+                      type="button"
+                      title={grp.description}
+                      aria-label={`Accent ${grp.label}`}
+                      onClick={() =>
+                        onChangeLayout({ ...layout, accentColor: grp.value })
+                      }
+                      className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-left transition-colors ${
+                        active
+                          ? 'border-slate-900 bg-slate-900/[0.03] ring-1 ring-slate-900/15'
+                          : 'border-slate-200 bg-white hover:border-slate-300'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <p className="text-[11.5px] font-semibold text-slate-900 leading-tight">
+                          {grp.label}
+                        </p>
+                        <p className="mt-0.5 truncate text-[10px] text-slate-500">
+                          {grp.description}
+                        </p>
+                      </div>
+                      <span className="flex shrink-0 items-center gap-1">
+                        <span
+                          className="h-4 w-4 rounded-full border border-slate-300"
+                          style={{ backgroundColor: grp.value }}
+                        />
+                        <span
+                          className="h-4 w-4 rounded-full border border-slate-300"
+                          style={{ backgroundColor: grp.secondary }}
+                        />
+                        <span
+                          className="h-4 w-4 rounded-full border border-slate-300"
+                          style={{ backgroundColor: grp.tintBg }}
+                        />
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 

@@ -327,7 +327,7 @@ export const TEMPLATE_DEFINITIONS: TemplateDefinition[] = [
     subtitle: 'ATS-friendly single column with editorial serif typography',
     twoColumn: false,
     supportsPhotoAndCharts: false,
-    defaultAccent: '#1e293b',
+    defaultAccent: '#111827',
     defaultMainOrder: [
       'summary',
       'experience',
@@ -345,7 +345,7 @@ export const TEMPLATE_DEFINITIONS: TemplateDefinition[] = [
     subtitle: 'Two-column layout with tinted sidebar for skills and details',
     twoColumn: true,
     supportsPhotoAndCharts: false,
-    defaultAccent: '#1d4ed8',
+    defaultAccent: '#1e3a8a',
     defaultMainOrder: ['summary', 'experience', 'projects'],
     defaultSidebarOrder: ['skills', 'education', 'certifications'],
   },
@@ -374,7 +374,7 @@ export const TEMPLATE_DEFINITIONS: TemplateDefinition[] = [
     subtitle: 'Skills-first layout with crisp monospace metadata and stack lines',
     twoColumn: false,
     supportsPhotoAndCharts: false,
-    defaultAccent: '#0f766e',
+    defaultAccent: '#0f4c5c',
     defaultMainOrder: [
       'summary',
       'skills',
@@ -392,7 +392,7 @@ export const TEMPLATE_DEFINITIONS: TemplateDefinition[] = [
     subtitle: 'Clean Swiss spacing with restrained hairline hierarchy',
     twoColumn: false,
     supportsPhotoAndCharts: false,
-    defaultAccent: '#334155',
+    defaultAccent: '#111827',
     defaultMainOrder: [
       'summary',
       'experience',
@@ -425,10 +425,10 @@ export const TEMPLATE_DEFINITIONS: TemplateDefinition[] = [
     id: 'executive-boardroom',
     category: 'executive-visual',
     name: 'Executive Boardroom',
-    subtitle: 'Navy customer-interview dossier with photo, career timeline & charts',
+    subtitle: 'White masthead dossier with photo, metrics strip, career timeline & charts',
     twoColumn: false,
     supportsPhotoAndCharts: true,
-    defaultAccent: '#0f172a',
+    defaultAccent: '#111827',
     defaultMainOrder: [
       'summary',
       'experience',
@@ -443,7 +443,7 @@ export const TEMPLATE_DEFINITIONS: TemplateDefinition[] = [
     id: 'executive-hybrid',
     category: 'executive-visual',
     name: 'Executive Hybrid',
-    subtitle: 'Boardroom banner with photo, left experience timeline & right skills pie chart',
+    subtitle: 'White masthead with photo, left experience timeline & right skills chart',
     twoColumn: false,
     supportsPhotoAndCharts: true,
     defaultAccent: '#0f4c5c',
@@ -714,11 +714,78 @@ export interface PublishedResumeRecord {
   publishedAt: number;
 }
 
-export const ACCENT_SWATCHES = [
-  { label: 'Slate', value: '#1e293b' },
-  { label: 'Cobalt', value: '#1d4ed8' },
-  { label: 'Teal', value: '#0f766e' },
-  { label: 'Deep Petrol', value: '#0f4c5c' },
-  { label: 'Burgundy', value: '#7f1d1d' },
-  { label: 'Charcoal', value: '#334155' },
+export interface AccentGroup {
+  id: 'bw' | 'teal' | 'indigo';
+  label: string;
+  description: string;
+  value: string;
+  secondary: string;
+  tintBg: string;
+  softBorder: string;
+  isMonochrome: boolean;
+  chartPalette: string[];
+}
+
+export const ACCENT_GROUPS: AccentGroup[] = [
+  {
+    id: 'bw',
+    label: 'Classic B&W',
+    description: 'Plain black & white executive style (photo stays in natural color)',
+    value: '#111827',
+    secondary: '#374151',
+    tintBg: '#f3f4f6',
+    softBorder: '#d1d5db',
+    isMonochrome: true,
+    chartPalette: ['#111827', '#374151', '#6b7280', '#9ca3af', '#4b5563', '#d1d5db'],
+  },
+  {
+    id: 'teal',
+    label: 'Teal & Amber',
+    description: 'Ocean teal sections with warm amber & slate colorful accents',
+    value: '#0f4c5c',
+    secondary: '#d97706',
+    tintBg: '#f0fdfa',
+    softBorder: '#99f6e4',
+    isMonochrome: false,
+    chartPalette: ['#0f4c5c', '#0d9488', '#d97706', '#2563eb', '#475569', '#14b8a6'],
+  },
+  {
+    id: 'indigo',
+    label: 'Indigo & Burgundy',
+    description: 'Royal indigo sections with rich burgundy & teal colorful accents',
+    value: '#1e3a8a',
+    secondary: '#9f1239',
+    tintBg: '#eff6ff',
+    softBorder: '#bfdbfe',
+    isMonochrome: false,
+    chartPalette: ['#1e3a8a', '#9f1239', '#0f766e', '#b45309', '#4f46e5', '#64748b'],
+  },
 ];
+
+export const ACCENT_SWATCHES = ACCENT_GROUPS.map((g) => ({
+  label: g.label,
+  value: g.value,
+}));
+
+export function resolveAccentGroup(hex?: string | null): AccentGroup {
+  const norm = (hex || '').trim().toLowerCase();
+  if (
+    norm === '#111827' ||
+    norm === '#0f172a' ||
+    norm === '#1e293b' ||
+    norm === '#334155' ||
+    norm === '#000000' ||
+    norm === '#1f2937'
+  ) {
+    return ACCENT_GROUPS[0];
+  }
+  if (
+    norm === '#1e3a8a' ||
+    norm === '#1d4ed8' ||
+    norm === '#7f1d1d' ||
+    norm === '#9f1239'
+  ) {
+    return ACCENT_GROUPS[2];
+  }
+  return ACCENT_GROUPS[1];
+}

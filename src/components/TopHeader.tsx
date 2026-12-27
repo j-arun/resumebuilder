@@ -21,7 +21,7 @@ export function TopHeader({
           onClick={onResetHome}
           className="text-base font-semibold tracking-tight text-slate-900 whitespace-nowrap shrink-0 hover:text-slate-700 transition-colors"
         >
-          Local Resume Studio
+          Resume Studio
         </button>
 
         <div className="flex items-center gap-2 shrink-0">

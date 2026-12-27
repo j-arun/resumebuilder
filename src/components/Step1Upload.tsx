@@ -2,7 +2,9 @@ import { useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
+  Download,
   FileEdit,
+  FileJson,
   FilePlus2,
   FileText,
   FolderArchive,
@@ -38,6 +40,8 @@ interface Step1UploadProps {
   onFreshUpload: (payload: UploadedPayload) => void;
   onLoadCached: (record: CachedResumeRecord) => void;
   onLoadPublished?: (record: PublishedResumeRecord, targetStep: 4 | 5 | 6) => void;
+  onImportLoadedJson?: (file: File) => Promise<void>;
+  onExportLoadedJson?: (source: CachedResumeRecord | PublishedResumeRecord) => void;
   onOpenFolder?: () => void;
 }
 
@@ -48,9 +52,12 @@ export function Step1Upload({
   onFreshUpload,
   onLoadCached,
   onLoadPublished,
+  onImportLoadedJson,
+  onExportLoadedJson,
   onOpenFolder,
 }: Step1UploadProps) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const jsonInputRef = useRef<HTMLInputElement>(null);
   const uploadBoxRef = useRef<HTMLDivElement>(null);
   const [mode, setMode] = useState<'upload' | 'sample'>('upload');
   const [dragActive, setDragActive] = useState(false);
@@ -162,7 +169,9 @@ export function Step1Upload({
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                   <FolderArchive className="h-3.5 w-3.5 text-slate-700" />
-                  <span>{latestPublished ? 'Published Resume' : 'Current Draft'}</span>
+                  <span>
+                    {latestPublished ? 'Loaded Resume (Published)' : 'Loaded Resume (Saved)'}
+                  </span>
                 </span>
                 {latestPublished && (
                   <span className="inline-flex items-center rounded bg-slate-900 px-1.5 py-0.5 text-[10px] font-semibold text-white tabular-nums">
@@ -181,8 +190,15 @@ export function Step1Upload({
                       ?.name ?? latestPublished.templateId}
                     {latestPublished.headline ? ` · ${latestPublished.headline}` : ''}
                   </p>
-                  <p className="mt-1 text-[11px] text-slate-400 tabular-nums">
-                    Saved {new Date(latestPublished.publishedAt).toLocaleString()}
+                  <p className="mt-1 text-[11px] text-slate-500 tabular-nums">
+                    {latestPublished.resumeData.experience.items.length} roles ·{' '}
+                    {latestPublished.resumeData.projects.items.length} key projects
+                    {(latestPublished.resumeData.roleGroups?.length ?? 0) > 0
+                      ? ` · ${latestPublished.resumeData.roleGroups!.length} role groups`
+                      : ''}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-slate-400 tabular-nums">
+                    Saved in memory {new Date(latestPublished.publishedAt).toLocaleString()} — no LLM re-run needed
                   </p>
                 </div>
               ) : latestDraft ? (
@@ -195,8 +211,15 @@ export function Step1Upload({
                       ?.name ?? latestDraft.selectedTemplate}{' '}
                     · Step {latestDraft.currentStep}
                   </p>
-                  <p className="mt-1 text-[11px] text-slate-400 tabular-nums">
-                    Last edited {new Date(latestDraft.updatedAt).toLocaleString()}
+                  <p className="mt-1 text-[11px] text-slate-500 tabular-nums">
+                    {latestDraft.resumeData.experience.items.length} roles ·{' '}
+                    {latestDraft.resumeData.projects.items.length} key projects
+                    {(latestDraft.resumeData.roleGroups?.length ?? 0) > 0
+                      ? ` · ${latestDraft.resumeData.roleGroups!.length} role groups`
+                      : ''}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-slate-400 tabular-nums">
+                    Saved in memory {new Date(latestDraft.updatedAt).toLocaleString()} — no LLM re-run needed
                   </p>
                 </div>
               ) : null}
@@ -232,6 +255,17 @@ export function Step1Upload({
                   <span>Continue Editing</span>
                 </button>
               ) : null}
+              {onExportLoadedJson && (latestPublished || latestDraft) && (
+                <button
+                  type="button"
+                  onClick={() => onExportLoadedJson((latestPublished || latestDraft)!)}
+                  title="Save loaded resume JSON backup"
+                  className="inline-flex items-center justify-center gap-1 rounded-md border border-slate-200 bg-white/80 px-2.5 py-2 text-xs font-medium text-slate-700 hover:bg-white"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>Save JSON</span>
+                </button>
+              )}
               {onOpenFolder && (
                 <button
                   type="button"
@@ -451,6 +485,45 @@ export function Step1Upload({
                 </div>
               </div>
             </div>
+          </div>
+        )}
+        {onImportLoadedJson && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/70 pt-3.5">
+            <input
+              ref={jsonInputRef}
+              type="file"
+              accept="application/json,.json"
+              className="hidden"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (!file) return;
+                setError(null);
+                setLoading(true);
+                try {
+                  await onImportLoadedJson(file);
+                } catch (err) {
+                  setError(
+                    err instanceof Error
+                      ? err.message
+                      : 'Could not load that resume JSON file.'
+                  );
+                } finally {
+                  setLoading(false);
+                }
+              }}
+            />
+            <p className="text-[11px] text-slate-500">
+              Already processed with your LLM? Load your saved resume JSON directly into memory without re-running.
+            </p>
+            <button
+              type="button"
+              onClick={() => jsonInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-50 shrink-0"
+            >
+              <FileJson className="h-3.5 w-3.5 text-slate-600" />
+              <span>Load Saved Resume JSON</span>
+            </button>
           </div>
         )}
       </div>

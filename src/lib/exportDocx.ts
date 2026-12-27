@@ -564,7 +564,6 @@ export async function exportResumeToDocx(
     templateId === 'executive-hybrid'
   ) {
     const isHybrid = templateId === 'executive-hybrid';
-    const isBoardroom = templateId === 'executive-boardroom' || isHybrid;
     const hybridCfg =
       layout.hybridConfig ?? getDefaultHybridConfigForTemplate(templateId);
     const execStyles =
@@ -599,7 +598,7 @@ export async function exportResumeToDocx(
             bold: true,
             font,
             size: 38,
-            color: isBoardroom ? 'FFFFFF' : '0F172A',
+            color: '0F172A',
           }),
         ],
       }),
@@ -613,7 +612,7 @@ export async function exportResumeToDocx(
                   text: resume.contact.headline,
                   font,
                   size: 21,
-                  color: isBoardroom ? 'E2E8F0' : accent,
+                  color: accent,
                 }),
               ],
             }),
@@ -627,7 +626,7 @@ export async function exportResumeToDocx(
                   text: contactItems.join('  ·  '),
                   font,
                   size: 17,
-                  color: isBoardroom ? 'CBD5E1' : '475569',
+                  color: '475569',
                 }),
               ],
             }),
@@ -655,7 +654,8 @@ export async function exportResumeToDocx(
         width: { size: 100, type: WidthType.PERCENTAGE },
         borders: {
           ...noBorders,
-          bottom: { color: accent, size: 12, style: BorderStyle.SINGLE },
+          top: { color: accent, size: 24, style: BorderStyle.SINGLE },
+          bottom: { color: 'E2E8F0', size: 6, style: BorderStyle.SINGLE },
           insideHorizontal: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
           insideVertical: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
         },
@@ -664,10 +664,7 @@ export async function exportResumeToDocx(
             children: [
               new TableCell({
                 width: { size: photoBytes ? 78 : 100, type: WidthType.PERCENTAGE },
-                shading: isBoardroom
-                  ? { type: ShadingType.CLEAR, color: 'auto', fill: accent }
-                  : undefined,
-                margins: { top: 200, bottom: 200, left: 200, right: 160 },
+                margins: { top: 200, bottom: 200, left: 160, right: 160 },
                 borders: noBorders,
                 children: headerLeft,
               }),
@@ -675,10 +672,7 @@ export async function exportResumeToDocx(
                 ? [
                     new TableCell({
                       width: { size: 22, type: WidthType.PERCENTAGE },
-                      shading: isBoardroom
-                        ? { type: ShadingType.CLEAR, color: 'auto', fill: accent }
-                        : undefined,
-                      margins: { top: 0, bottom: 0, left: 0, right: 0 },
+                      margins: { top: 120, bottom: 120, left: 0, right: 120 },
                       borders: noBorders,
                       children: headerRight,
                     }),
