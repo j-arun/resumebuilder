@@ -740,44 +740,102 @@ export function exportResumeToPdf(
     // PROJECTS
     if (key === 'projects') {
       const isCaseStudy = execStyles?.projectsStyle === 'case-study';
+      const projList = resume.projects.items;
 
-      for (const proj of resume.projects.items) {
+      for (let pIdx = 0; pIdx < projList.length; pIdx++) {
+        const proj = projList[pIdx];
+        const projNumLabel = `PROJECT ${String(pIdx + 1).padStart(2, '0')}`;
+        const projFont = templateId === 'technical' ? 'courier' : baseFont;
+
         if (isCaseStudy) {
           const innerPad = 10;
-          const leftColW = (width - innerPad * 2 - 14) * 0.6;
-          const rightColX = x + innerPad + leftColW + 14;
-          const rightColW = width - innerPad * 2 - leftColW - 14;
+          const bulletIndent = 9;
+          const hasOutcomes = proj.outcomes.length > 0;
+          const colGap = 14;
+          const leftColW = hasOutcomes
+            ? (width - innerPad * 2 - colGap) * 0.6
+            : width - innerPad * 2;
+          const rightColX = x + innerPad + leftColW + colGap;
+          const rightColW = width - innerPad * 2 - leftColW - colGap;
 
+          // Measure wrapped role (capped width) & title (all lines!)
+          const maxRoleW = proj.role ? Math.min((width - innerPad * 2) * 0.36, 150) : 0;
+          let roleLines: string[] = [];
+          let roleReserveW = 0;
+          if (proj.role) {
+            doc.setFont(projFont, 'normal');
+            doc.setFontSize(8.0 * fontScale);
+            roleLines = doc.splitTextToSize(proj.role, maxRoleW) as string[];
+            const widestRole = roleLines.reduce(
+              (m, l) => Math.max(m, doc.getTextWidth(l)),
+              0
+            );
+            roleReserveW = Math.min(maxRoleW, widestRole) + 12;
+          }
+
+          const titleMaxW = Math.max(80, width - innerPad * 2 - roleReserveW);
+          const eyebrowText = [
+            projNumLabel,
+            proj.domain ? `·  ${proj.domain.toUpperCase()}` : null,
+          ]
+            .filter(Boolean)
+            .join('  ');
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(7.0 * fontScale);
+          const eyebrowLines = doc.splitTextToSize(eyebrowText, titleMaxW) as string[];
+
+          doc.setFont(baseFont, 'bold');
+          doc.setFontSize(9.4 * fontScale);
+          const titleLines = doc.splitTextToSize(
+            proj.name || `Project ${pIdx + 1}`,
+            titleMaxW
+          ) as string[];
+
+          const eyebrowLH = 9.5;
+          const titleLH = 12.0;
+          const roleLH = 10.5;
+          const leftHdrH = eyebrowLines.length * eyebrowLH + titleLines.length * titleLH;
+          const rightHdrH = roleLines.length * roleLH;
+          const headerH = Math.max(leftHdrH, rightHdrH) + 14;
+
+          doc.setFont(projFont, 'bold');
+          doc.setFontSize(8.0 * fontScale);
           const stackLines =
             proj.techStack.length > 0
               ? (doc.splitTextToSize(
-                  proj.techStack.join(' · '),
+                  `Stack: ${proj.techStack.join(' · ')}`,
                   leftColW
                 ) as string[])
               : [];
-          const respLines = proj.responsibilities.flatMap((r) => {
-            doc.setFont('helvetica', 'normal');
-            doc.setFontSize(8.4 * fontScale);
-            return doc.splitTextToSize(`• ${r}`, leftColW) as string[];
-          });
-          const outLines = proj.outcomes.flatMap((o) => {
-            doc.setFont('helvetica', 'normal');
-            doc.setFontSize(8.2 * fontScale);
-            return doc.splitTextToSize(`• ${o}`, rightColW - 12) as string[];
-          });
+
+          doc.setFont(baseFont, 'normal');
+          doc.setFontSize(8.4 * fontScale);
+          const respItems = proj.responsibilities.map(
+            (r) => doc.splitTextToSize(r, Math.max(40, leftColW - bulletIndent)) as string[]
+          );
+          const respLineCount = respItems.reduce((acc, ls) => acc + ls.length, 0);
+
+          doc.setFont(baseFont, 'normal');
+          doc.setFontSize(8.1 * fontScale);
+          const outItems = proj.outcomes.map(
+            (o) => doc.splitTextToSize(o, Math.max(40, rightColW - 14 - bulletIndent)) as string[]
+          );
+          const outLineCount = outItems.reduce((acc, ls) => acc + ls.length, 0);
 
           const leftH =
             (stackLines.length > 0 ? stackLines.length * 10.5 + 4 : 0) +
-            respLines.length * 11.2;
-          const rightH =
-            proj.outcomes.length > 0 ? 18 + outLines.length * 11 : 0;
-          const bodyH = Math.max(leftH, rightH, 24) + innerPad * 2;
-          const headerH = 22;
+            respLineCount * 11.2 +
+            Math.max(0, respItems.length - 1) * 1.5;
+          const rightH = hasOutcomes
+            ? 20 + outLineCount * 11.0 + Math.max(0, outItems.length - 1) * 1.5
+            : 0;
+          const bodyH = Math.max(leftH, rightH, 18) + innerPad * 2;
           const totalH = headerH + bodyH;
 
-          y = ensureSpace(y, Math.min(totalH + 8, 120));
+          y = ensureSpace(y, Math.min(totalH + 10, pageHeight - 96));
           const cardTop = y - 6;
 
+          // Card surface & left accent stripe
           doc.setFillColor(255, 255, 255);
           doc.setDrawColor(226, 232, 240);
           doc.setLineWidth(0.7);
@@ -788,27 +846,43 @@ export function exportResumeToPdf(
           doc.setDrawColor(226, 232, 240);
           doc.line(x, cardTop + headerH, x + width, cardTop + headerH);
 
-          const titleLabel = [proj.name || 'Project', proj.domain ? `· ${proj.domain}` : null]
-            .filter(Boolean)
-            .join(' ');
-          doc.setFont('helvetica', 'bold');
-          doc.setFontSize(9.2 * fontScale);
-          doc.setTextColor(15, 23, 42);
-          doc.text(titleLabel, x + innerPad, cardTop + 14.5);
+          doc.setFillColor(ar, ag, ab);
+          doc.rect(x, cardTop + 1, 2.8, totalH - 2, 'F');
 
-          if (proj.role) {
-            doc.setFont('helvetica', 'normal');
-            doc.setFontSize(8.2 * fontScale);
-            doc.setTextColor(100, 116, 139);
-            doc.text(proj.role, x + width - innerPad, cardTop + 14.5, {
-              align: 'right',
-            });
+          // Eyebrow & wrapped project heading
+          let hy = cardTop + 11.5;
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(7.0 * fontScale);
+          doc.setTextColor(ar, ag, ab);
+          for (const el of eyebrowLines) {
+            doc.text(el, x + innerPad, hy);
+            hy += eyebrowLH;
           }
 
-          let ly = cardTop + headerH + innerPad + 4;
+          doc.setFont(baseFont, 'bold');
+          doc.setFontSize(9.4 * fontScale);
+          doc.setTextColor(15, 23, 42);
+          for (const tl of titleLines) {
+            doc.text(tl, x + innerPad, hy);
+            hy += titleLH;
+          }
+
+          // Wrapped role (right-aligned)
+          if (roleLines.length > 0) {
+            let ry = cardTop + 12;
+            doc.setFont(projFont, 'normal');
+            doc.setFontSize(8.0 * fontScale);
+            doc.setTextColor(100, 116, 139);
+            for (const rl of roleLines) {
+              doc.text(rl, x + width - innerPad, ry, { align: 'right' });
+              ry += roleLH;
+            }
+          }
+
+          let ly = cardTop + headerH + innerPad + 2;
           if (stackLines.length > 0) {
-            doc.setFont('helvetica', 'bold');
-            doc.setFontSize(8 * fontScale);
+            doc.setFont(projFont, 'bold');
+            doc.setFontSize(8.0 * fontScale);
             doc.setTextColor(ar, ag, ab);
             for (const sl of stackLines) {
               doc.text(sl, x + innerPad, ly);
@@ -817,33 +891,47 @@ export function exportResumeToPdf(
             ly += 3;
           }
 
-          doc.setFont('helvetica', 'normal');
-          doc.setFontSize(8.4 * fontScale);
-          doc.setTextColor(51, 65, 85);
-          for (const rl of respLines) {
-            doc.text(rl, x + innerPad, ly);
-            ly += 11.2;
+          // Responsibilities with hanging-indent bullets
+          for (const itemLines of respItems) {
+            doc.setFont(baseFont, 'normal');
+            doc.setFontSize(8.4 * fontScale);
+            doc.setTextColor(ar, ag, ab);
+            doc.text('•', x + innerPad + 1, ly);
+            doc.setTextColor(51, 65, 85);
+            for (const rl of itemLines) {
+              doc.text(rl, x + innerPad + bulletIndent, ly);
+              ly += 11.2;
+            }
+            ly += 1.5;
           }
 
-          if (proj.outcomes.length > 0) {
+          // Outcomes callout box with hanging-indent bullets
+          if (hasOutcomes) {
             const boxY = cardTop + headerH + innerPad - 2;
             const boxH = Math.max(24, rightH);
             doc.setFillColor(248, 250, 252);
             doc.setDrawColor(226, 232, 240);
             doc.roundedRect(rightColX, boxY, rightColW, boxH, 2.5, 2.5, 'FD');
+            doc.setFillColor(ar, ag, ab);
+            doc.rect(rightColX, boxY + 1, 2, boxH - 2, 'F');
 
             doc.setFont('helvetica', 'bold');
-            doc.setFontSize(7.2 * fontScale);
+            doc.setFontSize(7.1 * fontScale);
             doc.setTextColor(ar, ag, ab);
             doc.text('KEY OUTCOMES', rightColX + 7, boxY + 11);
 
-            let oy = boxY + 22;
-            doc.setFont('helvetica', 'normal');
-            doc.setFontSize(8.1 * fontScale);
-            doc.setTextColor(30, 41, 59);
-            for (const ol of outLines) {
-              doc.text(ol, rightColX + 7, oy);
-              oy += 11;
+            let oy = boxY + 21.5;
+            for (const itemLines of outItems) {
+              doc.setFont(baseFont, 'normal');
+              doc.setFontSize(8.1 * fontScale);
+              doc.setTextColor(ar, ag, ab);
+              doc.text('•', rightColX + 7, oy);
+              doc.setTextColor(30, 41, 59);
+              for (const ol of itemLines) {
+                doc.text(ol, rightColX + 7 + bulletIndent, oy);
+                oy += 11.0;
+              }
+              oy += 1.5;
             }
           }
 
@@ -851,66 +939,188 @@ export function exportResumeToPdf(
           continue;
         }
 
-        // Classic / Grid fallback
-        y = ensureSpace(y, lineGap * 2.4);
-        const titleParts = [proj.name || 'Project'];
-        if (proj.domain) titleParts.push(`(${proj.domain})`);
+        // Distinct project card depiction for Classic / Modern / Executive / Technical / Grid
+        const padX = 10;
+        const padY = 8;
+        const bulletIndent = 9.5;
+        const innerW = width - padX * 2;
+
+        // Reserve capped width for role & wrap it safely
+        const maxRoleW = proj.role ? Math.min(innerW * 0.36, 145) : 0;
+        let roleLines: string[] = [];
+        let roleReserveW = 0;
+        if (proj.role) {
+          doc.setFont(projFont, 'normal');
+          doc.setFontSize(8.0 * fontScale);
+          roleLines = doc.splitTextToSize(proj.role, maxRoleW) as string[];
+          const widestRole = roleLines.reduce(
+            (m, l) => Math.max(m, doc.getTextWidth(l)),
+            0
+          );
+          roleReserveW = Math.min(maxRoleW, widestRole) + 12;
+        }
+
+        const titleMaxW = Math.max(80, innerW - roleReserveW);
+        const eyebrowText = [
+          projNumLabel,
+          proj.domain ? `·  ${proj.domain.toUpperCase()}` : null,
+        ]
+          .filter(Boolean)
+          .join('  ');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(6.9 * fontScale);
+        const eyebrowLines = doc.splitTextToSize(eyebrowText, titleMaxW) as string[];
+
+        doc.setFont(baseFont, 'bold');
+        doc.setFontSize(9.6 * fontScale);
+        const projTitleLines = doc.splitTextToSize(
+          proj.name || `Project ${pIdx + 1}`,
+          titleMaxW
+        ) as string[];
+
+        doc.setFont(projFont, 'normal');
+        doc.setFontSize((templateId === 'technical' ? 8.0 : 8.3) * fontScale);
+        const stackLines =
+          proj.techStack.length > 0
+            ? (doc.splitTextToSize(
+                `Stack: ${proj.techStack.join(' · ')}`,
+                innerW
+              ) as string[])
+            : [];
+
+        const bodyLH = Math.max(10.8, lineGap * 0.9);
+        doc.setFont(baseFont, 'normal');
+        doc.setFontSize(8.7 * fontScale);
+        const respItems = proj.responsibilities.map(
+          (r) => doc.splitTextToSize(r, Math.max(40, innerW - bulletIndent)) as string[]
+        );
+        const respLineCount = respItems.reduce((acc, ls) => acc + ls.length, 0);
+
+        doc.setFont(baseFont, 'normal');
+        doc.setFontSize(8.5 * fontScale);
+        const outItems = proj.outcomes.map(
+          (o) => doc.splitTextToSize(o, Math.max(40, innerW - 14 - bulletIndent)) as string[]
+        );
+        const outLineCount = outItems.reduce((acc, ls) => acc + ls.length, 0);
+
+        const eyebrowLH = 9.2;
+        const titleLH = 12.2;
+        const roleLH = 10.5;
+        const hdrBlockH = Math.max(
+          eyebrowLines.length * eyebrowLH + projTitleLines.length * titleLH,
+          roleLines.length * roleLH
+        );
+        const stackBlockH = stackLines.length > 0 ? stackLines.length * 10.4 + 3 : 0;
+        const respBlockH =
+          respLineCount > 0 ? respLineCount * bodyLH + Math.max(0, respItems.length - 1) * 1.5 + 3 : 0;
+        const outBoxH =
+          outLineCount > 0 ? 15 + outLineCount * bodyLH + Math.max(0, outItems.length - 1) * 1.2 : 0;
+        const cardH =
+          padY +
+          hdrBlockH +
+          (stackBlockH > 0 ? 2 + stackBlockH : 0) +
+          (respBlockH > 0 ? 3 + respBlockH : 0) +
+          (outBoxH > 0 ? 4 + outBoxH : 0) +
+          padY;
+
+        y = ensureSpace(y, Math.min(cardH + 8, pageHeight - 96));
+        const cardTop = y - 6;
+
+        // Card background, border, and left accent bar
+        doc.setFillColor(248, 250, 252);
+        doc.setDrawColor(226, 232, 240);
+        doc.setLineWidth(0.65);
+        doc.roundedRect(x, cardTop, width, cardH, 2.5, 2.5, 'FD');
+
+        doc.setFillColor(ar, ag, ab);
+        doc.rect(x, cardTop + 0.5, 2.6, cardH - 1, 'F');
+
+        // Eyebrow & ALL wrapped lines of project heading
+        let cy = cardTop + padY + 6;
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(6.9 * fontScale);
+        doc.setTextColor(ar, ag, ab);
+        for (const el of eyebrowLines) {
+          doc.text(el, x + padX, cy);
+          cy += eyebrowLH;
+        }
+
         doc.setFont(baseFont, 'bold');
         doc.setFontSize(9.6 * fontScale);
         doc.setTextColor(15, 23, 42);
-        const roleW = proj.role ? doc.getTextWidth(proj.role) + 12 : 0;
-        const projTitleLines = doc.splitTextToSize(
-          titleParts.join(' '),
-          Math.max(80, width - roleW)
-        ) as string[];
-        doc.text(projTitleLines[0], x, y);
-        if (proj.role) {
-          doc.setFont(templateId === 'technical' ? 'courier' : baseFont, 'normal');
-          doc.setFontSize(8.4 * fontScale);
+        for (const tl of projTitleLines) {
+          doc.text(tl, x + padX, cy);
+          cy += titleLH;
+        }
+
+        if (roleLines.length > 0) {
+          let ry = cardTop + padY + 6.5;
+          doc.setFont(projFont, 'normal');
+          doc.setFontSize(8.0 * fontScale);
           doc.setTextColor(100, 116, 139);
-          doc.text(proj.role, x + width, y, { align: 'right' });
-        }
-        y += lineGap * 0.9;
-
-        if (proj.techStack.length > 0) {
-          y = drawWrapped(
-            `Stack: ${proj.techStack.join(' · ')}`,
-            x,
-            y,
-            width,
-            (templateId === 'technical' ? 8.1 : 8.5) * fontScale,
-            [ar, ag, ab],
-            templateId === 'technical' ? 'courier' : baseFont,
-            'normal',
-            lineGap * 0.86,
-            ensureSpace
-          );
+          for (const rl of roleLines) {
+            doc.text(rl, x + width - padX, ry, { align: 'right' });
+            ry += roleLH;
+          }
         }
 
-        const lines = [
-          ...proj.responsibilities,
-          ...proj.outcomes.map((o) => `Outcome: ${o}`),
-        ];
-        for (const bullet of lines) {
-          y = ensureSpace(y, lineGap);
-          doc.setFont(baseFont, 'normal');
-          doc.setFontSize(8.9 * fontScale);
+        cy = cardTop + padY + hdrBlockH + 4;
+
+        if (stackLines.length > 0) {
+          doc.setFont(projFont, 'normal');
+          doc.setFontSize((templateId === 'technical' ? 8.0 : 8.3) * fontScale);
           doc.setTextColor(ar, ag, ab);
-          doc.text('•', x + 2, y);
-          y = drawWrapped(
-            bullet,
-            x + 11,
-            y,
-            width - 11,
-            8.9 * fontScale,
-            [51, 65, 85],
-            baseFont,
-            'normal',
-            lineGap * 0.92,
-            ensureSpace
-          );
+          for (const sl of stackLines) {
+            doc.text(sl, x + padX, cy);
+            cy += 10.4;
+          }
+          cy += 3;
         }
-        y += 8;
+
+        if (respItems.length > 0) {
+          cy += 2;
+          for (const itemLines of respItems) {
+            doc.setFont(baseFont, 'normal');
+            doc.setFontSize(8.7 * fontScale);
+            doc.setTextColor(ar, ag, ab);
+            doc.text('•', x + padX + 1, cy);
+            doc.setTextColor(51, 65, 85);
+            for (const line of itemLines) {
+              doc.text(line, x + padX + bulletIndent, cy);
+              cy += bodyLH;
+            }
+            cy += 1.5;
+          }
+        }
+
+        if (outItems.length > 0) {
+          const boxTop = cy - 4;
+          doc.setFillColor(255, 255, 255);
+          doc.rect(x + padX, boxTop, innerW, outBoxH, 'F');
+          doc.setFillColor(ar, ag, ab);
+          doc.rect(x + padX, boxTop, 1.8, outBoxH, 'F');
+
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(6.9 * fontScale);
+          doc.setTextColor(ar, ag, ab);
+          doc.text('KEY OUTCOMES', x + padX + 7, boxTop + 9.5);
+
+          let oy = boxTop + 19.5;
+          for (const itemLines of outItems) {
+            doc.setFont(baseFont, 'normal');
+            doc.setFontSize(8.5 * fontScale);
+            doc.setTextColor(ar, ag, ab);
+            doc.text('•', x + padX + 7, oy);
+            doc.setTextColor(15, 23, 42);
+            for (const line of itemLines) {
+              doc.text(line, x + padX + 7 + bulletIndent, oy);
+              oy += bodyLH;
+            }
+            oy += 1.2;
+          }
+        }
+
+        y = cardTop + cardH + 10;
       }
       return y + sectionGap * 0.4;
     }
@@ -1941,34 +2151,99 @@ export function exportResumeToPdf(
 
     for (let idx = 0; idx < projects.length; idx++) {
       const proj = projects[idx];
-      const pad = 11;
+      const pad = 12;
+      const bulletIndent = 9.5;
       const innerW = pContentW - pad * 2;
+      const projNumLabel = `PROJECT ${String(idx + 1).padStart(2, '0')}`;
+
+      // Measure optional domain badge (capped width + wrapped if long)
+      let domainLines: string[] = [];
+      let badgeW = 0;
+      let badgeH = 0;
+      let badgeReserveW = 0;
+      if (proj.domain) {
+        const maxBadgeTextW = Math.min(innerW * 0.36 - 12, 160);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(6.9);
+        domainLines = doc.splitTextToSize(
+          proj.domain.toUpperCase(),
+          Math.max(40, maxBadgeTextW)
+        ) as string[];
+        const widestDom = domainLines.reduce(
+          (m, l) => Math.max(m, doc.getTextWidth(l)),
+          0
+        );
+        badgeW = widestDom + 12;
+        badgeH = domainLines.length * 8.5 + 6;
+        badgeReserveW = badgeW + 12;
+      }
+
+      // Wrap project heading & role across 2-3+ lines cleanly inside remaining width
+      const titleMaxW = Math.max(100, innerW - badgeReserveW);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(10.2);
+      const nameLines = doc.splitTextToSize(
+        proj.name || `Project ${idx + 1}`,
+        titleMaxW
+      ) as string[];
 
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(8.8);
+      doc.setFontSize(8.2);
+      const roleLines = proj.role
+        ? (doc.splitTextToSize(proj.role, titleMaxW) as string[])
+        : [];
+
+      const eyebrowLH = 9.5;
+      const nameLH = 13.0;
+      const roleLH = 10.8;
+      const leftHdrH =
+        eyebrowLH +
+        nameLines.length * nameLH +
+        (roleLines.length > 0 ? 1 + roleLines.length * roleLH : 0);
+      const headerH = Math.max(leftHdrH, badgeH) + 15;
+
+      // Wrap responsibilities & outcomes with TRUE hanging-indent bullet width
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.6);
       const respLinesList = proj.responsibilities.map(
-        (r) => doc.splitTextToSize(`•  ${r}`, innerW) as string[]
+        (r) => doc.splitTextToSize(r, Math.max(60, innerW - bulletIndent)) as string[]
       );
       const respLinesCount = respLinesList.reduce((acc, ls) => acc + ls.length, 0);
 
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.5);
       const outLinesList = proj.outcomes.map(
-        (o) => doc.splitTextToSize(o, innerW - 12) as string[]
+        (o) => doc.splitTextToSize(o, Math.max(60, innerW - 14 - bulletIndent)) as string[]
       );
       const outLinesCount = outLinesList.reduce((acc, ls) => acc + ls.length, 0);
 
       const techStr = proj.techStack.length
         ? `Technologies:  ${proj.techStack.join('  ·  ')}`
         : '';
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8);
       const techLines = techStr
         ? (doc.splitTextToSize(techStr, innerW) as string[])
         : [];
 
-      const headerH = proj.role ? 33 : 24;
+      const respLH = 11.6;
+      const outLH = 11.5;
+      const respSectionH =
+        respLinesCount > 0
+          ? 12 + respLinesCount * respLH + Math.max(0, respLinesList.length - 1) * 2
+          : 0;
+      const outBoxH =
+        outLinesCount > 0
+          ? 16 + outLinesCount * outLH + Math.max(0, outLinesList.length - 1) * 2
+          : 0;
+      const techSectionH = techLines.length > 0 ? techLines.length * 10.6 : 0;
+
       const bodyH =
-        (respLinesCount > 0 ? 15 + respLinesCount * 11.5 : 0) +
-        (outLinesCount > 0 ? 20 + outLinesCount * 11.5 : 0) +
-        (techLines.length > 0 ? 9 + techLines.length * 10.5 : 0) +
-        14;
+        10 +
+        (respSectionH > 0 ? respSectionH + 6 : 0) +
+        (outBoxH > 0 ? outBoxH + 8 : 0) +
+        (techSectionH > 0 ? techSectionH + 2 : 0) +
+        8;
       const cardH = headerH + bodyH;
 
       if (py + cardH > pageHeight - pBottom) {
@@ -1976,7 +2251,7 @@ export function exportResumeToPdf(
         py = drawPortfolioHeader() + 18;
       }
 
-      // Card outline
+      // Card outline + left accent bar
       doc.setFillColor(255, 255, 255);
       doc.setDrawColor(226, 232, 240);
       doc.setLineWidth(0.8);
@@ -1989,35 +2264,60 @@ export function exportResumeToPdf(
       doc.setLineWidth(0.6);
       doc.line(pMarginX, py + headerH, pMarginX + pContentW, py + headerH);
 
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(10.5);
-      doc.setTextColor(15, 23, 42);
-      doc.text(proj.name || `Project ${idx + 1}`, pMarginX + pad, py + 15);
+      // Left accent bar spanning full card height
+      doc.setFillColor(ar, ag, ab);
+      doc.rect(pMarginX, py + 1.2, 3, cardH - 2.4, 'F');
 
-      if (proj.role) {
+      // Eyebrow label
+      let hy = py + 12;
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.0);
+      doc.setTextColor(ar, ag, ab);
+      doc.text(projNumLabel, pMarginX + pad, hy);
+      hy += eyebrowLH;
+
+      // ALL wrapped lines of project heading
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(10.2);
+      doc.setTextColor(15, 23, 42);
+      for (const nLine of nameLines) {
+        doc.text(nLine, pMarginX + pad, hy);
+        hy += nameLH;
+      }
+
+      // ALL wrapped lines of role
+      if (roleLines.length > 0) {
+        hy += 0.5;
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(8.2);
         doc.setTextColor(71, 85, 105);
-        doc.text(proj.role, pMarginX + pad, py + 26.5);
+        for (const rLine of roleLines) {
+          doc.text(rLine, pMarginX + pad, hy);
+          hy += roleLH;
+        }
       }
 
-      if (proj.domain) {
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(7.1);
-        const dText = proj.domain.toUpperCase();
-        const dW = doc.getTextWidth(dText) + 12;
-        const dX = pMarginX + pContentW - pad - dW;
+      // Optional wrapped domain badge
+      if (domainLines.length > 0) {
+        const dX = pMarginX + pContentW - pad - badgeW;
+        const dY = py + 8;
         const tagFill = mixWithWhite([ar, ag, ab], 0.92);
         const tagBorder = mixWithWhite([ar, ag, ab], 0.72);
         doc.setFillColor(tagFill[0], tagFill[1], tagFill[2]);
         doc.setDrawColor(tagBorder[0], tagBorder[1], tagBorder[2]);
         doc.setLineWidth(0.6);
-        doc.roundedRect(dX, py + 7.5, dW, 13, 2, 2, 'FD');
+        doc.roundedRect(dX, dY, badgeW, badgeH, 2, 2, 'FD');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(6.9);
         doc.setTextColor(ar, ag, ab);
-        doc.text(dText, dX + 6, py + 16.3);
+        let dy = dY + 8.5;
+        for (const dLine of domainLines) {
+          doc.text(dLine, dX + badgeW - 6, dy, { align: 'right' });
+          dy += 8.5;
+        }
       }
 
-      let cy = py + headerH + 14;
+      let cy = py + headerH + 13;
 
       if (respLinesCount > 0) {
         doc.setFont('helvetica', 'bold');
@@ -2026,20 +2326,22 @@ export function exportResumeToPdf(
         doc.text('PROJECT SUMMARY & SCOPE', pMarginX + pad, cy);
         cy += 11.5;
 
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(8.6);
-        doc.setTextColor(51, 65, 85);
         for (const lines of respLinesList) {
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(8.6);
+          doc.setTextColor(ar, ag, ab);
+          doc.text('•', pMarginX + pad + 1.5, cy);
+          doc.setTextColor(51, 65, 85);
           for (const line of lines) {
-            doc.text(line, pMarginX + pad, cy);
-            cy += 11.5;
+            doc.text(line, pMarginX + pad + bulletIndent, cy);
+            cy += respLH;
           }
+          cy += 2;
         }
-        cy += 3;
+        cy += 4;
       }
 
       if (outLinesCount > 0) {
-        const outBoxH = 14 + outLinesCount * 11.5;
         const outTop = cy - 6;
         doc.setFillColor(248, 250, 252);
         doc.rect(pMarginX + pad, outTop, innerW, outBoxH, 'F');
@@ -2051,15 +2353,18 @@ export function exportResumeToPdf(
         doc.setTextColor(ar, ag, ab);
         doc.text('KEY OUTCOMES', pMarginX + pad + 8, outTop + 10.5);
 
-        let oy = outTop + 21;
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(8.5);
-        doc.setTextColor(15, 23, 42);
+        let oy = outTop + 21.5;
         for (const lines of outLinesList) {
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(8.5);
+          doc.setTextColor(ar, ag, ab);
+          doc.text('•', pMarginX + pad + 8, oy);
+          doc.setTextColor(15, 23, 42);
           for (const line of lines) {
-            doc.text(line, pMarginX + pad + 8, oy);
-            oy += 11.5;
+            doc.text(line, pMarginX + pad + 8 + bulletIndent, oy);
+            oy += outLH;
           }
+          oy += 2;
         }
         cy = outTop + outBoxH + 10;
       }
@@ -2070,7 +2375,7 @@ export function exportResumeToPdf(
         doc.setTextColor(71, 85, 105);
         for (const tl of techLines) {
           doc.text(tl, pMarginX + pad, cy);
-          cy += 10.5;
+          cy += 10.6;
         }
       }
 

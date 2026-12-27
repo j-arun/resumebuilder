@@ -490,15 +490,19 @@ export async function exportResumeToPptx(
       }
     );
 
-    slide.addText(proj.name || `Project ${idx + 1}`, {
+    const projectName = proj.name || `Project ${idx + 1}`;
+    const titleFontSize = projectName.length > 90 ? 18 : projectName.length > 52 ? 21 : 24;
+    slide.addText(projectName, {
       x: 0.65,
-      y: 0.62,
+      y: 0.6,
       w: 8.7,
-      h: 0.52,
+      h: 0.72,
       fontFace: 'Calibri',
-      fontSize: 25,
+      fontSize: titleFontSize,
       bold: true,
       color: '0F172A',
+      valign: 'top',
+      shrinkText: true,
     });
 
     const metaParts = [
@@ -509,18 +513,20 @@ export async function exportResumeToPptx(
     if (metaParts.length > 0) {
       slide.addText(metaParts.join('   |   '), {
         x: 0.65,
-        y: 1.18,
+        y: 1.34,
         w: 8.7,
         h: 0.32,
         fontFace: 'Calibri',
-        fontSize: 11,
+        fontSize: 10.5,
         color: '475569',
+        valign: 'top',
+        shrinkText: true,
       });
     }
 
     slide.addShape(pptx.ShapeType.line, {
       x: 0.65,
-      y: 1.58,
+      y: 1.7,
       w: 8.7,
       h: 0,
       line: { color: 'CBD5E1', width: 1 },

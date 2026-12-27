@@ -191,27 +191,60 @@ function buildSectionParagraphs(
   }
 
   if (key === 'projects') {
-    for (const proj of resume.projects.items) {
-      const title = [proj.name || 'Project', proj.domain ? `(${proj.domain})` : null]
+    resume.projects.items.forEach((proj, idx) => {
+      const cardBorder = {
+        left: { style: BorderStyle.SINGLE, size: 18, color: accent, space: 10 },
+      };
+      const shading = {
+        fill: 'F8FAFC',
+        type: ShadingType.CLEAR,
+        color: 'auto',
+      };
+      const eyebrow = [
+        `PROJECT ${String(idx + 1).padStart(2, '0')}`,
+        proj.domain ? `  ·  ${proj.domain.toUpperCase()}` : null,
+      ]
         .filter(Boolean)
-        .join(' ');
+        .join('');
+
       paras.push(
         new Paragraph({
-          spacing: { before: 100, after: 20 },
+          border: cardBorder,
+          shading,
+          spacing: { before: 120, after: 15 },
+          indent: { left: 160, right: 80 },
           children: [
             new TextRun({
-              text: title,
+              text: eyebrow,
               bold: true,
               font,
-              size: 20,
+              size: 14,
+              color: accent,
+            }),
+          ],
+        })
+      );
+
+      paras.push(
+        new Paragraph({
+          border: cardBorder,
+          shading,
+          spacing: { after: 20 },
+          indent: { left: 160, right: 80 },
+          children: [
+            new TextRun({
+              text: proj.name || `Project ${idx + 1}`,
+              bold: true,
+              font,
+              size: 21,
               color: '0F172A',
             }),
             ...(proj.role
               ? [
                   new TextRun({
-                    text: `   · ${proj.role}`,
+                    text: `   ·  ${proj.role}`,
                     font,
-                    size: 18,
+                    size: 17,
                     color: '64748B',
                   }),
                 ]
@@ -219,15 +252,19 @@ function buildSectionParagraphs(
           ],
         })
       );
+
       if (proj.techStack.length > 0) {
         paras.push(
           new Paragraph({
+            border: cardBorder,
+            shading,
             spacing: { after: 35 },
+            indent: { left: 160, right: 80 },
             children: [
               new TextRun({
-                text: `Stack: ${proj.techStack.join(', ')}`,
+                text: `Stack: ${proj.techStack.join(' · ')}`,
                 font,
-                size: 18,
+                size: 17,
                 color: accent,
                 italics: true,
               }),
@@ -235,36 +272,56 @@ function buildSectionParagraphs(
           })
         );
       }
+
       for (const r of proj.responsibilities) {
         paras.push(
           new Paragraph({
             bullet: { level: 0 },
-            spacing: { after: 35 },
+            border: cardBorder,
+            shading,
+            spacing: { after: 30 },
+            indent: { left: 360, hanging: 180, right: 80 },
             children: [
-              new TextRun({ text: r, font, size: 19, color: '334155' }),
+              new TextRun({ text: r, font, size: 18, color: '334155' }),
             ],
           })
         );
       }
-      for (const o of proj.outcomes) {
+
+      if (proj.outcomes.length > 0) {
         paras.push(
           new Paragraph({
-            bullet: { level: 0 },
-            spacing: { after: 35 },
+            border: cardBorder,
+            shading,
+            spacing: { before: 40, after: 15 },
+            indent: { left: 160, right: 80 },
             children: [
               new TextRun({
-                text: 'Outcome: ',
+                text: 'KEY OUTCOMES',
                 bold: true,
                 font,
-                size: 19,
-                color: '0F172A',
+                size: 14,
+                color: accent,
               }),
-              new TextRun({ text: o, font, size: 19, color: '334155' }),
             ],
           })
         );
+        for (const o of proj.outcomes) {
+          paras.push(
+            new Paragraph({
+              bullet: { level: 0 },
+              border: cardBorder,
+              shading,
+              spacing: { after: 30 },
+              indent: { left: 360, hanging: 180, right: 80 },
+              children: [
+                new TextRun({ text: o, font, size: 18, color: '0F172A' }),
+              ],
+            })
+          );
+        }
       }
-    }
+    });
   }
 
   if (key === 'education') {

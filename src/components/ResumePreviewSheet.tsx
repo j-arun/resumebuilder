@@ -626,54 +626,75 @@ export function ResumePreviewSheet({
             {resumeData.projects.items.map((proj, i) => (
               <div
                 key={i}
-                className="flex flex-col rounded-md border border-slate-200 bg-slate-50/55 p-3.5"
+                className="flex flex-col rounded-md border border-slate-200 border-t-[3px] bg-slate-50/70 p-3.5 break-inside-avoid"
+                style={{ borderTopColor: accent }}
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-1.5 min-w-0">
+                  <span
+                    className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-[0.12em] shrink-0"
+                    style={{ color: accent }}
+                  >
                     {styles.showIcons && (
                       <FolderKanban
-                        className="h-3.5 w-3.5 shrink-0"
+                        className="h-3 w-3 shrink-0"
                         style={{ color: accent }}
                       />
                     )}
-                    <p className="text-[11.5px] font-semibold text-slate-900 truncate">
-                      {proj.name || 'Project'}
-                    </p>
-                  </div>
+                    Project {String(i + 1).padStart(2, '0')}
+                  </span>
                   {proj.domain && (
-                    <span className="text-[9.5px] font-medium text-slate-500 shrink-0">
+                    <span
+                      className="max-w-[55%] rounded border px-1.5 py-0.5 text-right text-[8.5px] font-semibold uppercase tracking-wide leading-tight break-words"
+                      style={{
+                        color: accent,
+                        borderColor: `${accent}35`,
+                        backgroundColor: `${accent}0d`,
+                      }}
+                    >
                       {proj.domain}
                     </span>
                   )}
                 </div>
+                <p className="mt-1.5 text-[11.5px] font-bold leading-snug text-slate-900 break-words">
+                  {proj.name || `Project ${i + 1}`}
+                </p>
                 {proj.role && (
-                  <p className="mt-0.5 text-[10.5px] text-slate-500">
+                  <p className="mt-0.5 text-[10px] font-medium leading-snug text-slate-600 break-words">
                     {proj.role}
                   </p>
                 )}
                 {proj.techStack.length > 0 && (
                   <p
-                    className="mt-1 text-[10px] font-medium"
+                    className="mt-1.5 text-[9.5px] font-medium leading-snug break-words"
                     style={{ color: accent }}
                   >
                     {proj.techStack.join(' · ')}
                   </p>
                 )}
-                {(proj.responsibilities.length > 0 ||
-                  proj.outcomes.length > 0) && (
-                  <ul className="mt-2 list-disc space-y-1 pl-3.5 text-[10.5px] leading-snug text-slate-700">
-                    {proj.responsibilities.slice(0, 2).map((r, ri) => (
+                {proj.responsibilities.length > 0 && (
+                  <ul className="mt-2 list-disc space-y-1 pl-4 text-[10.5px] leading-snug text-slate-700 break-words">
+                    {proj.responsibilities.map((r, ri) => (
                       <li key={`r-${ri}`}>{r}</li>
                     ))}
-                    {proj.outcomes.slice(0, 2).map((o, oi) => (
-                      <li key={`o-${oi}`}>
-                        <span className="font-semibold text-slate-900">
-                          Outcome:{' '}
-                        </span>
-                        {o}
-                      </li>
-                    ))}
                   </ul>
+                )}
+                {proj.outcomes.length > 0 && (
+                  <div
+                    className="mt-2 rounded-r border-l-2 bg-white/90 py-1.5 pl-2.5 pr-2"
+                    style={{ borderColor: accent }}
+                  >
+                    <p
+                      className="text-[8.5px] font-semibold uppercase tracking-wider"
+                      style={{ color: accent }}
+                    >
+                      Key Outcomes
+                    </p>
+                    <ul className="mt-0.5 list-disc space-y-0.5 pl-3.5 text-[10px] leading-snug text-slate-800 break-words">
+                      {proj.outcomes.map((o, oi) => (
+                        <li key={`o-${oi}`}>{o}</li>
+                      ))}
+                    </ul>
+                  </div>
                 )}
               </div>
             ))}
@@ -687,43 +708,63 @@ export function ResumePreviewSheet({
             {resumeData.projects.items.map((proj, i) => (
               <div
                 key={i}
-                className="rounded-md border border-slate-200 bg-white overflow-hidden"
+                className="rounded-md border border-slate-200 border-l-[3px] bg-white overflow-hidden break-inside-avoid"
+                style={{ borderLeftColor: accent }}
               >
-                <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-100 bg-slate-50/75 px-3.5 py-2">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    {styles.showIcons && (
-                      <FolderKanban
-                        className="h-3.5 w-3.5 shrink-0"
+                <div className="flex items-start justify-between gap-3 border-b border-slate-100 bg-slate-50/85 px-3.5 py-2.5">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span
+                        className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-[0.12em]"
                         style={{ color: accent }}
-                      />
-                    )}
-                    <p className="text-[11.5px] font-semibold text-slate-900">
-                      {proj.name || 'Project'}
+                      >
+                        {styles.showIcons && (
+                          <FolderKanban
+                            className="h-3 w-3 shrink-0"
+                            style={{ color: accent }}
+                          />
+                        )}
+                        Project {String(i + 1).padStart(2, '0')}
+                      </span>
                       {proj.domain && (
-                        <span className="ml-1.5 text-[10px] font-normal text-slate-500">
-                          · {proj.domain}
+                        <span
+                          className="rounded border px-1.5 py-0.5 text-[8.5px] font-semibold uppercase tracking-wide leading-tight break-words"
+                          style={{
+                            color: accent,
+                            borderColor: `${accent}35`,
+                            backgroundColor: `${accent}0d`,
+                          }}
+                        >
+                          {proj.domain}
                         </span>
                       )}
+                    </div>
+                    <p className="mt-1 text-[11.5px] font-bold leading-snug text-slate-900 break-words">
+                      {proj.name || `Project ${i + 1}`}
                     </p>
                   </div>
                   {proj.role && (
-                    <span className="text-[10.5px] font-medium text-slate-600 shrink-0">
+                    <span className="max-w-[38%] shrink-0 text-right text-[10px] font-medium leading-snug text-slate-600 break-words">
                       {proj.role}
                     </span>
                   )}
                 </div>
-                <div className="grid gap-3 p-3.5 sm:grid-cols-[1.45fr_1fr]">
-                  <div className="space-y-1.5">
+                <div
+                  className={`grid gap-3 p-3.5 ${
+                    proj.outcomes.length > 0 ? 'sm:grid-cols-[1.45fr_1fr]' : ''
+                  }`}
+                >
+                  <div className="min-w-0 space-y-1.5">
                     {proj.techStack.length > 0 && (
                       <p
-                        className="text-[10px] font-medium"
+                        className="text-[10px] font-medium leading-snug break-words"
                         style={{ color: accent }}
                       >
                         {proj.techStack.join(' · ')}
                       </p>
                     )}
                     {proj.responsibilities.length > 0 && (
-                      <ul className="list-disc space-y-0.5 pl-4 text-[11px] leading-snug text-slate-700">
+                      <ul className="list-disc space-y-1 pl-4 text-[11px] leading-snug text-slate-700 break-words">
                         {proj.responsibilities.map((r, ri) => (
                           <li key={ri}>{r}</li>
                         ))}
@@ -731,16 +772,19 @@ export function ResumePreviewSheet({
                     )}
                   </div>
                   {proj.outcomes.length > 0 && (
-                    <div className="rounded bg-slate-50 p-2.5 space-y-1 border border-slate-100">
+                    <div
+                      className="min-w-0 rounded-r border border-slate-100 border-l-2 bg-slate-50 p-2.5 space-y-1"
+                      style={{ borderLeftColor: accent }}
+                    >
                       <p
                         className="text-[9.5px] font-semibold uppercase tracking-wider"
                         style={{ color: accent }}
                       >
                         Key Outcomes
                       </p>
-                      <ul className="space-y-1 text-[10.5px] leading-snug text-slate-800">
+                      <ul className="list-disc space-y-1 pl-4 text-[10.5px] leading-snug text-slate-800 break-words">
                         {proj.outcomes.map((o, oi) => (
-                          <li key={oi}>• {o}</li>
+                          <li key={oi}>{o}</li>
                         ))}
                       </ul>
                     </div>
@@ -755,19 +799,42 @@ export function ResumePreviewSheet({
       return (
         <div className="space-y-3">
           {resumeData.projects.items.map((proj, i) => (
-            <div key={i}>
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <p className="text-[12px] font-semibold text-slate-900">
-                  {proj.name || 'Project'}
-                  {proj.domain && (
-                    <span className="ml-1.5 text-[10.5px] font-normal text-slate-500">
-                      ({proj.domain})
+            <div
+              key={i}
+              className="rounded-md border border-slate-200/90 border-l-[3px] bg-slate-50/55 px-3.5 py-2.5 break-inside-avoid"
+              style={{ borderLeftColor: accent }}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span
+                      className={`text-[9px] font-bold uppercase tracking-[0.12em] ${
+                        isTechnical ? 'font-mono' : ''
+                      }`}
+                      style={{ color: accent }}
+                    >
+                      Project {String(i + 1).padStart(2, '0')}
                     </span>
-                  )}
-                </p>
+                    {proj.domain && (
+                      <span
+                        className="rounded border px-1.5 py-0.5 text-[8.5px] font-semibold uppercase tracking-wide leading-tight break-words"
+                        style={{
+                          color: accent,
+                          borderColor: `${accent}35`,
+                          backgroundColor: `${accent}0d`,
+                        }}
+                      >
+                        {proj.domain}
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-0.5 text-[12px] font-bold leading-snug text-slate-900 break-words">
+                    {proj.name || `Project ${i + 1}`}
+                  </p>
+                </div>
                 {proj.role && (
                   <span
-                    className={`text-[10.5px] text-slate-500 shrink-0 ${
+                    className={`max-w-[38%] shrink-0 text-right text-[10.5px] font-medium leading-snug text-slate-600 break-words ${
                       isTechnical ? 'font-mono' : ''
                     }`}
                   >
@@ -777,30 +844,42 @@ export function ResumePreviewSheet({
               </div>
               {proj.techStack.length > 0 && (
                 <p
-                  className={`mt-0.5 text-[10.5px] ${
+                  className={`mt-1 text-[10px] font-medium leading-snug break-words ${
                     isTechnical ? 'font-mono' : ''
                   }`}
                   style={{ color: accent }}
                 >
-                  {proj.techStack.join(' · ')}
+                  Stack: {proj.techStack.join(' · ')}
                 </p>
               )}
-              {(proj.responsibilities.length > 0 || proj.outcomes.length > 0) && (
-                <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-700">
+              {proj.responsibilities.length > 0 && (
+                <ul className="mt-1.5 list-disc space-y-1 pl-4 text-slate-700 break-words">
                   {proj.responsibilities.map((r, ri) => (
                     <li key={`r-${ri}`} className={densityCls.text}>
                       {r}
                     </li>
                   ))}
-                  {proj.outcomes.map((o, oi) => (
-                    <li key={`o-${oi}`} className={densityCls.text}>
-                      <span className="font-medium text-slate-900">
-                        Outcome:{' '}
-                      </span>
-                      {o}
-                    </li>
-                  ))}
                 </ul>
+              )}
+              {proj.outcomes.length > 0 && (
+                <div
+                  className="mt-2 rounded-r border-l-2 bg-white/85 py-1.5 pl-2.5 pr-2"
+                  style={{ borderColor: accent }}
+                >
+                  <p
+                    className="text-[9px] font-semibold uppercase tracking-wider"
+                    style={{ color: accent }}
+                  >
+                    Key Outcomes
+                  </p>
+                  <ul className="mt-0.5 list-disc space-y-0.5 pl-4 text-slate-800 break-words">
+                    {proj.outcomes.map((o, oi) => (
+                      <li key={`o-${oi}`} className={densityCls.text}>
+                        {o}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               )}
             </div>
           ))}
@@ -1618,22 +1697,29 @@ export function ResumePreviewSheet({
                   projects.map((proj, idx) => (
                     <section
                       key={`${proj.name ?? 'portfolio'}-${idx}`}
-                      className="break-inside-avoid rounded-md border border-slate-200 bg-white overflow-hidden"
+                      className="break-inside-avoid rounded-md border border-slate-200 border-l-[3px] bg-white overflow-hidden"
+                      style={{ borderLeftColor: accent }}
                     >
-                      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 bg-slate-50/75 px-4 py-2.5">
-                        <div className="min-w-0">
-                          <h3 className="text-[13px] font-bold text-slate-900">
+                      <div className="flex items-start justify-between gap-3 border-b border-slate-100 bg-slate-50/85 px-4 py-2.5">
+                        <div className="min-w-0 flex-1">
+                          <p
+                            className="text-[9px] font-bold uppercase tracking-[0.12em]"
+                            style={{ color: accent }}
+                          >
+                            Project {String(idx + 1).padStart(2, '0')}
+                          </p>
+                          <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-900 break-words">
                             {proj.name || `Project ${idx + 1}`}
                           </h3>
                           {proj.role && (
-                            <p className="text-[10.5px] font-medium text-slate-600">
+                            <p className="mt-0.5 text-[10.5px] font-medium leading-snug text-slate-600 break-words">
                               {proj.role}
                             </p>
                           )}
                         </div>
                         {proj.domain && (
                           <span
-                            className="shrink-0 rounded border px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-wide"
+                            className="max-w-[38%] shrink-0 rounded border px-2 py-0.5 text-right text-[9px] font-semibold uppercase tracking-wide leading-tight break-words"
                             style={{
                               color: accent,
                               borderColor: `${accent}40`,
@@ -1651,7 +1737,7 @@ export function ResumePreviewSheet({
                             <p className="text-[9.5px] font-semibold uppercase tracking-wider text-slate-500">
                               Project Summary &amp; Scope
                             </p>
-                            <ul className="mt-1 space-y-1 text-[11px] leading-relaxed text-slate-700 list-disc pl-4">
+                            <ul className="mt-1 list-disc space-y-1 pl-4 text-[11px] leading-relaxed text-slate-700 break-words">
                               {proj.responsibilities.map((r, i) => (
                                 <li key={i}>{r}</li>
                               ))}
@@ -1661,7 +1747,7 @@ export function ResumePreviewSheet({
 
                         {proj.outcomes.length > 0 && (
                           <div
-                            className="border-l-2 bg-slate-50/80 pl-3 pr-2.5 py-1.5"
+                            className="rounded-r border-l-2 bg-slate-50/80 pl-3 pr-2.5 py-2"
                             style={{ borderColor: accent }}
                           >
                             <p
@@ -1670,7 +1756,7 @@ export function ResumePreviewSheet({
                             >
                               Key Outcomes
                             </p>
-                            <ul className="mt-0.5 space-y-0.5 text-[11px] leading-relaxed text-slate-800">
+                            <ul className="mt-1 list-disc space-y-1 pl-4 text-[11px] leading-relaxed text-slate-800 break-words">
                               {proj.outcomes.map((o, i) => (
                                 <li key={i}>{o}</li>
                               ))}
@@ -1679,7 +1765,7 @@ export function ResumePreviewSheet({
                         )}
 
                         {proj.techStack.length > 0 && (
-                          <p className="pt-0.5 text-[10.5px] text-slate-600">
+                          <p className="pt-0.5 text-[10.5px] leading-snug text-slate-600 break-words">
                             <span className="font-semibold text-slate-800">
                               Technologies:{' '}
                             </span>
