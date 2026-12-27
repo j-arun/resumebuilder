@@ -6,6 +6,7 @@ import {
   Loader2,
   Play,
   RotateCcw,
+  Square,
 } from 'lucide-react';
 import {
   SECTION_META,
@@ -24,6 +25,8 @@ interface Step3ProcessProps {
   onRunAll: () => void;
   onRunFailed: () => void;
   onRunSection: (key: SectionKey) => void;
+  onCancelSection?: (key: SectionKey) => void;
+  onCancelAll?: () => void;
   onBack: () => void;
   onContinue: () => void;
 }
@@ -36,6 +39,8 @@ export function Step3Process({
   onRunAll,
   onRunFailed,
   onRunSection,
+  onCancelSection,
+  onCancelAll,
   onBack,
   onContinue,
 }: Step3ProcessProps) {
@@ -165,6 +170,16 @@ export function Step3Process({
                 <span>Retry Failed</span>
               </button>
             )}
+            {isProcessing && onCancelAll && (
+              <button
+                type="button"
+                onClick={onCancelAll}
+                className="inline-flex items-center gap-1.5 rounded-md border border-red-300 bg-red-50 px-3 py-1.5 text-xs font-medium text-red-800 hover:bg-red-100 transition-colors"
+              >
+                <Square className="h-3 w-3 fill-current" />
+                <span>Cancel All</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={onRunAll}
@@ -241,14 +256,25 @@ export function Step3Process({
                       {formatSeconds(elapsedMs)}
                     </span>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => onRunSection(key)}
-                    disabled={isProcessing}
-                    className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
-                  >
-                    {state.status === 'idle' ? 'Run' : 'Re-run'}
-                  </button>
+                  {(state.status === 'running' || state.status === 'retrying') && onCancelSection ? (
+                    <button
+                      type="button"
+                      onClick={() => onCancelSection(key)}
+                      className="inline-flex items-center gap-1 rounded-md border border-red-300 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-800 hover:bg-red-100 transition-colors"
+                    >
+                      <Square className="h-2.5 w-2.5 fill-current" />
+                      <span>Cancel</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => onRunSection(key)}
+                      disabled={isProcessing}
+                      className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                    >
+                      {state.status === 'idle' ? 'Run' : 'Re-run'}
+                    </button>
+                  )}
                 </div>
               </div>
 

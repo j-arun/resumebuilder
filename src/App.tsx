@@ -115,6 +115,8 @@ export default function App() {
   const [showPrePublishGate, setShowPrePublishGate] = useState(false);
 
   const persistTimerRef = useRef<number | null>(null);
+  const activeControllersRef = useRef<Partial<Record<SectionKey, AbortController>>>({});
+  const cancelBatchRef = useRef(false);
 
   const refreshSavedList = useCallback(
     async (profileId: ProfileId = activeProfile) => {
@@ -414,6 +416,9 @@ export default function App() {
       },
     }));
 
+    const controller = new AbortController();
+    activeControllersRef.current[key] = controller;
+
     try {
       const outcome = await processSectionWithLLM(
         key,
@@ -430,7 +435,8 @@ export default function App() {
               startedAt,
             },
           }));
-        }
+        },
+        controller.signal
       );
 
       let resolvedData = outcome.data;
@@ -464,19 +470,40 @@ export default function App() {
       }));
     } catch (err) {
       const durationMs = Math.max(0, Math.round(performance.now() - startPerf));
-      const msg = err instanceof Error ? err.message : String(err);
-      setStatuses((prev) => ({
-        ...prev,
-        [key]: {
-          ...prev[key],
-          status: 'error',
-          attempts: Math.max(prev[key].attempts, 2),
-          error: msg,
-          updatedAt: Date.now(),
-          startedAt,
-          durationMs,
-        },
-      }));
+      const isCancelled =
+        controller.signal.aborted ||
+        (err instanceof Error && err.name === 'AbortError');
+      if (isCancelled) {
+        setStatuses((prev) => ({
+          ...prev,
+          [key]: {
+            ...prev[key],
+            status: 'idle',
+            error: 'Cancelled by user.',
+            updatedAt: Date.now(),
+            startedAt,
+            durationMs,
+          },
+        }));
+      } else {
+        const msg = err instanceof Error ? err.message : String(err);
+        setStatuses((prev) => ({
+          ...prev,
+          [key]: {
+            ...prev[key],
+            status: 'error',
+            attempts: Math.max(prev[key].attempts, 2),
+            error: msg,
+            updatedAt: Date.now(),
+            startedAt,
+            durationMs,
+          },
+        }));
+      }
+    } finally {
+      if (activeControllersRef.current[key] === controller) {
+        delete activeControllersRef.current[key];
+      }
     }
   };
 
@@ -509,13 +536,32 @@ export default function App() {
     return { found: scanned.projects.length };
   };
 
+  const handleCancelSection = (key: SectionKey) => {
+    const controller = activeControllersRef.current[key];
+    if (controller) {
+      controller.abort();
+    }
+  };
+
+  const handleCancelAllProcessing = () => {
+    cancelBatchRef.current = true;
+    const controllers = Object.values(activeControllersRef.current);
+    for (const c of controllers) {
+      c?.abort();
+    }
+  };
+
   const runSectionsSequential = async (keys: SectionKey[]) => {
+    cancelBatchRef.current = false;
     setIsProcessing(true);
     try {
       for (const key of keys) {
+        if (cancelBatchRef.current) break;
         await runSingleSection(key);
+        if (cancelBatchRef.current) break;
       }
     } finally {
+      cancelBatchRef.current = false;
       setIsProcessing(false);
     }
   };
@@ -794,6 +840,8 @@ export default function App() {
             onRunSection={(key) => {
               if (!isProcessing) runSectionsSequential([key]);
             }}
+            onCancelSection={handleCancelSection}
+            onCancelAll={handleCancelAllProcessing}
             onBack={() => goToStep(2)}
             onContinue={() => {
               setStep4InitialTab('review');
@@ -819,6 +867,7 @@ export default function App() {
             }
             onRestoreSkipped={() => setSkippedQuestionIds([])}
             onReprocessSection={handleReprocessFromReview}
+            onCancelReprocess={handleCancelSection}
             onScanProjects={handleScanDocumentForProjects}
             onSaveLoadedJson={handleExportCurrentLoadedJson}
             onBack={() => goToStep(3)}

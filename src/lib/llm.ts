@@ -173,7 +173,8 @@ async function callChatCompletion(
   settings: LLMSettings,
   systemPrompt: string,
   userPrompt: string,
-  useJsonFormat: boolean
+  useJsonFormat: boolean,
+  signal?: AbortSignal
 ): Promise<string> {
   const baseUrl = normalizeBaseUrl(settings.baseUrl);
   const payload: Record<string, unknown> = {
@@ -195,8 +196,18 @@ async function callChatCompletion(
       method: 'POST',
       headers: buildHeaders(settings),
       body: JSON.stringify(payload),
+      signal,
     });
   } catch (err) {
+    if (
+      signal?.aborted ||
+      (err instanceof DOMException && err.name === 'AbortError') ||
+      (err instanceof Error && err.name === 'AbortError')
+    ) {
+      const abortErr = new Error('Request cancelled by user.');
+      abortErr.name = 'AbortError';
+      throw abortErr;
+    }
     const msg = err instanceof Error ? err.message : String(err);
     throw new Error(
       `Network/CORS error contacting ${baseUrl}: ${msg}. Verify your local Ollama server is running and allows browser origin requests, or enable Mock LLM mode in Settings.`
@@ -207,7 +218,7 @@ async function callChatCompletion(
     const errText = await res.text().catch(() => '');
     // Fallback if endpoint does not support response_format
     if (useJsonFormat && res.status === 400 && /response_format|json_object/i.test(errText)) {
-      return callChatCompletion(settings, systemPrompt, userPrompt, false);
+      return callChatCompletion(settings, systemPrompt, userPrompt, false, signal);
     }
     throw new Error(
       `LLM endpoint error (HTTP ${res.status}): ${errText.slice(0, 220) || res.statusText}`
@@ -293,7 +304,8 @@ export async function processSectionWithLLM<K extends SectionKey>(
   sectionKey: K,
   sectionText: string,
   settings: LLMSettings,
-  onAttempt?: (attempt: number, status: 'running' | 'retrying') => void
+  onAttempt?: (attempt: number, status: 'running' | 'retrying') => void,
+  signal?: AbortSignal
 ): Promise<ProcessSectionOutcome<K>> {
   const schema = SECTION_SCHEMAS[sectionKey];
 
@@ -318,7 +330,28 @@ export async function processSectionWithLLM<K extends SectionKey>(
   // Mock LLM mode (deterministic local dummy data for testing the full wizard)
   if (settings.mockMode) {
     onAttempt?.(1, 'running');
-    await new Promise((resolve) => setTimeout(resolve, 260));
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(resolve, 260);
+      if (signal) {
+        if (signal.aborted) {
+          clearTimeout(timer);
+          const abortErr = new Error('Request cancelled by user.');
+          abortErr.name = 'AbortError';
+          reject(abortErr);
+          return;
+        }
+        signal.addEventListener(
+          'abort',
+          () => {
+            clearTimeout(timer);
+            const abortErr = new Error('Request cancelled by user.');
+            abortErr.name = 'AbortError';
+            reject(abortErr);
+          },
+          { once: true }
+        );
+      }
+    });
     const mockRaw = getMockSectionResult(sectionKey);
     const parsed = schema.parse(mockRaw) as ResumeData[K];
     const finalized =
@@ -347,7 +380,8 @@ export async function processSectionWithLLM<K extends SectionKey>(
     settings,
     systemPrompt,
     firstPrompt,
-    true
+    true,
+    signal
   );
 
   let validationError = '';
@@ -381,6 +415,12 @@ export async function processSectionWithLLM<K extends SectionKey>(
       err instanceof Error ? err.message : 'Invalid JSON or schema mismatch';
   }
 
+  if (signal?.aborted) {
+    const abortErr = new Error('Request cancelled by user.');
+    abortErr.name = 'AbortError';
+    throw abortErr;
+  }
+
   // Attempt 2 (Retry once with exact validation or completeness error)
   onAttempt?.(2, 'retrying');
   const retryPrompt = buildRetryUserPrompt(
@@ -394,7 +434,8 @@ export async function processSectionWithLLM<K extends SectionKey>(
     settings,
     systemPrompt,
     retryPrompt,
-    true
+    true,
+    signal
   );
 
   try {

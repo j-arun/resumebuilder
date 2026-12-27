@@ -32,6 +32,7 @@ interface Step4ReviewProps {
   onSkipQuestion: (questionId: string) => void;
   onRestoreSkipped: () => void;
   onReprocessSection: (sectionKey: SectionKey) => void;
+  onCancelReprocess?: (sectionKey: SectionKey) => void;
   onScanProjects?: () => { found: number };
   onSaveLoadedJson?: () => void;
   onBack: () => void;
@@ -50,6 +51,7 @@ export function Step4Review({
   onSkipQuestion,
   onRestoreSkipped,
   onReprocessSection,
+  onCancelReprocess,
   onScanProjects,
   onSaveLoadedJson,
   onBack,
@@ -350,19 +352,30 @@ export function Step4Review({
                   {SECTION_META[activeSection].label} source block
                 </p>
               </div>
-              <button
-                type="button"
-                disabled={reprocessingSection === activeSection}
-                onClick={() => onReprocessSection(activeSection)}
-                className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-              >
-                {reprocessingSection === activeSection ? (
-                  <Loader2 className="h-3 w-3 animate-spin" />
-                ) : (
-                  <RefreshCw className="h-3 w-3" />
+              <div className="flex items-center gap-1.5 shrink-0">
+                {reprocessingSection === activeSection && onCancelReprocess && (
+                  <button
+                    type="button"
+                    onClick={() => onCancelReprocess(activeSection)}
+                    className="inline-flex items-center gap-1 rounded-md border border-red-300 bg-red-50 px-2.5 py-1 text-[11px] font-medium text-red-800 hover:bg-red-100 transition-colors"
+                  >
+                    <span>Cancel</span>
+                  </button>
                 )}
-                <span>Re-process</span>
-              </button>
+                <button
+                  type="button"
+                  disabled={reprocessingSection === activeSection}
+                  onClick={() => onReprocessSection(activeSection)}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                >
+                  {reprocessingSection === activeSection ? (
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                  ) : (
+                    <RefreshCw className="h-3 w-3" />
+                  )}
+                  <span>Re-process</span>
+                </button>
+              </div>
             </div>
             <div className="flex-1 p-4 bg-slate-50/40 max-h-[640px] overflow-y-auto">
               {originalText ? (
