@@ -784,6 +784,11 @@ export default function App() {
             blocks={blocks}
             statuses={statuses}
             isProcessing={isProcessing}
+            activeModelLabel={
+              settings.mockMode
+                ? `${multiProfileEnabled ? `${activeProfile.toUpperCase()} · ` : ''}Mock LLM mode`
+                : `${multiProfileEnabled ? `${activeProfile.toUpperCase()} · ` : ''}${settings.model || 'llama3.1'}`
+            }
             onRunAll={handleRunAll}
             onRunFailed={handleRunFailed}
             onRunSection={(key) => {

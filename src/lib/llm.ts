@@ -44,6 +44,7 @@ export interface ConnectionTestResult {
   ok: boolean;
   message: string;
   models: string[];
+  latencyMs?: number;
 }
 
 export async function fetchLocalModels(
@@ -74,26 +75,95 @@ export async function testLocalConnection(
       ok: true,
       message: 'Mock LLM mode is active — no network call required.',
       models: ['mock-deterministic-v1'],
+      latencyMs: 0,
     };
   }
+
+  const baseUrl = normalizeBaseUrl(settings.baseUrl);
+  const model = settings.model.trim();
+  if (!model) {
+    return {
+      ok: false,
+      message: 'Please enter or select a model name before testing.',
+      models: [],
+    };
+  }
+
+  let models: string[] = [];
   try {
-    const models = await fetchLocalModels(settings);
-    const hasConfigured = models.some(
-      (m) => m === settings.model || m.startsWith(`${settings.model}:`)
+    models = await fetchLocalModels(settings);
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
+    return {
+      ok: false,
+      message: `Could not reach ${baseUrl} (${detail}). Ensure Ollama is running with CORS enabled (OLLAMA_ORIGINS="*") or turn on Mock LLM mode.`,
+      models: [],
+    };
+  }
+
+  if (models.length > 0) {
+    const exactMatch = models.some(
+      (m) => m === model || m === `${model}:latest`
     );
+    const prefixMatch = models.find((m) => m.startsWith(`${model}:`));
+    if (!exactMatch && !prefixMatch) {
+      const suggestions = models.slice(0, 6).join(', ');
+      return {
+        ok: false,
+        message: `Model "${model}" was not found at ${baseUrl}. Available models: ${suggestions}${models.length > 6 ? '…' : ''}. Select one from the list above and test again.`,
+        models,
+      };
+    }
+  }
+
+  // Send a minimal live completion probe against the exact selected model
+  const started = performance.now();
+  try {
+    const res = await fetch(`${baseUrl}/chat/completions`, {
+      method: 'POST',
+      headers: buildHeaders(settings),
+      body: JSON.stringify({
+        model,
+        temperature: 0,
+        max_tokens: 8,
+        messages: [
+          { role: 'system', content: 'Reply with OK.' },
+          { role: 'user', content: 'Test' },
+        ],
+      }),
+    });
+    const latencyMs = Math.max(1, Math.round(performance.now() - started));
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      return {
+        ok: false,
+        message: `Model "${model}" test failed (HTTP ${res.status}): ${errText.slice(0, 220) || res.statusText}`,
+        models,
+        latencyMs,
+      };
+    }
+    const data = await res.json();
+    const content = data?.choices?.[0]?.message?.content;
+    if (typeof content !== 'string' || !content.trim()) {
+      return {
+        ok: false,
+        message: `Model "${model}" responded with empty output. Check your server logs or try another model.`,
+        models,
+        latencyMs,
+      };
+    }
     return {
       ok: true,
-      message: hasConfigured
-        ? `Connected to ${normalizeBaseUrl(settings.baseUrl)}. Model "${settings.model}" is available.`
-        : `Connected (${models.length} ${models.length === 1 ? 'model' : 'models'} found). Verify model name "${settings.model}".`,
+      message: `Verified "${model}" at ${baseUrl} (${latencyMs} ms). Click Save & Use to apply it for processing.`,
       models,
+      latencyMs,
     };
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err);
     return {
       ok: false,
-      message: `Could not reach ${normalizeBaseUrl(settings.baseUrl)} (${detail}). Ensure Ollama is running with CORS enabled (OLLAMA_ORIGINS="*") or turn on Mock LLM mode.`,
-      models: [],
+      message: `Test call to model "${model}" failed: ${detail}`,
+      models,
     };
   }
 }

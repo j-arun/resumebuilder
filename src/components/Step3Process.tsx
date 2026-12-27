@@ -20,6 +20,7 @@ interface Step3ProcessProps {
   blocks: RawSectionBlock[];
   statuses: Record<SectionKey, SectionProcessState>;
   isProcessing: boolean;
+  activeModelLabel?: string;
   onRunAll: () => void;
   onRunFailed: () => void;
   onRunSection: (key: SectionKey) => void;
@@ -31,6 +32,7 @@ export function Step3Process({
   blocks,
   statuses,
   isProcessing,
+  activeModelLabel,
   onRunAll,
   onRunFailed,
   onRunSection,
@@ -94,6 +96,14 @@ export function Step3Process({
           <p className="mt-1 text-sm text-slate-600">
             Processed results stay saved on this device — editing, switching templates, or exporting again is instant and does not re-run the model.
           </p>
+          {activeModelLabel && (
+            <p className="mt-1.5 text-xs text-slate-500">
+              Active engine:{' '}
+              <span className="font-mono font-semibold text-slate-800">
+                {activeModelLabel}
+              </span>
+            </p>
+          )}
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <button
