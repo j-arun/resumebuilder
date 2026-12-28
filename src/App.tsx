@@ -500,13 +500,8 @@ export default function App() {
     setHybridMap(loadedMap);
     setSectionVariants(record.sectionVariants || {});
     setHybridScanError(null);
-    if (loadedMap) {
-      setPhase2Tier(loadedMap.recommendedPhase2);
-      setKeepStrongForExpProj(loadedMap.recommendedExpProjStrong);
-    } else {
-      setPhase2Tier('light');
-      setKeepStrongForExpProj(false);
-    }
+    setPhase2Tier('light');
+    setKeepStrongForExpProj(false);
     setCompareVariantSection(null);
     const tpl = record.selectedTemplate || 'classic';
     setSelectedTemplate(tpl);
@@ -554,8 +549,8 @@ export default function App() {
       );
       setHybridMap(map);
       hybridMapRef.current = map;
-      setPhase2Tier(map.recommendedPhase2);
-      setKeepStrongForExpProj(map.recommendedExpProjStrong);
+      setPhase2Tier('light');
+      setKeepStrongForExpProj(false);
       // Write Phase 1 map immediately to disk so zero scan work can be lost
       void flushRecordNow({ hybridMap: map });
     } catch (err) {
@@ -637,7 +632,7 @@ export default function App() {
           settings,
           key,
           phase2Tier,
-          keepStrongForExpProj
+          false
         )
       : { tier: 'light' as ModelTier, model: settings.model };
 
@@ -1020,10 +1015,8 @@ export default function App() {
     setSectionVariants(draftVariants);
     sectionVariantsRef.current = draftVariants;
     setHybridScanError(null);
-    if (draftMap) {
-      setPhase2Tier(draftMap.recommendedPhase2);
-      setKeepStrongForExpProj(draftMap.recommendedExpProjStrong);
-    }
+    setPhase2Tier('light');
+    setKeepStrongForExpProj(false);
     setCompareVariantSection(null);
     setSelectedTemplate(record.templateId);
     const normalizedLayout = normalizeTemplateLayout(
@@ -1177,7 +1170,9 @@ export default function App() {
             activeModelLabel={
               settings.mockMode
                 ? `${activeProfile !== 'strong' ? `${activeProfile.toUpperCase()} ARCHIVE · ` : ''}Mock LLM mode`
-                : `${activeProfile !== 'strong' ? `${activeProfile.toUpperCase()} ARCHIVE · ` : ''}${settings.model || 'llama3.1'}`
+                : settings.processingMode === 'hybrid'
+                  ? `${activeProfile !== 'strong' ? `${activeProfile.toUpperCase()} ARCHIVE · ` : ''}Light: ${settings.model || 'llama3.1'} · Strong: ${(settings.strongModel || '').trim() || settings.model || 'llama3.1'}`
+                  : `${activeProfile !== 'strong' ? `${activeProfile.toUpperCase()} ARCHIVE · ` : ''}${settings.model || 'llama3.1'}`
             }
             processingMode={settings.processingMode === 'hybrid' ? 'hybrid' : 'light'}
             lightModelName={settings.model || 'llama3.1'}
@@ -1203,6 +1198,7 @@ export default function App() {
             }}
             onCancelSection={handleCancelSection}
             onCancelAll={handleCancelAllProcessing}
+            onOpenSettings={() => setSettingsOpen(true)}
             onBack={() => goToStep(2)}
             onContinue={() => {
               setStep4InitialTab('review');

@@ -250,19 +250,14 @@ function buildMockHybridMap(
 
 export function resolvePhase2ModelForSection(
   settings: LLMSettings,
-  sectionKey: SectionKey,
+  _sectionKey: SectionKey,
   phase2Tier: ModelTier,
-  keepStrongForExpProj: boolean
+  _keepStrongForExpProj?: boolean
 ): { tier: ModelTier; model: string } {
   const lightModel = settings.model.trim() || 'llama3.1';
   const strongModel = (settings.strongModel || '').trim() || lightModel;
 
-  const useStrong =
-    phase2Tier === 'strong' ||
-    (keepStrongForExpProj &&
-      (sectionKey === 'experience' || sectionKey === 'projects'));
-
-  return useStrong
+  return phase2Tier === 'strong'
     ? { tier: 'strong', model: strongModel }
     : { tier: 'light', model: lightModel };
 }

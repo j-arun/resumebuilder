@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowDown,
+  ArrowUp,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -184,7 +186,124 @@ function SlideCanvasView({
           </div>
         )}
 
-        {cfg.topic === 'summary-timeline' && cfg.designId !== 'kpi-banner' && (
+        {cfg.topic === 'summary-timeline' && cfg.designId === 'split-profile' && (
+          <div className={`grid flex-1 min-h-0 grid-cols-[36%_1fr] ${compact ? 'gap-1.5' : 'gap-5'}`}>
+            <div
+              className={`flex flex-col justify-between rounded-lg border min-h-0 overflow-hidden ${
+                compact ? 'p-1.5' : 'p-4'
+              }`}
+              style={{ backgroundColor: tintBg, borderColor: softBorder }}
+            >
+              <div className="min-h-0 space-y-1.5">
+                {hasPhoto && (
+                  <img
+                    src={model.photoDataUrl!}
+                    alt=""
+                    className={`rounded-lg object-cover object-top border border-white shadow-xs ${
+                      compact ? 'h-8 w-8' : 'h-20 w-20'
+                    }`}
+                  />
+                )}
+                <div className="min-w-0">
+                  <p
+                    className={`font-bold text-slate-900 leading-tight ${
+                      compact ? 'text-[6.5px] line-clamp-2' : 'text-lg'
+                    }`}
+                  >
+                    {model.name}
+                  </p>
+                  {model.headline && (
+                    <p
+                      className={`font-semibold leading-snug ${
+                        compact ? 'text-[4.5px] truncate mt-0.5' : 'text-[10.5px] mt-1 line-clamp-2'
+                      }`}
+                      style={{ color: primary }}
+                    >
+                      {model.headline}
+                    </p>
+                  )}
+                </div>
+                {!compact && model.contactLine && (
+                  <p className="text-[9px] leading-snug text-slate-600 line-clamp-2">
+                    {model.contactLine}
+                  </p>
+                )}
+              </div>
+
+              <div className={`grid grid-cols-2 ${compact ? 'gap-0.5 pt-1' : 'gap-2 pt-3 border-t'}`} style={{ borderColor: softBorder }}>
+                {model.kpis.slice(0, 4).map((k) => (
+                  <div key={k.label} className="min-w-0">
+                    <p
+                      className={`font-bold leading-none ${compact ? 'text-[5.5px]' : 'text-sm'}`}
+                      style={{ color: primary }}
+                    >
+                      {k.value}
+                    </p>
+                    <p
+                      className={`uppercase font-semibold text-slate-500 truncate ${
+                        compact ? 'text-[3.5px]' : 'text-[8px] mt-0.5'
+                      }`}
+                    >
+                      {k.label}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className={`flex flex-1 min-h-0 flex-col justify-between overflow-hidden ${compact ? 'gap-1' : 'gap-3'}`}>
+              <div className="min-h-0">
+                <p
+                  className={`font-bold uppercase tracking-wide ${
+                    compact ? 'text-[4.5px] mb-0.5' : 'text-[9px] mb-1.5'
+                  }`}
+                  style={{ color: primary }}
+                >
+                  Executive Profile
+                </p>
+                <p
+                  className={`text-slate-700 ${
+                    compact ? 'text-[4.5px] leading-tight line-clamp-5' : 'text-[11px] leading-relaxed line-clamp-5'
+                  }`}
+                >
+                  {model.summaryText || cfg.subtitle}
+                </p>
+              </div>
+              <div className={compact ? 'space-y-0.5' : 'space-y-2'}>
+                <p
+                  className={`font-bold uppercase tracking-wide ${
+                    compact ? 'text-[4.5px]' : 'text-[9px]'
+                  }`}
+                  style={{ color: secondary }}
+                >
+                  Experience Mix (Latest First)
+                </p>
+                {model.roleBars.slice(0, 4).map((rb) => (
+                  <div key={rb.label} className="space-y-0.5">
+                    <div
+                      className={`flex items-center justify-between gap-1 ${
+                        compact ? 'text-[4.5px]' : 'text-[10px]'
+                      }`}
+                    >
+                      <span className="truncate font-semibold text-slate-900">{rb.label}</span>
+                      <span className="shrink-0 text-slate-600 tabular-nums">{rb.display}</span>
+                    </div>
+                    <div className={`w-full overflow-hidden rounded-full bg-slate-100 ${compact ? 'h-1' : 'h-2'}`}>
+                      <div
+                        className="h-full rounded-full"
+                        style={{ width: `${rb.pct}%`, backgroundColor: rb.color }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {cfg.topic === 'summary-timeline' &&
+          cfg.designId !== 'kpi-banner' &&
+          cfg.designId !== 'split-profile' && (
           <div className={`flex flex-1 min-h-0 flex-col ${compact ? 'gap-1.5' : 'gap-3.5'}`}>
             <div
               className={`flex items-start justify-between gap-3 border-b ${
@@ -926,120 +1045,220 @@ function SlideCanvasView({
         )}
 
         {/* ─── TOPIC 5: EDUCATION, CREDENTIALS & CLOSING ─── */}
-        {cfg.topic === 'recognition-credentials' && (
-          <div className={`flex flex-1 min-h-0 flex-col ${compact ? 'gap-1' : 'gap-3'}`}>
-            <div>
-              <p
-                className={`font-bold uppercase tracking-wider ${
-                  compact ? 'text-[4.5px]' : 'text-[9px]'
-                }`}
-                style={{ color: primary }}
-              >
-                Background &amp; Contact
-              </p>
-              <p
-                className={`truncate font-bold text-slate-900 ${
-                  compact ? 'text-[7.5px] leading-tight' : 'text-xl leading-tight'
-                }`}
-              >
-                {cfg.title}
-              </p>
-            </div>
+        {cfg.topic === 'recognition-credentials' && (() => {
+          const combinedCredentials = [
+            ...model.education.map((e) => ({
+              badge: 'Education',
+              title: e.degree || e.institution || 'Degree',
+              meta: [e.institution, e.dates].filter(Boolean).join(' · '),
+              tone: primary,
+            })),
+            ...model.certifications.map((c) => ({
+              badge: 'Certification',
+              title: c.name || 'Certification',
+              meta: [c.issuer, c.date].filter(Boolean).join(' · '),
+              tone: secondary,
+            })),
+            ...model.awards.map((a) => ({
+              badge: 'Recognition',
+              title: a.title || 'Award',
+              meta: [a.issuer, a.date].filter(Boolean).join(' · '),
+              tone: secondary,
+            })),
+          ];
 
-            <div
-              className={`grid flex-1 min-h-0 ${
-                model.certifications.length > 0 || model.awards.length > 0
-                  ? 'grid-cols-2'
-                  : 'grid-cols-1'
-              } ${compact ? 'gap-1' : 'gap-3.5'}`}
-            >
-              <div
-                className={`rounded border overflow-hidden ${compact ? 'p-1.5' : 'p-3.5'}`}
-                style={{ backgroundColor: tintBg, borderColor: softBorder }}
-              >
+          return (
+            <div className={`flex flex-1 min-h-0 flex-col ${compact ? 'gap-1' : 'gap-3'}`}>
+              <div>
                 <p
-                  className={`font-bold uppercase ${compact ? 'text-[4.2px]' : 'text-[9px]'}`}
+                  className={`font-bold uppercase tracking-wider ${
+                    compact ? 'text-[4.5px]' : 'text-[9px]'
+                  }`}
                   style={{ color: primary }}
                 >
-                  Education
+                  Background &amp; Contact
                 </p>
-                <div className={compact ? 'mt-0.5 space-y-0.5' : 'mt-2.5 space-y-2.5'}>
-                  {model.education.slice(0, 4).map((e, i) => (
-                    <div key={i}>
-                      <p className={`truncate font-bold text-slate-900 ${compact ? 'text-[4.8px]' : 'text-[11px]'}`}>
-                        {e.degree || e.institution}
+                <p
+                  className={`truncate font-bold text-slate-900 ${
+                    compact ? 'text-[7.5px] leading-tight' : 'text-xl leading-tight'
+                  }`}
+                >
+                  {cfg.title}
+                </p>
+              </div>
+
+              {cfg.designId === 'milestone-strip' ? (
+                <div className={`flex flex-1 min-h-0 flex-col justify-center ${compact ? 'gap-1' : 'gap-3'}`}>
+                  <div className="flex items-center px-2">
+                    <div className="h-0.5 w-full" style={{ backgroundColor: softBorder }} />
+                  </div>
+                  <div
+                    className={`grid flex-1 min-h-0 ${compact ? 'gap-1' : 'gap-3'}`}
+                    style={{
+                      gridTemplateColumns: `repeat(${Math.min(4, Math.max(1, combinedCredentials.length))}, minmax(0, 1fr))`,
+                    }}
+                  >
+                    {combinedCredentials.slice(0, 4).map((item, i) => (
+                      <div
+                        key={i}
+                        className={`flex flex-col rounded-lg border bg-white overflow-hidden ${compact ? 'p-1' : 'p-3'}`}
+                        style={{
+                          borderColor: softBorder,
+                          borderTopWidth: compact ? 2 : 4,
+                          borderTopColor: item.tone,
+                        }}
+                      >
+                        <span
+                          className={`font-bold uppercase ${compact ? 'text-[3.8px]' : 'text-[8px]'}`}
+                          style={{ color: item.tone }}
+                        >
+                          {item.badge}
+                        </span>
+                        <p
+                          className={`font-bold text-slate-900 ${
+                            compact ? 'text-[4.6px] line-clamp-2 mt-0.5' : 'mt-1.5 text-[11px] leading-snug line-clamp-3'
+                          }`}
+                        >
+                          {item.title}
+                        </p>
+                        {!compact && item.meta && (
+                          <p className="mt-auto pt-2 text-[9px] text-slate-500 line-clamp-2">
+                            {item.meta}
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : cfg.designId === 'card-gallery' ? (
+                <div className={`grid flex-1 min-h-0 grid-cols-3 ${compact ? 'gap-1' : 'gap-2.5'}`}>
+                  {combinedCredentials.slice(0, 6).map((item, i) => (
+                    <div
+                      key={i}
+                      className={`rounded-lg border overflow-hidden flex flex-col ${compact ? 'p-1' : 'p-3'}`}
+                      style={{
+                        backgroundColor: i % 2 === 0 ? tintBg : '#FFFFFF',
+                        borderColor: softBorder,
+                      }}
+                    >
+                      <span
+                        className={`font-bold uppercase ${compact ? 'text-[3.8px]' : 'text-[7.5px]'}`}
+                        style={{ color: item.tone }}
+                      >
+                        {item.badge}
+                      </span>
+                      <p
+                        className={`font-bold text-slate-900 ${
+                          compact ? 'text-[4.5px] line-clamp-2 mt-0.5' : 'mt-1 text-[10.5px] leading-snug line-clamp-2'
+                        }`}
+                      >
+                        {item.title}
                       </p>
-                      {!compact && (
-                        <p className="truncate text-[9.5px] text-slate-600">
-                          {[e.institution, e.dates].filter(Boolean).join(' · ')}
+                      {!compact && item.meta && (
+                        <p className="mt-auto pt-1.5 truncate text-[8.5px] text-slate-500">
+                          {item.meta}
                         </p>
                       )}
                     </div>
                   ))}
                 </div>
-              </div>
-
-              {(model.certifications.length > 0 || model.awards.length > 0) && (
+              ) : (
                 <div
-                  className={`rounded border bg-white overflow-hidden ${compact ? 'p-1.5' : 'p-3.5'}`}
-                  style={{ borderColor: softBorder }}
+                  className={`grid flex-1 min-h-0 ${
+                    model.certifications.length > 0 || model.awards.length > 0
+                      ? 'grid-cols-2'
+                      : 'grid-cols-1'
+                  } ${compact ? 'gap-1' : 'gap-3.5'}`}
                 >
-                  <p
-                    className={`font-bold uppercase ${compact ? 'text-[4.2px]' : 'text-[9px]'}`}
-                    style={{ color: secondary }}
+                  <div
+                    className={`rounded border overflow-hidden ${compact ? 'p-1.5' : 'p-3.5'}`}
+                    style={{ backgroundColor: tintBg, borderColor: softBorder }}
                   >
-                    {model.certifications.length > 0 && model.awards.length > 0
-                      ? 'Certifications & Recognition'
-                      : model.certifications.length > 0
-                        ? 'Certifications'
-                        : 'Recognition'}
-                  </p>
-                  <div className={compact ? 'mt-0.5 space-y-0.5' : 'mt-2.5 space-y-2'}>
-                    {[
-                      ...model.certifications.map((c) => ({
-                        title: c.name || 'Certification',
-                        meta: [c.issuer, c.date].filter(Boolean).join(' · '),
-                      })),
-                      ...model.awards.map((a) => ({
-                        title: a.title || 'Award',
-                        meta: [a.issuer, a.date].filter(Boolean).join(' · '),
-                      })),
-                    ]
-                      .slice(0, 5)
-                      .map((it, i) => (
+                    <p
+                      className={`font-bold uppercase ${compact ? 'text-[4.2px]' : 'text-[9px]'}`}
+                      style={{ color: primary }}
+                    >
+                      Education
+                    </p>
+                    <div className={compact ? 'mt-0.5 space-y-0.5' : 'mt-2.5 space-y-2.5'}>
+                      {model.education.slice(0, 4).map((e, i) => (
                         <div key={i}>
-                          <p className={`truncate font-semibold text-slate-900 ${compact ? 'text-[4.8px]' : 'text-[10.5px]'}`}>
-                            {it.title}
+                          <p className={`truncate font-bold text-slate-900 ${compact ? 'text-[4.8px]' : 'text-[11px]'}`}>
+                            {e.degree || e.institution}
                           </p>
-                          {!compact && it.meta && (
-                            <p className="truncate text-[9px] text-slate-500">{it.meta}</p>
+                          {!compact && (
+                            <p className="truncate text-[9.5px] text-slate-600">
+                              {[e.institution, e.dates].filter(Boolean).join(' · ')}
+                            </p>
                           )}
                         </div>
                       ))}
+                    </div>
                   </div>
+
+                  {(model.certifications.length > 0 || model.awards.length > 0) && (
+                    <div
+                      className={`rounded border bg-white overflow-hidden ${compact ? 'p-1.5' : 'p-3.5'}`}
+                      style={{ borderColor: softBorder }}
+                    >
+                      <p
+                        className={`font-bold uppercase ${compact ? 'text-[4.2px]' : 'text-[9px]'}`}
+                        style={{ color: secondary }}
+                      >
+                        {model.certifications.length > 0 && model.awards.length > 0
+                          ? 'Certifications & Recognition'
+                          : model.certifications.length > 0
+                            ? 'Certifications'
+                            : 'Recognition'}
+                      </p>
+                      <div className={compact ? 'mt-0.5 space-y-0.5' : 'mt-2.5 space-y-2'}>
+                        {[
+                          ...model.certifications.map((c) => ({
+                            title: c.name || 'Certification',
+                            meta: [c.issuer, c.date].filter(Boolean).join(' · '),
+                          })),
+                          ...model.awards.map((a) => ({
+                            title: a.title || 'Award',
+                            meta: [a.issuer, a.date].filter(Boolean).join(' · '),
+                          })),
+                        ]
+                          .slice(0, 5)
+                          .map((it, i) => (
+                            <div key={i}>
+                              <p className={`truncate font-semibold text-slate-900 ${compact ? 'text-[4.8px]' : 'text-[10.5px]'}`}>
+                                {it.title}
+                              </p>
+                              {!compact && it.meta && (
+                                <p className="truncate text-[9px] text-slate-500">{it.meta}</p>
+                              )}
+                            </div>
+                          ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {cfg.designId === 'compact-closing' && (
+                <div
+                  className={`rounded flex items-center justify-between text-white ${
+                    compact ? 'px-2 py-1' : 'px-4 py-2.5'
+                  }`}
+                  style={{ backgroundColor: primary }}
+                >
+                  <span className={`font-bold truncate ${compact ? 'text-[5px]' : 'text-xs'}`}>
+                    Connect with {model.name}
+                  </span>
+                  {!compact && (
+                    <span className="truncate text-[10px] text-slate-200 ml-3">
+                      {model.contactLine}
+                    </span>
+                  )}
                 </div>
               )}
             </div>
-
-            {cfg.designId === 'compact-closing' && (
-              <div
-                className={`rounded flex items-center justify-between text-white ${
-                  compact ? 'px-2 py-1' : 'px-4 py-2.5'
-                }`}
-                style={{ backgroundColor: primary }}
-              >
-                <span className={`font-bold truncate ${compact ? 'text-[5px]' : 'text-xs'}`}>
-                  Connect with {model.name}
-                </span>
-                {!compact && (
-                  <span className="truncate text-[10px] text-slate-200 ml-3">
-                    {model.contactLine}
-                  </span>
-                )}
-              </div>
-            )}
-          </div>
-        )}
+          );
+        })()}
       </div>
 
       {/* Footer */}
@@ -1133,6 +1352,21 @@ export function PptStudioModal({
       updateSlideCount(prev, count, Boolean(resumeData.photoDataUrl))
     );
     setActiveIndex((prev) => Math.min(prev, count - 1));
+  };
+
+  const handleMoveSlide = (index: number, delta: -1 | 1) => {
+    const target = index + delta;
+    if (target < 0 || target >= config.slides.length) return;
+    setConfig((prev) => {
+      const next = [...prev.slides];
+      [next[index], next[target]] = [next[target], next[index]];
+      return { ...prev, slides: next };
+    });
+    if (safeIndex === index) {
+      setActiveIndex(target);
+    } else if (safeIndex === target) {
+      setActiveIndex(index);
+    }
   };
 
   const scrollCarousel = (dir: -1 | 1) => {
@@ -1286,26 +1520,50 @@ export function PptStudioModal({
                   const isActive = idx === safeIndex;
                   const def = getTopicDefinition(s.topic);
                   return (
-                    <button
+                    <div
                       key={s.id}
-                      type="button"
-                      onClick={() => setActiveIndex(idx)}
-                      className={`w-full rounded-lg border px-3 py-2 text-left transition-colors ${
+                      className={`flex items-stretch rounded-lg border transition-colors ${
                         isActive
                           ? 'border-slate-900 bg-slate-900 text-white'
                           : 'border-slate-200 bg-slate-50/70 text-slate-800 hover:bg-slate-100'
                       }`}
                     >
-                      <div className="flex items-center justify-between gap-2 text-[10.5px]">
-                        <span className={isActive ? 'text-slate-300 font-semibold' : 'text-slate-500 font-semibold'}>
-                          Slide {idx + 1}
-                        </span>
-                        <span className={isActive ? 'text-slate-300' : 'text-slate-400'}>
-                          {def.shortLabel}
-                        </span>
+                      <button
+                        type="button"
+                        onClick={() => setActiveIndex(idx)}
+                        className="min-w-0 flex-1 px-3 py-2 text-left"
+                      >
+                        <div className="flex items-center justify-between gap-2 text-[10.5px]">
+                          <span className={isActive ? 'text-slate-300 font-semibold' : 'text-slate-500 font-semibold'}>
+                            Slide {idx + 1}
+                          </span>
+                          <span className={isActive ? 'text-slate-300' : 'text-slate-400'}>
+                            {def.shortLabel}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 truncate text-xs font-medium">{s.title}</p>
+                      </button>
+                      <div className={`flex flex-col justify-center gap-0.5 border-l px-1 ${isActive ? 'border-slate-700' : 'border-slate-200'}`}>
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          onClick={() => handleMoveSlide(idx, -1)}
+                          aria-label={`Move Slide ${idx + 1} up`}
+                          className={`rounded p-0.5 disabled:opacity-25 ${isActive ? 'text-slate-300 hover:bg-slate-800 hover:text-white' : 'text-slate-500 hover:bg-white hover:text-slate-900'}`}
+                        >
+                          <ArrowUp className="h-3 w-3" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === config.slides.length - 1}
+                          onClick={() => handleMoveSlide(idx, 1)}
+                          aria-label={`Move Slide ${idx + 1} down`}
+                          className={`rounded p-0.5 disabled:opacity-25 ${isActive ? 'text-slate-300 hover:bg-slate-800 hover:text-white' : 'text-slate-500 hover:bg-white hover:text-slate-900'}`}
+                        >
+                          <ArrowDown className="h-3 w-3" />
+                        </button>
                       </div>
-                      <p className="mt-0.5 truncate text-xs font-medium">{s.title}</p>
-                    </button>
+                    </div>
                   );
                 })}
               </div>

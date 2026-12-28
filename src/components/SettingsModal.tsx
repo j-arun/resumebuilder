@@ -29,8 +29,13 @@ interface SettingsModalProps {
   onSave: (next: LLMSettings) => void;
 }
 
-function makeDraftKey(s: LLMSettings): string {
+function makeLightKey(s: LLMSettings): string {
   return `${s.mockMode ? 'mock' : 'live'}|${s.baseUrl.trim()}|${s.model.trim()}|${s.apiKey}`;
+}
+
+function makeStrongKey(s: LLMSettings): string {
+  const strong = (s.strongModel || '').trim() || s.model.trim();
+  return `${s.mockMode ? 'mock' : 'live'}|${s.baseUrl.trim()}|${strong}|${s.apiKey}`;
 }
 
 export function SettingsModal({
@@ -45,9 +50,15 @@ export function SettingsModal({
 }: SettingsModalProps) {
   const [draft, setDraft] = useState<LLMSettings>(settings);
   const [testing, setTesting] = useState(false);
+  const [testingStrong, setTestingStrong] = useState(false);
   const [loadingModels, setLoadingModels] = useState(false);
   const [models, setModels] = useState<string[]>([]);
   const [verifiedKey, setVerifiedKey] = useState<string | null>(null);
+  const [verifiedStrongKey, setVerifiedStrongKey] = useState<string | null>(null);
+  const [strongStatus, setStrongStatus] = useState<{
+    ok: boolean;
+    message: string;
+  } | null>(null);
   const [status, setStatus] = useState<{
     ok: boolean;
     message: string;
@@ -64,7 +75,9 @@ export function SettingsModal({
         strongModel: settings.strongModel || '',
       });
       setStatus(null);
+      setStrongStatus(null);
       setVerifiedKey(null);
+      setVerifiedStrongKey(null);
     }
   }, [open, settings, activeProfile]);
 
@@ -79,8 +92,10 @@ export function SettingsModal({
 
   if (!open) return null;
 
-  const currentKey = makeDraftKey(draft);
+  const currentKey = makeLightKey(draft);
   const isCurrentVerified = verifiedKey === currentKey;
+  const currentStrongKey = makeStrongKey(draft);
+  const isStrongVerified = verifiedStrongKey === currentStrongKey;
   const profileDef = PROFILE_DEFINITIONS[activeProfile];
 
   const handleTest = async () => {
@@ -99,6 +114,30 @@ export function SettingsModal({
     setTesting(false);
   };
 
+  const handleTestStrong = async () => {
+    const strongName = (draft.strongModel || '').trim();
+    if (!strongName) {
+      setStrongStatus({
+        ok: false,
+        message: 'Enter or select a Strong model name above before testing.',
+      });
+      return;
+    }
+    setTestingStrong(true);
+    setStrongStatus(null);
+    const result = await testLocalConnection({ ...draft, model: strongName });
+    setStrongStatus({ ok: result.ok, message: result.message });
+    if (result.models.length > 0) {
+      setModels(result.models);
+    }
+    if (result.ok) {
+      setVerifiedStrongKey(currentStrongKey);
+    } else if (verifiedStrongKey === currentStrongKey) {
+      setVerifiedStrongKey(null);
+    }
+    setTestingStrong(false);
+  };
+
   const handleLoadModels = async () => {
     setLoadingModels(true);
     setStatus(null);
@@ -110,15 +149,28 @@ export function SettingsModal({
         const exists = list.some(
           (m) => m === currentModel || m === `${currentModel}:latest` || m.startsWith(`${currentModel}:`)
         );
-        if (exists) {
+        const strongModelTrim = (draft.strongModel || '').trim();
+        const strongExists =
+          draft.processingMode !== 'hybrid' ||
+          !strongModelTrim ||
+          list.some(
+            (m) =>
+              m === strongModelTrim ||
+              m === `${strongModelTrim}:latest` ||
+              m.startsWith(`${strongModelTrim}:`)
+          );
+        if (exists && strongExists) {
           setStatus({
             ok: true,
-            message: `Found ${list.length} ${list.length === 1 ? 'model' : 'models'} at ${draft.baseUrl}. "${currentModel}" is available — click Test Selected Model to verify.`,
+            message: `Found ${list.length} ${list.length === 1 ? 'model' : 'models'} at ${draft.baseUrl}. Click a model chip to assign Light or Strong.`,
           });
         } else {
+          const missing: string[] = [];
+          if (!exists) missing.push(`Light "${currentModel || '(empty)'}"`);
+          if (!strongExists) missing.push(`Strong "${strongModelTrim}"`);
           setStatus({
             ok: false,
-            message: `Found ${list.length} ${list.length === 1 ? 'model' : 'models'}, but "${currentModel || '(empty)'}" is not installed there. Pick an available model below and click Test Selected Model.`,
+            message: `Found ${list.length} ${list.length === 1 ? 'model' : 'models'}, but ${missing.join(' and ')} ${missing.length === 1 ? 'is' : 'are'} not installed there. Pick from the detected models below.`,
           });
         }
       } else {
@@ -433,28 +485,64 @@ export function SettingsModal({
           {draft.processingMode === 'hybrid' && (
             <div className="rounded-lg border border-blue-200 bg-blue-50/50 p-3.5 space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <label
-                  htmlFor="llm-strong-model"
-                  className="block text-xs font-semibold text-slate-900"
+                <div className="flex items-center gap-2">
+                  <label
+                    htmlFor="llm-strong-model"
+                    className="block text-xs font-semibold text-slate-900"
+                  >
+                    Strong Model (Deep — Phase 1 &amp; Strong Phase 2)
+                  </label>
+                  {!draft.mockMode && (draft.strongModel || '').trim() && (
+                    <span
+                      className={`rounded border px-1.5 py-0.5 text-[10px] font-medium ${
+                        isStrongVerified
+                          ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                          : 'border-amber-200 bg-amber-50 text-amber-700'
+                      }`}
+                    >
+                      {isStrongVerified ? 'Verified' : 'Not tested'}
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  disabled={draft.mockMode || testingStrong}
+                  onClick={handleTestStrong}
+                  className="inline-flex items-center gap-1 rounded border border-blue-300 bg-white px-2.5 py-1 text-[11px] font-medium text-blue-900 hover:bg-blue-50 disabled:opacity-50 transition-colors"
                 >
-                  Strong Model (Deep — Phase 1 &amp; Strong Phase 2)
-                </label>
-                <span className="text-[11px] text-slate-500">
-                  Uses the same Base URL above
-                </span>
+                  {testingStrong && <Loader2 className="h-3 w-3 animate-spin" />}
+                  <span>Test Strong Model</span>
+                </button>
               </div>
               <input
                 id="llm-strong-model"
                 type="text"
                 list="local-llm-models"
                 value={draft.strongModel || ''}
-                onChange={(e) =>
-                  setDraft((prev) => ({ ...prev, strongModel: e.target.value }))
-                }
+                onChange={(e) => {
+                  setDraft((prev) => ({ ...prev, strongModel: e.target.value }));
+                  setStrongStatus(null);
+                }}
                 disabled={draft.mockMode}
                 placeholder="e.g. qwen3:14b or llama3.1:14b (blank = falls back to Light Model above)"
                 className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none disabled:bg-slate-50 disabled:text-slate-400"
               />
+              {strongStatus && (
+                <div
+                  className={`flex items-start gap-2 rounded-md border px-2.5 py-1.5 text-[11px] ${
+                    strongStatus.ok
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                      : 'border-red-200 bg-red-50 text-red-900'
+                  }`}
+                >
+                  {strongStatus.ok ? (
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600 mt-0.5" />
+                  ) : (
+                    <AlertCircle className="h-3.5 w-3.5 shrink-0 text-red-600 mt-0.5" />
+                  )}
+                  <span className="break-words">{strongStatus.message}</span>
+                </div>
+              )}
               {models.length > 0 && !draft.mockMode && (
                 <div className="flex flex-wrap gap-1.5 pt-0.5">
                   {models.map((m) => {
@@ -463,9 +551,10 @@ export function SettingsModal({
                       <button
                         key={`strong-${m}`}
                         type="button"
-                        onClick={() =>
-                          setDraft((prev) => ({ ...prev, strongModel: m }))
-                        }
+                        onClick={() => {
+                          setDraft((prev) => ({ ...prev, strongModel: m }));
+                          setStrongStatus(null);
+                        }}
                         className={`rounded border px-2 py-1 font-mono text-[11px] transition-colors ${
                           selected
                             ? 'border-blue-900 bg-blue-900 text-white'
@@ -608,7 +697,11 @@ export function SettingsModal({
               className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 transition-colors"
             >
               {testing && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              <span>Test Selected Model</span>
+              <span>
+                {draft.processingMode === 'hybrid'
+                  ? 'Test Light Model'
+                  : 'Test Selected Model'}
+              </span>
             </button>
             <div className="flex items-center gap-2">
               <button

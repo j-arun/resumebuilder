@@ -314,8 +314,167 @@ export async function exportDeckToPptx(
           });
           by += 0.44;
         });
+      } else if (cfg.designId === 'split-profile') {
+        // Left accent-tinted profile rail + right story & role-group bars
+        const railW = 3.2;
+        slide.addShape(pptx.ShapeType.rect, {
+          x: M,
+          y: 0.34,
+          w: railW,
+          h: 4.62,
+          fill: { color: tintBg },
+          line: { color: softBorder, width: 0.75 },
+        });
+        let ry = 0.56;
+        if (hasPhoto) {
+          addPhotoBox(slide, model.photoDataUrl, M + 0.24, ry, 1.15);
+          ry += 1.3;
+        }
+        slide.addText(clip(model.name, 40), {
+          x: M + 0.24,
+          y: ry,
+          w: railW - 0.48,
+          h: 0.62,
+          fontFace: FONT,
+          fontSize: 19,
+          bold: true,
+          color: '0F172A',
+          valign: 'top',
+        });
+        ry += 0.66;
+        if (model.headline) {
+          slide.addText(clip(model.headline, 72), {
+            x: M + 0.24,
+            y: ry,
+            w: railW - 0.48,
+            h: 0.48,
+            fontFace: FONT,
+            fontSize: 10.5,
+            bold: true,
+            color: primary,
+            valign: 'top',
+          });
+          ry += 0.5;
+        }
+        if (model.contactLine) {
+          slide.addText(clip(model.contactLine, 110), {
+            x: M + 0.24,
+            y: ry,
+            w: railW - 0.48,
+            h: 0.55,
+            fontFace: FONT,
+            fontSize: 8.5,
+            color: '475569',
+            valign: 'top',
+          });
+        }
+        slide.addShape(pptx.ShapeType.line, {
+          x: M + 0.24,
+          y: 3.68,
+          w: railW - 0.48,
+          h: 0,
+          line: { color: softBorder, width: 0.75 },
+        });
+        model.kpis.slice(0, 4).forEach((k, i) => {
+          const kx = M + 0.24 + (i % 2) * 1.4;
+          const ky = 3.82 + Math.floor(i / 2) * 0.56;
+          slide.addText(k.value, {
+            x: kx,
+            y: ky,
+            w: 1.32,
+            h: 0.28,
+            fontFace: FONT,
+            fontSize: 13.5,
+            bold: true,
+            color: primary,
+          });
+          slide.addText(k.label.toUpperCase(), {
+            x: kx,
+            y: ky + 0.27,
+            w: 1.32,
+            h: 0.18,
+            fontFace: FONT,
+            fontSize: 7.5,
+            bold: true,
+            color: '64748B',
+          });
+        });
+
+        const rx = M + railW + 0.42;
+        const rw = W - rx - M;
+        slide.addText('EXECUTIVE PROFILE', {
+          x: rx,
+          y: 0.42,
+          w: rw,
+          h: 0.24,
+          fontFace: FONT,
+          fontSize: 9,
+          bold: true,
+          color: primary,
+        });
+        slide.addText(clip(model.summaryText || cfg.subtitle, 480), {
+          x: rx,
+          y: 0.72,
+          w: rw,
+          h: 1.95,
+          fontFace: FONT,
+          fontSize: 11,
+          color: '334155',
+          valign: 'top',
+          lineSpacingMultiple: 1.3,
+        });
+        slide.addText('EXPERIENCE MIX (LATEST FIRST)', {
+          x: rx,
+          y: 2.86,
+          w: rw,
+          h: 0.24,
+          fontFace: FONT,
+          fontSize: 9,
+          bold: true,
+          color: secondary,
+        });
+        let by = 3.18;
+        model.roleBars.slice(0, 4).forEach((rb) => {
+          slide.addText(clip(rb.label, 38), {
+            x: rx,
+            y: by,
+            w: rw - 1.0,
+            h: 0.22,
+            fontFace: FONT,
+            fontSize: 9.8,
+            bold: true,
+            color: '0F172A',
+          });
+          slide.addText(rb.display, {
+            x: rx + rw - 1.0,
+            y: by,
+            w: 1.0,
+            h: 0.22,
+            fontFace: FONT,
+            fontSize: 9.2,
+            color: '475569',
+            align: 'right',
+          });
+          slide.addShape(pptx.ShapeType.rect, {
+            x: rx,
+            y: by + 0.22,
+            w: rw,
+            h: 0.13,
+            fill: { color: 'F1F5F9' },
+            line: { color: 'E2E8F0', width: 0.3 },
+          });
+          slide.addShape(pptx.ShapeType.rect, {
+            x: rx,
+            y: by + 0.22,
+            w: (rw * rb.pct) / 100,
+            h: 0.13,
+            fill: { color: c(rb.color) },
+            line: { color: c(rb.color), width: 0 },
+          });
+          by += 0.45;
+        });
       } else {
-        // White executive masthead (hero-timeline, split-profile, editorial-arc)
+        // White executive masthead (hero-timeline, editorial-arc)
         const textW = hasPhoto ? 7.45 : W - M * 2;
         slide.addText(model.name, {
           x: M,
@@ -1229,142 +1388,279 @@ export async function exportDeckToPptx(
       addSlideHeader(slide, cfg, model.accent.value, 'Background & Contact');
       const hasCerts = model.certifications.length > 0;
       const hasAwards = model.awards.length > 0;
-      const rightItems = [
+      const combinedItems = [
+        ...model.education.map((edu) => ({
+          badge: 'EDUCATION',
+          title: edu.degree || edu.institution || 'Degree',
+          meta: [edu.institution, edu.dates].filter(Boolean).join(' · '),
+          tone: primary,
+        })),
         ...model.certifications.map((cItem) => ({
+          badge: 'CERTIFICATION',
           title: cItem.name || 'Certification',
           meta: [cItem.issuer, cItem.date].filter(Boolean).join(' · '),
-          kind: 'Certification',
+          tone: secondary,
         })),
         ...model.awards.map((aItem) => ({
+          badge: 'RECOGNITION',
           title: aItem.title || 'Recognition',
           meta: [aItem.issuer, aItem.date].filter(Boolean).join(' · '),
-          kind: 'Recognition',
+          tone: secondary,
         })),
-      ].slice(0, 5);
+      ];
 
-      const cw = hasCerts || hasAwards ? (W - M * 2 - 0.32) / 2 : W - M * 2;
-      slide.addShape(pptx.ShapeType.rect, {
-        x: M,
-        y: 1.35,
-        w: cw,
-        h: cfg.designId === 'compact-closing' ? 2.55 : 3.55,
-        fill: { color: tintBg },
-        line: { color: softBorder, width: 0.75 },
-      });
-      slide.addText('EDUCATION', {
-        x: M + 0.22,
-        y: 1.54,
-        w: cw - 0.44,
-        h: 0.22,
-        fontFace: FONT,
-        fontSize: 9,
-        bold: true,
-        color: primary,
-      });
-      let ey = 1.88;
-      model.education.slice(0, 4).forEach((edu) => {
-        slide.addText(clip(edu.degree || edu.institution || 'Degree', 44), {
-          x: M + 0.22,
-          y: ey,
-          w: cw - 0.44,
-          h: 0.28,
-          fontFace: FONT,
-          fontSize: 11.5,
-          bold: true,
-          color: '0F172A',
+      if (cfg.designId === 'milestone-strip') {
+        const strip = combinedItems.slice(0, 4);
+        slide.addShape(pptx.ShapeType.line, {
+          x: M + 0.1,
+          y: 1.56,
+          w: W - M * 2 - 0.2,
+          h: 0,
+          line: { color: softBorder, width: 1.5 },
         });
-        slide.addText(clip([edu.institution, edu.dates].filter(Boolean).join(' · '), 50), {
-          x: M + 0.22,
-          y: ey + 0.28,
-          w: cw - 0.44,
-          h: 0.22,
-          fontFace: FONT,
-          fontSize: 9.2,
-          color: '475569',
+        const cw =
+          (W - M * 2 - (Math.max(1, strip.length) - 1) * 0.22) /
+          Math.max(1, strip.length);
+        strip.forEach((it, idx) => {
+          const cx = M + idx * (cw + 0.22);
+          slide.addShape(pptx.ShapeType.rect, {
+            x: cx,
+            y: 1.82,
+            w: cw,
+            h: 3.05,
+            fill: { color: 'FFFFFF' },
+            line: { color: softBorder, width: 0.75 },
+          });
+          slide.addShape(pptx.ShapeType.rect, {
+            x: cx,
+            y: 1.82,
+            w: cw,
+            h: 0.1,
+            fill: { color: it.tone },
+            line: { color: it.tone, width: 0 },
+          });
+          slide.addText(it.badge, {
+            x: cx + 0.18,
+            y: 2.04,
+            w: cw - 0.36,
+            h: 0.22,
+            fontFace: FONT,
+            fontSize: 8,
+            bold: true,
+            color: it.tone,
+          });
+          slide.addText(clip(it.title, 54), {
+            x: cx + 0.18,
+            y: 2.34,
+            w: cw - 0.36,
+            h: 1.2,
+            fontFace: FONT,
+            fontSize: 12,
+            bold: true,
+            color: '0F172A',
+            valign: 'top',
+          });
+          if (it.meta) {
+            slide.addText(clip(it.meta, 68), {
+              x: cx + 0.18,
+              y: 3.95,
+              w: cw - 0.36,
+              h: 0.72,
+              fontFace: FONT,
+              fontSize: 9.2,
+              color: '64748B',
+              valign: 'bottom',
+            });
+          }
         });
-        ey += 0.68;
-      });
+      } else if (cfg.designId === 'card-gallery') {
+        const cards = combinedItems.slice(0, 6);
+        const cols = 3;
+        const rows = Math.max(1, Math.ceil(cards.length / cols));
+        const cw = (W - M * 2 - (cols - 1) * 0.24) / cols;
+        const ch = (3.55 - (rows - 1) * 0.24) / rows;
+        cards.forEach((it, idx) => {
+          const cx = M + (idx % cols) * (cw + 0.24);
+          const cy = 1.35 + Math.floor(idx / cols) * (ch + 0.24);
+          slide.addShape(pptx.ShapeType.rect, {
+            x: cx,
+            y: cy,
+            w: cw,
+            h: ch,
+            fill: { color: idx % 2 === 0 ? tintBg : 'FFFFFF' },
+            line: { color: softBorder, width: 0.75 },
+          });
+          slide.addText(it.badge, {
+            x: cx + 0.18,
+            y: cy + 0.18,
+            w: cw - 0.36,
+            h: 0.2,
+            fontFace: FONT,
+            fontSize: 7.8,
+            bold: true,
+            color: it.tone,
+          });
+          slide.addText(clip(it.title, 48), {
+            x: cx + 0.18,
+            y: cy + 0.44,
+            w: cw - 0.36,
+            h: ch - 0.9,
+            fontFace: FONT,
+            fontSize: 11,
+            bold: true,
+            color: '0F172A',
+            valign: 'top',
+          });
+          if (it.meta) {
+            slide.addText(clip(it.meta, 52), {
+              x: cx + 0.18,
+              y: cy + ch - 0.4,
+              w: cw - 0.36,
+              h: 0.26,
+              fontFace: FONT,
+              fontSize: 8.8,
+              color: '64748B',
+            });
+          }
+        });
+      } else {
+        const rightItems = [
+          ...model.certifications.map((cItem) => ({
+            title: cItem.name || 'Certification',
+            meta: [cItem.issuer, cItem.date].filter(Boolean).join(' · '),
+            kind: 'Certification',
+          })),
+          ...model.awards.map((aItem) => ({
+            title: aItem.title || 'Recognition',
+            meta: [aItem.issuer, aItem.date].filter(Boolean).join(' · '),
+            kind: 'Recognition',
+          })),
+        ].slice(0, 5);
 
-      if (rightItems.length > 0) {
-        const rx = M + cw + 0.32;
+        const cw = hasCerts || hasAwards ? (W - M * 2 - 0.32) / 2 : W - M * 2;
         slide.addShape(pptx.ShapeType.rect, {
-          x: rx,
+          x: M,
           y: 1.35,
           w: cw,
           h: cfg.designId === 'compact-closing' ? 2.55 : 3.55,
-          fill: { color: 'FFFFFF' },
+          fill: { color: tintBg },
           line: { color: softBorder, width: 0.75 },
         });
-        slide.addText(
-          hasCerts && hasAwards
-            ? 'CERTIFICATIONS & RECOGNITION'
-            : hasCerts
-              ? 'CERTIFICATIONS'
-              : 'RECOGNITION',
-          {
-            x: rx + 0.22,
-            y: 1.54,
+        slide.addText('EDUCATION', {
+          x: M + 0.22,
+          y: 1.54,
+          w: cw - 0.44,
+          h: 0.22,
+          fontFace: FONT,
+          fontSize: 9,
+          bold: true,
+          color: primary,
+        });
+        let ey = 1.88;
+        model.education.slice(0, 4).forEach((edu) => {
+          slide.addText(clip(edu.degree || edu.institution || 'Degree', 44), {
+            x: M + 0.22,
+            y: ey,
             w: cw - 0.44,
-            h: 0.22,
+            h: 0.28,
             fontFace: FONT,
-            fontSize: 9,
-            bold: true,
-            color: secondary,
-          }
-        );
-        let ry = 1.88;
-        rightItems.forEach((it) => {
-          slide.addText(clip(it.title, 44), {
-            x: rx + 0.22,
-            y: ry,
-            w: cw - 0.44,
-            h: 0.25,
-            fontFace: FONT,
-            fontSize: 10.5,
+            fontSize: 11.5,
             bold: true,
             color: '0F172A',
           });
-          slide.addText(clip(it.meta || it.kind, 48), {
-            x: rx + 0.22,
-            y: ry + 0.24,
+          slide.addText(clip([edu.institution, edu.dates].filter(Boolean).join(' · '), 50), {
+            x: M + 0.22,
+            y: ey + 0.28,
             w: cw - 0.44,
-            h: 0.2,
+            h: 0.22,
             fontFace: FONT,
-            fontSize: 8.8,
-            color: '64748B',
+            fontSize: 9.2,
+            color: '475569',
           });
-          ry += 0.56;
+          ey += 0.68;
         });
-      }
 
-      if (cfg.designId === 'compact-closing') {
-        slide.addShape(pptx.ShapeType.rect, {
-          x: M,
-          y: 4.1,
-          w: W - M * 2,
-          h: 0.9,
-          fill: { color: primary },
-          line: { color: primary, width: 0 },
-        });
-        slide.addText(`Connect with ${model.name}`, {
-          x: M + 0.26,
-          y: 4.24,
-          w: W - M * 2 - 0.52,
-          h: 0.3,
-          fontFace: FONT,
-          fontSize: 13.5,
-          bold: true,
-          color: 'FFFFFF',
-        });
-        slide.addText(clip(model.contactLine || model.headline, 120), {
-          x: M + 0.26,
-          y: 4.56,
-          w: W - M * 2 - 0.52,
-          h: 0.26,
-          fontFace: FONT,
-          fontSize: 10,
-          color: 'E2E8F0',
-        });
+        if (rightItems.length > 0) {
+          const rx = M + cw + 0.32;
+          slide.addShape(pptx.ShapeType.rect, {
+            x: rx,
+            y: 1.35,
+            w: cw,
+            h: cfg.designId === 'compact-closing' ? 2.55 : 3.55,
+            fill: { color: 'FFFFFF' },
+            line: { color: softBorder, width: 0.75 },
+          });
+          slide.addText(
+            hasCerts && hasAwards
+              ? 'CERTIFICATIONS & RECOGNITION'
+              : hasCerts
+                ? 'CERTIFICATIONS'
+                : 'RECOGNITION',
+            {
+              x: rx + 0.22,
+              y: 1.54,
+              w: cw - 0.44,
+              h: 0.22,
+              fontFace: FONT,
+              fontSize: 9,
+              bold: true,
+              color: secondary,
+            }
+          );
+          let ry = 1.88;
+          rightItems.forEach((it) => {
+            slide.addText(clip(it.title, 44), {
+              x: rx + 0.22,
+              y: ry,
+              w: cw - 0.44,
+              h: 0.25,
+              fontFace: FONT,
+              fontSize: 10.5,
+              bold: true,
+              color: '0F172A',
+            });
+            slide.addText(clip(it.meta || it.kind, 48), {
+              x: rx + 0.22,
+              y: ry + 0.24,
+              w: cw - 0.44,
+              h: 0.2,
+              fontFace: FONT,
+              fontSize: 8.8,
+              color: '64748B',
+            });
+            ry += 0.56;
+          });
+        }
+
+        if (cfg.designId === 'compact-closing') {
+          slide.addShape(pptx.ShapeType.rect, {
+            x: M,
+            y: 4.1,
+            w: W - M * 2,
+            h: 0.9,
+            fill: { color: primary },
+            line: { color: primary, width: 0 },
+          });
+          slide.addText(`Connect with ${model.name}`, {
+            x: M + 0.26,
+            y: 4.24,
+            w: W - M * 2 - 0.52,
+            h: 0.3,
+            fontFace: FONT,
+            fontSize: 13.5,
+            bold: true,
+            color: 'FFFFFF',
+          });
+          slide.addText(clip(model.contactLine || model.headline, 120), {
+            x: M + 0.26,
+            y: 4.56,
+            w: W - M * 2 - 0.52,
+            h: 0.26,
+            fontFace: FONT,
+            fontSize: 10,
+            color: 'E2E8F0',
+          });
+        }
       }
     }
 

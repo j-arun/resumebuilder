@@ -62,6 +62,7 @@ interface Step3ProcessProps {
   onRunSection: (key: SectionKey) => void;
   onCancelSection?: (key: SectionKey) => void;
   onCancelAll?: () => void;
+  onOpenSettings?: () => void;
   onBack: () => void;
   onContinue: () => void;
 }
@@ -94,6 +95,7 @@ export function Step3Process({
   onRunSection,
   onCancelSection,
   onCancelAll,
+  onOpenSettings,
   onBack,
   onContinue,
 }: Step3ProcessProps) {
@@ -468,18 +470,11 @@ export function Step3Process({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="space-y-1">
                 <p className="text-xs font-semibold text-slate-900">
-                  Phase 2 — Choose Model for Formatting Buckets
+                  Phase 2 — Choose Model for Formatting All Sections
                 </p>
-                <label className="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={keepStrongForExpProj}
-                    disabled={phase2Tier === 'strong' || busy}
-                    onChange={(e) => onChangeKeepStrongForExpProj(e.target.checked)}
-                    className="rounded border-slate-300 text-slate-900 focus:ring-slate-900 disabled:opacity-50"
-                  />
-                  <span>Keep Strong only for Experience &amp; Projects</span>
-                </label>
+                <p className="text-[11px] text-slate-500">
+                  Every section runs on the exact model selected here — Light never upgrades individual sections to Strong.
+                </p>
               </div>
 
               <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5">
@@ -518,14 +513,24 @@ export function Step3Process({
 
             {lightModelName.trim().toLowerCase() ===
               strongModelName.trim().toLowerCase() && (
-              <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950">
-                <AlertCircle className="h-4 w-4 shrink-0 text-amber-600 mt-0.5" />
-                <span>
-                  Both <strong>Light</strong> and <strong>Strong</strong> are currently set to{' '}
-                  <span className="font-mono font-semibold">{lightModelName}</span>. Open{' '}
-                  <strong>Settings</strong> and set a different smaller model for Light and a
-                  larger model for Strong.
-                </span>
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+                <div className="flex items-start gap-2 min-w-0 flex-1">
+                  <AlertCircle className="h-4 w-4 shrink-0 text-amber-600 mt-0.5" />
+                  <span>
+                    Both <strong>Light</strong> and <strong>Strong</strong> are currently set to{' '}
+                    <span className="font-mono font-semibold">{lightModelName}</span>. Set a
+                    different smaller model for Light and a larger model for Strong in Settings.
+                  </span>
+                </div>
+                {onOpenSettings && (
+                  <button
+                    type="button"
+                    onClick={onOpenSettings}
+                    className="rounded-md border border-amber-400 bg-white px-2.5 py-1 text-[11px] font-medium text-amber-900 hover:bg-amber-100 shrink-0 transition-colors"
+                  >
+                    Open Settings
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -679,10 +684,7 @@ export function Step3Process({
           const elapsedMs = getSectionDurationMs(state);
           const variants = sectionVariants[key];
           const hasBothVariants = Boolean(variants?.light && variants?.strong);
-          const willUseStrong =
-            isHybrid &&
-            (phase2Tier === 'strong' ||
-              (keepStrongForExpProj && (key === 'experience' || key === 'projects')));
+          const willUseStrong = isHybrid && phase2Tier === 'strong';
 
           return (
             <div key={key}>
@@ -705,23 +707,25 @@ export function Step3Process({
                       </p>
                       {isHybrid && (
                         <span
-                          className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
+                          className={`rounded px-1.5 py-0.5 text-[10px] font-medium font-mono ${
                             willUseStrong
                               ? 'bg-blue-50 text-blue-800 border border-blue-200'
                               : 'bg-slate-100 text-slate-600 border border-slate-200'
                           }`}
                         >
-                          {willUseStrong ? 'Strong' : 'Light'}
+                          {willUseStrong
+                            ? `Strong · ${strongModelName}`
+                            : `Light · ${lightModelName}`}
                         </span>
                       )}
                       {isHybrid && variants?.light && !hasBothVariants && (
                         <span className="text-[10px] text-slate-400">
-                          Light saved
+                          Light saved ({variants.light.model})
                         </span>
                       )}
                       {isHybrid && variants?.strong && !hasBothVariants && (
                         <span className="text-[10px] text-blue-500">
-                          Strong saved
+                          Strong saved ({variants.strong.model})
                         </span>
                       )}
                       {(state.status === 'done' ||
