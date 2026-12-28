@@ -200,7 +200,9 @@ export default function App() {
         rawBlocks: blocks,
         resumeData: overrides?.resumeData ?? resumeDataRef.current,
         editedSections,
-        sectionStatuses: overrides?.sectionStatuses ?? statusesRef.current,
+        sectionStatuses: normalizeSectionStatuses(
+          overrides?.sectionStatuses ?? statusesRef.current
+        ),
         selectedTemplate,
         templateLayout: layout,
         skippedQuestionIds: [],
@@ -360,7 +362,7 @@ export default function App() {
         rawBlocks: blocks,
         resumeData,
         editedSections,
-        sectionStatuses: statuses,
+        sectionStatuses: normalizeSectionStatuses(statuses),
         selectedTemplate,
         templateLayout: layout,
         // Never suppress discrepancies permanently across sessions/reopens
@@ -756,7 +758,7 @@ export default function App() {
             status: 'idle',
             error: 'Cancelled by user.',
             updatedAt: Date.now(),
-            startedAt,
+            startedAt: undefined,
             durationMs,
           },
         }));
@@ -815,7 +817,24 @@ export default function App() {
     const controller = activeControllersRef.current[key];
     if (controller) {
       controller.abort();
+      delete activeControllersRef.current[key];
     }
+    const nextStatuses: Record<SectionKey, SectionProcessState> = {
+      ...statusesRef.current,
+      [key]: {
+        ...(statusesRef.current[key] ?? createInitialSectionStatuses()[key]),
+        status: 'idle',
+        startedAt: undefined,
+        error: 'Cancelled by user.',
+        updatedAt: Date.now(),
+      },
+    };
+    statusesRef.current = nextStatuses;
+    setStatuses(nextStatuses);
+    if (Object.keys(activeControllersRef.current).length === 0) {
+      setIsProcessing(false);
+    }
+    void flushRecordNow({ sectionStatuses: nextStatuses });
   };
 
   const handleCancelAllProcessing = () => {
@@ -824,6 +843,12 @@ export default function App() {
     for (const c of controllers) {
       c?.abort();
     }
+    activeControllersRef.current = {};
+    const nextStatuses = normalizeSectionStatuses(statusesRef.current);
+    statusesRef.current = nextStatuses;
+    setStatuses(nextStatuses);
+    setIsProcessing(false);
+    void flushRecordNow({ sectionStatuses: nextStatuses });
   };
 
   const runSectionsSequential = async (keys: SectionKey[]) => {

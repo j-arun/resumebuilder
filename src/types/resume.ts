@@ -320,7 +320,15 @@ export function normalizeSectionStatuses(
   if (!raw) return base;
   for (const key of SECTION_ORDER) {
     if (raw[key]) {
-      base[key] = { ...base[key], ...raw[key] };
+      const merged = { ...base[key], ...raw[key] };
+      if (merged.status === 'running' || merged.status === 'retrying') {
+        merged.status = 'idle';
+        merged.startedAt = undefined;
+        if (!merged.error) {
+          merged.error = 'Previous run was interrupted — ready to re-run.';
+        }
+      }
+      base[key] = merged;
     }
   }
   return base;

@@ -12,6 +12,7 @@ import {
   Loader2,
   Presentation,
   Printer,
+  Sparkles,
 } from 'lucide-react';
 import {
   SECTION_META,
@@ -28,6 +29,7 @@ import { ResumePreviewSheet } from '@/src/components/ResumePreviewSheet';
 import { exportResumeToPdf } from '@/src/lib/exportPdf';
 import { exportResumeToDocx } from '@/src/lib/exportDocx';
 import { exportResumeToPptx } from '@/src/lib/exportPptx';
+import { PptStudioModal } from '@/src/components/PptStudioModal';
 
 interface Step6ExportProps {
   resumeData: ResumeData;
@@ -68,6 +70,7 @@ export function Step6Export({
   const [overKey, setOverKey] = useState<SectionKey | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [pptStudioOpen, setPptStudioOpen] = useState(false);
 
   const isTwoCol = selectedTemplate === 'modern';
   const useSeparateProjectsPage = shouldUseSeparateProjectsPage(
@@ -455,17 +458,26 @@ export function Step6Export({
                 Slide Deck (.pptx)
               </h2>
               <p className="mt-1 text-xs leading-relaxed text-slate-500 tabular-nums">
-                Profile slide{includeExpSlide && resumeData.experience.items.length > 0 ? ' + experience overview' : ''} + {projectCount} project {projectCount === 1 ? 'slide' : 'slides'} via pptxgenjs.
+                Build a custom 2–4 slide executive deck with live moving design cards and export native PowerPoint locally — zero LLM or cloud APIs needed.
               </p>
             </div>
-            <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+            <button
+              type="button"
+              onClick={() => setPptStudioOpen(true)}
+              disabled={exporting !== null}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>Open PPT Studio (Canvas)</span>
+            </button>
+            <label className="flex items-center gap-2 pt-1 text-[11px] text-slate-600 cursor-pointer">
               <input
                 type="checkbox"
                 checked={includeExpSlide}
                 onChange={(e) => setIncludeExpSlide(e.target.checked)}
                 className="rounded border-slate-300 text-slate-900 focus:ring-slate-900"
               />
-              <span>Include Experience overview slide</span>
+              <span>Quick export: include Experience slide</span>
             </label>
             <button
               type="button"
@@ -478,7 +490,7 @@ export function Step6Export({
               ) : (
                 <Presentation className="h-3.5 w-3.5" />
               )}
-              <span>Download PPTX</span>
+              <span>Quick Export PPTX ({1 + (includeExpSlide && resumeData.experience.items.length > 0 ? 1 : 0) + projectCount} slides)</span>
             </button>
           </div>
 
@@ -682,6 +694,21 @@ export function Step6Export({
           />
         </div>
       </div>
+
+      <PptStudioModal
+        open={pptStudioOpen}
+        resumeData={resumeData}
+        layout={layout}
+        onExported={async (slideCount) => {
+          const savedMsg = await saveVersionSafe('pptx');
+          setFeedback(
+            savedMsg
+              ? `Custom PPTX deck exported (${slideCount} slides). ${savedMsg}`
+              : `Custom PPTX deck exported (${slideCount} slides).`
+          );
+        }}
+        onClose={() => setPptStudioOpen(false)}
+      />
     </div>
   );
 }
