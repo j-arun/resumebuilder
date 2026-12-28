@@ -464,49 +464,70 @@ export function Step3Process({
       {/* Progress panel (+ Phase 2 switch in Hybrid mode) */}
       <div className="mt-6 rounded-2xl border p-5 glass-panel space-y-4">
         {isHybrid && (
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3.5">
-            <div className="space-y-1">
-              <p className="text-xs font-semibold text-slate-900">
-                Phase 2 — Choose Model for Formatting Buckets
-              </p>
-              <label className="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={keepStrongForExpProj}
-                  disabled={phase2Tier === 'strong' || busy}
-                  onChange={(e) => onChangeKeepStrongForExpProj(e.target.checked)}
-                  className="rounded border-slate-300 text-slate-900 focus:ring-slate-900 disabled:opacity-50"
-                />
-                <span>Keep Strong only for Experience &amp; Projects</span>
-              </label>
+          <div className="space-y-3 border-b border-slate-200 pb-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-1">
+                <p className="text-xs font-semibold text-slate-900">
+                  Phase 2 — Choose Model for Formatting Buckets
+                </p>
+                <label className="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={keepStrongForExpProj}
+                    disabled={phase2Tier === 'strong' || busy}
+                    onChange={(e) => onChangeKeepStrongForExpProj(e.target.checked)}
+                    className="rounded border-slate-300 text-slate-900 focus:ring-slate-900 disabled:opacity-50"
+                  />
+                  <span>Keep Strong only for Experience &amp; Projects</span>
+                </label>
+              </div>
+
+              <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => onChangePhase2Tier('light')}
+                  className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                    phase2Tier === 'light'
+                      ? 'bg-white text-slate-900 shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <span>Light (Fast)</span>
+                  <span className="ml-1.5 font-mono text-[10px] opacity-70">
+                    {lightModelName}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => onChangePhase2Tier('strong')}
+                  className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                    phase2Tier === 'strong'
+                      ? 'bg-blue-900 text-white shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <span>Strong (Deep)</span>
+                  <span className="ml-1.5 font-mono text-[10px] opacity-80">
+                    {strongModelName}
+                  </span>
+                </button>
+              </div>
             </div>
 
-            <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5">
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => onChangePhase2Tier('light')}
-                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-                  phase2Tier === 'light'
-                    ? 'bg-white text-slate-900 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Light (Fast)
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => onChangePhase2Tier('strong')}
-                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-                  phase2Tier === 'strong'
-                    ? 'bg-blue-900 text-white shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Strong (Deep)
-              </button>
-            </div>
+            {lightModelName.trim().toLowerCase() ===
+              strongModelName.trim().toLowerCase() && (
+              <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+                <AlertCircle className="h-4 w-4 shrink-0 text-amber-600 mt-0.5" />
+                <span>
+                  Both <strong>Light</strong> and <strong>Strong</strong> are currently set to{' '}
+                  <span className="font-mono font-semibold">{lightModelName}</span>. Open{' '}
+                  <strong>Settings</strong> and set a different smaller model for Light and a
+                  larger model for Strong.
+                </span>
+              </div>
+            )}
           </div>
         )}
 

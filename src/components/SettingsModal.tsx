@@ -334,9 +334,11 @@ export function SettingsModal({
               <div className="flex items-center gap-2">
                 <label
                   htmlFor="llm-model"
-                  className="block text-xs font-medium text-slate-700"
+                  className="block text-xs font-semibold text-slate-800"
                 >
-                  Model Name {draft.processingMode === 'hybrid' ? '(Light / Phase 2)' : ''}
+                  {draft.processingMode === 'hybrid'
+                    ? 'Light Model (Fast — e.g. 7B–8B)'
+                    : 'Model Name'}
                 </label>
                 {!draft.mockMode && (
                   <span
@@ -429,13 +431,13 @@ export function SettingsModal({
           </div>
 
           {draft.processingMode === 'hybrid' && (
-            <div className="rounded-lg border border-blue-200 bg-blue-50/50 p-3.5 space-y-2">
+            <div className="rounded-lg border border-blue-200 bg-blue-50/50 p-3.5 space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label
                   htmlFor="llm-strong-model"
                   className="block text-xs font-semibold text-slate-900"
                 >
-                  Strong Model for Hybrid Phase 1 (and optional Phase 2)
+                  Strong Model (Deep — Phase 1 &amp; Strong Phase 2)
                 </label>
                 <span className="text-[11px] text-slate-500">
                   Uses the same Base URL above
@@ -450,7 +452,7 @@ export function SettingsModal({
                   setDraft((prev) => ({ ...prev, strongModel: e.target.value }))
                 }
                 disabled={draft.mockMode}
-                placeholder="e.g. qwen2.5:14b or llama3.1:14b (blank = use Model Name above)"
+                placeholder="e.g. qwen3:14b or llama3.1:14b (blank = falls back to Light Model above)"
                 className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none disabled:bg-slate-50 disabled:text-slate-400"
               />
               {models.length > 0 && !draft.mockMode && (
@@ -476,8 +478,34 @@ export function SettingsModal({
                   })}
                 </div>
               )}
+
+              {!draft.mockMode &&
+                (() => {
+                  const lightVal = draft.model.trim() || 'llama3.1';
+                  const strongVal = (draft.strongModel || '').trim() || lightVal;
+                  const isSame = lightVal.toLowerCase() === strongVal.toLowerCase();
+                  return isSame ? (
+                    <div className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-[11.5px] text-amber-950">
+                      <AlertCircle className="h-4 w-4 shrink-0 text-amber-600 mt-0.5" />
+                      <span>
+                        <strong>Warning:</strong> Both <strong>Light</strong> and{' '}
+                        <strong>Strong</strong> are currently set to{' '}
+                        <span className="font-mono font-semibold">{lightVal}</span>.
+                        Pick a smaller model in <strong>Light Model</strong> above and a
+                        larger model here so Light actually runs faster.
+                      </span>
+                    </div>
+                  ) : (
+                    <p className="text-[11px] text-emerald-800">
+                      Configured separately — Light:{' '}
+                      <span className="font-mono font-semibold">{lightVal}</span> · Strong:{' '}
+                      <span className="font-mono font-semibold">{strongVal}</span>
+                    </p>
+                  );
+                })()}
+
               <p className="text-[11px] text-slate-600">
-                Runs once end-to-end to map nested blocks into clean JSON buckets saved permanently on disk.
+                Strong runs once end-to-end in Phase 1 to map nested blocks into clean JSON buckets saved permanently on disk.
               </p>
             </div>
           )}
