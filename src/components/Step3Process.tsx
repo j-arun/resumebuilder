@@ -6,15 +6,21 @@ import {
   Loader2,
   Play,
   RotateCcw,
+  Scale,
+  ScanSearch,
   Square,
 } from 'lucide-react';
 import {
   SECTION_META,
   SECTION_ORDER,
   createInitialSectionStatuses,
+  type HybridResumeMap,
+  type ModelTier,
+  type ProcessingMode,
   type RawSectionBlock,
   type SectionKey,
   type SectionProcessState,
+  type SectionVariantsMap,
 } from '@/src/types/resume';
 import { combineBlocksForSection } from '@/src/lib/parser';
 
@@ -23,6 +29,20 @@ interface Step3ProcessProps {
   statuses: Record<SectionKey, SectionProcessState>;
   isProcessing: boolean;
   activeModelLabel?: string;
+  processingMode: ProcessingMode;
+  lightModelName: string;
+  strongModelName: string;
+  hybridMap: HybridResumeMap | null;
+  isScanningHybrid: boolean;
+  hybridScanError?: string | null;
+  phase2Tier: ModelTier;
+  keepStrongForExpProj: boolean;
+  sectionVariants: SectionVariantsMap;
+  onChangePhase2Tier: (tier: ModelTier) => void;
+  onChangeKeepStrongForExpProj: (value: boolean) => void;
+  onRunHybridScan: () => void;
+  onCancelHybridScan: () => void;
+  onCompareSectionVariants: (key: SectionKey) => void;
   onRunAll: () => void;
   onRunFailed: () => void;
   onRunSection: (key: SectionKey) => void;
@@ -37,6 +57,20 @@ export function Step3Process({
   statuses,
   isProcessing,
   activeModelLabel,
+  processingMode,
+  lightModelName,
+  strongModelName,
+  hybridMap,
+  isScanningHybrid,
+  hybridScanError,
+  phase2Tier,
+  keepStrongForExpProj,
+  sectionVariants,
+  onChangePhase2Tier,
+  onChangeKeepStrongForExpProj,
+  onRunHybridScan,
+  onCancelHybridScan,
+  onCompareSectionVariants,
   onRunAll,
   onRunFailed,
   onRunSection,
@@ -46,6 +80,9 @@ export function Step3Process({
   onContinue,
 }: Step3ProcessProps) {
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  const isHybrid = processingMode === 'hybrid';
+  const busy = isProcessing || isScanningHybrid;
 
   const processSections = SECTION_ORDER.filter((k) => k !== 'other');
   const fallbackStatus = createInitialSectionStatuses();
@@ -92,15 +129,32 @@ export function Step3Process({
   ).length;
   const progressPct = Math.round((doneCount / processSections.length) * 100);
 
+  const signalChips: string[] = [];
+  if (hybridMap?.nestedSignals.projectsInExperience) {
+    signalChips.push('Nested projects in Experience');
+  }
+  if (hybridMap?.nestedSignals.awardsInBullets) {
+    signalChips.push('Awards buried in bullets');
+  }
+  if (hybridMap?.nestedSignals.mixedCertsAwards) {
+    signalChips.push('Mixed certs & awards');
+  }
+  if (hybridMap?.nestedSignals.scatteredSkills) {
+    signalChips.push('Scattered skills');
+  }
+  if (hybridMap?.nestedSignals.complexLayout) {
+    signalChips.push('Complex layout');
+  }
+
   return (
     <div className="mx-auto max-w-4xl px-6 py-8">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-200 pb-5">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-            Process sections
+            {isHybrid ? 'Hybrid processing' : 'Process sections'}
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Processed results stay saved on this device — editing, switching templates, or exporting again is instant and does not re-run the model.
+            Processed results stay saved on disk — editing, switching templates, or exporting again is instant and does not re-run the model.
           </p>
           {activeModelLabel && (
             <p className="mt-1.5 text-xs text-slate-500">
@@ -115,7 +169,7 @@ export function Step3Process({
           <button
             type="button"
             onClick={onBack}
-            disabled={isProcessing}
+            disabled={busy}
             className="rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
           >
             Back
@@ -123,7 +177,7 @@ export function Step3Process({
           <button
             type="button"
             onClick={onContinue}
-            disabled={isProcessing || doneCount === 0}
+            disabled={busy || doneCount === 0}
             className="inline-flex items-center gap-2 rounded-md bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-40"
           >
             <span>Review &amp; Fill Gaps</span>
@@ -132,8 +186,171 @@ export function Step3Process({
         </div>
       </div>
 
-      {/* Progress panel */}
-      <div className="mt-6 rounded-2xl border p-5 glass-panel">
+      {/* Hybrid Phase 1: One-Time Full-Resume Structural Scan */}
+      {isHybrid && (
+        <div className="mt-6 rounded-2xl border border-blue-200 bg-blue-50/40 p-5 space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <ScanSearch className="h-4 w-4 text-blue-800 shrink-0" />
+                <h2 className="text-sm font-semibold text-slate-900">
+                  Phase 1 — End-to-End Structural Scan
+                </h2>
+                {hybridMap && (
+                  <span className="rounded bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-800">
+                    Saved on disk · No re-scan needed
+                  </span>
+                )}
+              </div>
+              <p className="text-xs leading-relaxed text-slate-600">
+                Reads the entire resume once with{' '}
+                <span className="font-mono font-medium text-slate-800">
+                  {strongModelName || lightModelName}
+                </span>{' '}
+                to map nested projects, awards, certifications, and scattered skills into clean verbatim buckets.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              {isScanningHybrid ? (
+                <button
+                  type="button"
+                  onClick={onCancelHybridScan}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-red-300 bg-red-50 px-3 py-1.5 text-xs font-medium text-red-800 hover:bg-red-100"
+                >
+                  <Square className="h-3 w-3 fill-current" />
+                  <span>Cancel Scan</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onRunHybridScan}
+                  disabled={isProcessing}
+                  className="inline-flex items-center gap-1.5 rounded-md bg-blue-900 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-blue-800 disabled:opacity-50"
+                >
+                  <ScanSearch className="h-3.5 w-3.5" />
+                  <span>{hybridMap ? 'Re-scan Resume' : 'Run Phase 1 Scan'}</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {isScanningHybrid && (
+            <div className="flex items-center gap-2 text-xs text-blue-900">
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              <span>Scanning full resume structure and routing nested blocks…</span>
+            </div>
+          )}
+
+          {hybridScanError && (
+            <div className="flex items-start gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-900">
+              <AlertCircle className="h-4 w-4 shrink-0 text-red-600 mt-0.5" />
+              <span>{hybridScanError}</span>
+            </div>
+          )}
+
+          {hybridMap && (
+            <div className="rounded-xl border border-blue-200/80 bg-white p-4 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="font-semibold text-slate-900">
+                  Recommendation for Phase 2:{' '}
+                  <span
+                    className={
+                      hybridMap.recommendedPhase2 === 'strong'
+                        ? 'text-blue-800'
+                        : 'text-emerald-700'
+                    }
+                  >
+                    {hybridMap.recommendedPhase2 === 'strong'
+                      ? 'Strong (Deep)'
+                      : hybridMap.recommendedExpProjStrong
+                        ? 'Light + Strong on Experience & Projects'
+                        : 'Light (Fast)'}
+                  </span>
+                </span>
+                <span className="font-mono text-[11px] text-slate-500">
+                  {hybridMap.lineCount} lines mapped · {(hybridMap.durationMs / 1000).toFixed(1)}s
+                </span>
+              </div>
+
+              <p className="text-xs text-slate-600 leading-relaxed">
+                {hybridMap.recommendationReason}
+              </p>
+
+              {signalChips.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 pt-0.5">
+                  {signalChips.map((chip) => (
+                    <span
+                      key={chip}
+                      className="rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-900"
+                    >
+                      {chip}
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              {hybridMap.notes.length > 0 && (
+                <ul className="space-y-1 border-t border-slate-100 pt-2 text-[11px] text-slate-600 list-disc pl-4">
+                  {hybridMap.notes.map((note, idx) => (
+                    <li key={idx}>{note}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Progress panel (+ Phase 2 switch in Hybrid mode) */}
+      <div className="mt-6 rounded-2xl border p-5 glass-panel space-y-4">
+        {isHybrid && (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3.5">
+            <div className="space-y-1">
+              <p className="text-xs font-semibold text-slate-900">
+                Phase 2 — Choose Model for Formatting Buckets
+              </p>
+              <label className="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={keepStrongForExpProj}
+                  disabled={phase2Tier === 'strong' || busy}
+                  onChange={(e) => onChangeKeepStrongForExpProj(e.target.checked)}
+                  className="rounded border-slate-300 text-slate-900 focus:ring-slate-900 disabled:opacity-50"
+                />
+                <span>Keep Strong only for Experience &amp; Projects</span>
+              </label>
+            </div>
+
+            <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => onChangePhase2Tier('light')}
+                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                  phase2Tier === 'light'
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Light (Fast)
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => onChangePhase2Tier('strong')}
+                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                  phase2Tier === 'strong'
+                    ? 'bg-blue-900 text-white shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Strong (Deep)
+              </button>
+            </div>
+          </div>
+        )}
+
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-6 text-sm">
             <div>
@@ -164,7 +381,7 @@ export function Step3Process({
               <button
                 type="button"
                 onClick={onRunFailed}
-                disabled={isProcessing}
+                disabled={busy}
                 className="inline-flex items-center gap-1.5 rounded-md border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-50"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
@@ -184,7 +401,7 @@ export function Step3Process({
             <button
               type="button"
               onClick={onRunAll}
-              disabled={isProcessing}
+              disabled={busy}
               className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50"
             >
               {isProcessing ? (
@@ -192,12 +409,20 @@ export function Step3Process({
               ) : (
                 <Play className="h-3.5 w-3.5" />
               )}
-              <span>{doneCount > 0 ? 'Re-run All' : 'Start Processing'}</span>
+              <span>
+                {isHybrid
+                  ? doneCount > 0
+                    ? `Re-run Phase 2 (${phase2Tier === 'strong' ? 'Strong' : 'Light'})`
+                    : `Run Phase 2 (${phase2Tier === 'strong' ? 'Strong' : 'Light'})`
+                  : doneCount > 0
+                    ? 'Re-run All'
+                    : 'Start Processing'}
+              </span>
             </button>
           </div>
         </div>
 
-        <div className="mt-4 h-2 w-full overflow-hidden rounded-full bg-slate-100">
+        <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
           <div
             className="h-full bg-slate-900 transition-all duration-300"
             style={{ width: `${progressPct}%` }}
@@ -209,9 +434,18 @@ export function Step3Process({
       <div className="mt-5 overflow-hidden rounded-lg border border-slate-200 bg-white divide-y divide-slate-100">
         {processSections.map((key) => {
           const state = statuses[key] ?? fallbackStatus[key];
-          const sourceText = combineBlocksForSection(blocks, key);
+          const sourceText =
+            isHybrid && hybridMap?.bucketTexts[key]?.trim()
+              ? hybridMap.bucketTexts[key]
+              : combineBlocksForSection(blocks, key);
           const charCount = sourceText.length;
           const elapsedMs = getSectionDurationMs(state);
+          const variants = sectionVariants[key];
+          const hasBothVariants = Boolean(variants?.light && variants?.strong);
+          const willUseStrong =
+            isHybrid &&
+            (phase2Tier === 'strong' ||
+              (keepStrongForExpProj && (key === 'experience' || key === 'projects')));
 
           return (
             <div key={key}>
@@ -228,9 +462,32 @@ export function Step3Process({
                   )}
 
                   <div className="min-w-0">
-                    <p className="text-sm font-medium text-slate-900">
-                      {SECTION_META[key].label}
-                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-sm font-medium text-slate-900">
+                        {SECTION_META[key].label}
+                      </p>
+                      {isHybrid && (
+                        <span
+                          className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
+                            willUseStrong
+                              ? 'bg-blue-50 text-blue-800 border border-blue-200'
+                              : 'bg-slate-100 text-slate-600 border border-slate-200'
+                          }`}
+                        >
+                          {willUseStrong ? 'Strong' : 'Light'}
+                        </span>
+                      )}
+                      {isHybrid && variants?.light && !hasBothVariants && (
+                        <span className="text-[10px] text-slate-400">
+                          Light saved
+                        </span>
+                      )}
+                      {isHybrid && variants?.strong && !hasBothVariants && (
+                        <span className="text-[10px] text-blue-500">
+                          Strong saved
+                        </span>
+                      )}
+                    </div>
                     <p className="text-xs text-slate-500">
                       {charCount === 0 ? 'No content in this section' : null}
                       {charCount === 0 ? ' · ' : ''}
@@ -243,7 +500,18 @@ export function Step3Process({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-3 shrink-0">
+                <div className="flex items-center gap-2.5 shrink-0">
+                  {isHybrid && hasBothVariants && (
+                    <button
+                      type="button"
+                      onClick={() => onCompareSectionVariants(key)}
+                      className="inline-flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-900 hover:bg-blue-100 transition-colors"
+                    >
+                      <Scale className="h-3 w-3" />
+                      <span>Compare</span>
+                    </button>
+                  )}
+
                   {elapsedMs !== null && (
                     <span
                       className={`font-mono text-xs tabular-nums min-w-[52px] text-right ${
@@ -270,7 +538,7 @@ export function Step3Process({
                     <button
                       type="button"
                       onClick={() => onRunSection(key)}
-                      disabled={isProcessing}
+                      disabled={busy}
                       className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
                     >
                       {state.status === 'idle' ? 'Run' : 'Re-run'}
@@ -290,7 +558,9 @@ export function Step3Process({
       </div>
 
       <p className="mt-3 text-xs text-slate-500">
-        Certifications and Awards &amp; Recognition are scanned separately and automatically. Only Other is skipped here to save processing time — add or edit it directly in Step 4 if needed.
+        {isHybrid
+          ? 'Tip: Run Phase 2 with Light first, then switch to Strong and re-run any section — a Compare button appears automatically whenever both Light and Strong results are saved.'
+          : 'Certifications and Awards & Recognition are scanned separately and automatically. Only Other is skipped here to save processing time — add or edit it directly in Step 4 if needed.'}
       </p>
     </div>
   );

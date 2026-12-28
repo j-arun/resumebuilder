@@ -751,11 +751,56 @@ export function normalizeTemplateLayout(
   });
 }
 
+export type ProcessingMode = 'light' | 'hybrid';
+export type ModelTier = 'light' | 'strong';
+
+export interface HybridLineRange {
+  start: number;
+  end: number;
+}
+
+export interface HybridNestedSignals {
+  projectsInExperience: boolean;
+  awardsInBullets: boolean;
+  mixedCertsAwards: boolean;
+  scatteredSkills: boolean;
+  complexLayout: boolean;
+}
+
+export interface HybridResumeMap {
+  version: number;
+  modelUsed: string;
+  scannedAt: number;
+  durationMs: number;
+  lineCount: number;
+  ranges: Partial<Record<SectionKey, HybridLineRange[]>>;
+  bucketTexts: Record<SectionKey, string>;
+  nestedSignals: HybridNestedSignals;
+  notes: string[];
+  recommendedPhase2: ModelTier;
+  recommendedExpProjStrong: boolean;
+  recommendationReason: string;
+}
+
+export interface SectionRunVariant {
+  model: string;
+  tier: ModelTier;
+  data: unknown;
+  ranAt: number;
+  durationMs: number;
+}
+
+export type SectionVariantsMap = Partial<
+  Record<SectionKey, { light?: SectionRunVariant; strong?: SectionRunVariant }>
+>;
+
 export interface LLMSettings {
   baseUrl: string;
   model: string;
   apiKey: string;
   mockMode: boolean;
+  processingMode?: ProcessingMode;
+  strongModel?: string;
 }
 
 export const DEFAULT_LLM_SETTINGS: LLMSettings = {
@@ -763,6 +808,8 @@ export const DEFAULT_LLM_SETTINGS: LLMSettings = {
   model: 'llama3.1',
   apiKey: '',
   mockMode: false,
+  processingMode: 'light',
+  strongModel: '',
 };
 
 export interface MissingFieldQuestion {
@@ -800,6 +847,9 @@ export interface CachedResumeRecord {
   currentStep: number;
   createdAt: number;
   updatedAt: number;
+  processingModeUsed?: ProcessingMode;
+  hybridMap?: HybridResumeMap | null;
+  sectionVariants?: SectionVariantsMap;
 }
 
 export type PublishedFormat = 'pdf' | 'docx' | 'pptx' | 'print' | 'json';

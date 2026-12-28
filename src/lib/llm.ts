@@ -25,7 +25,7 @@ function buildHeaders(settings: LLMSettings): Record<string, string> {
   return headers;
 }
 
-function stripJsonFences(raw: string): string {
+export function stripJsonFences(raw: string): string {
   // Strip any <think>...</think> reasoning blocks emitted by thinking models
   const withoutThink = raw.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
   const fenceMatch = withoutThink.match(/```(?:json)?\s*([\s\S]*?)```/i);
@@ -169,7 +169,7 @@ export async function testLocalConnection(
   }
 }
 
-async function callChatCompletion(
+export async function callChatCompletion(
   settings: LLMSettings,
   systemPrompt: string,
   userPrompt: string,

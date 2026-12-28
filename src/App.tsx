@@ -9,14 +9,17 @@ import {
   normalizeSectionStatuses,
   normalizeTemplateLayout,
   type CachedResumeRecord,
+  type HybridResumeMap,
   type LLMSettings,
   type MissingFieldQuestion,
+  type ModelTier,
   type PublishedFormat,
   type PublishedResumeRecord,
   type RawSectionBlock,
   type ResumeData,
   type SectionKey,
   type SectionProcessState,
+  type SectionVariantsMap,
   type TemplateId,
   type TemplateLayout,
 } from '@/src/types/resume';
@@ -26,6 +29,7 @@ import {
   deleteCachedResume,
   deletePublishedResume,
   deleteResumeCompletely,
+  getStorageStatus,
   listCachedResumes,
   listPublishedResumes,
   loadLLMSettings,
@@ -33,6 +37,7 @@ import {
   saveCachedResume,
   saveLLMSettings,
   setActiveProfileId,
+  type StorageStatus,
 } from '@/src/lib/db';
 import {
   DEFAULT_PROFILE_ID,
@@ -46,6 +51,10 @@ import {
 import { combineBlocksForSection, splitIntoSectionBlocks } from '@/src/lib/parser';
 import { scanTextForProjects } from '@/src/lib/projectParser';
 import { processSectionWithLLM } from '@/src/lib/llm';
+import {
+  resolvePhase2ModelForSection,
+  runHybridMapScan,
+} from '@/src/lib/hybrid';
 import { applyQuestionAnswer, detectMissingFields } from '@/src/lib/gapCheck';
 import { MOCK_RESUME_DATA } from '@/src/lib/mockData';
 import {
@@ -56,6 +65,7 @@ import { TopHeader } from '@/src/components/TopHeader';
 import { WizardStepper } from '@/src/components/WizardStepper';
 import { SettingsModal } from '@/src/components/SettingsModal';
 import { CompareProfilesModal } from '@/src/components/CompareProfilesModal';
+import { CompareSectionVariantsModal } from '@/src/components/CompareSectionVariantsModal';
 import { SavedResumesDrawer } from '@/src/components/SavedResumesDrawer';
 import {
   Step1Upload,
@@ -109,6 +119,15 @@ export default function App() {
   );
   const [isProcessing, setIsProcessing] = useState(false);
   const [reprocessingSection, setReprocessingSection] = useState<SectionKey | null>(null);
+  const [storageInfo, setStorageInfo] = useState<StorageStatus | null>(null);
+
+  const [hybridMap, setHybridMap] = useState<HybridResumeMap | null>(null);
+  const [sectionVariants, setSectionVariants] = useState<SectionVariantsMap>({});
+  const [isScanningHybrid, setIsScanningHybrid] = useState(false);
+  const [hybridScanError, setHybridScanError] = useState<string | null>(null);
+  const [phase2Tier, setPhase2Tier] = useState<ModelTier>('light');
+  const [keepStrongForExpProj, setKeepStrongForExpProj] = useState(false);
+  const [compareVariantSection, setCompareVariantSection] = useState<SectionKey | null>(null);
 
   const [selectedTemplate, setSelectedTemplate] = useState<TemplateId>('classic');
   const [layout, setLayout] = useState<TemplateLayout>(
@@ -119,6 +138,7 @@ export default function App() {
 
   const persistTimerRef = useRef<number | null>(null);
   const activeControllersRef = useRef<Partial<Record<SectionKey, AbortController>>>({});
+  const hybridControllerRef = useRef<AbortController | null>(null);
   const cancelBatchRef = useRef(false);
 
   const refreshSavedList = useCallback(
@@ -140,6 +160,9 @@ export default function App() {
   useEffect(() => {
     setActiveProfileId(activeProfile);
     let cancelled = false;
+    getStorageStatus().then((status) => {
+      if (!cancelled) setStorageInfo(status);
+    });
     loadLLMSettings(activeProfile).then((loaded) => {
       if (!cancelled) setSettings(loaded);
     });
@@ -188,6 +211,12 @@ export default function App() {
       setResumeData(createEmptyResumeData());
       setEditedSections([]);
       setStatuses(createInitialSectionStatuses());
+      setHybridMap(null);
+      setSectionVariants({});
+      setHybridScanError(null);
+      setPhase2Tier('light');
+      setKeepStrongForExpProj(false);
+      setCompareVariantSection(null);
       setSelectedTemplate('classic');
       setLayout(getDefaultLayoutForTemplate('classic'));
       setSkippedQuestionIds([]);
@@ -227,9 +256,9 @@ export default function App() {
     }
   };
 
-  // Persist current resume record in IndexedDB (debounced) whenever work changes
+  // Persist current resume record permanently to local disk JSON (+ IndexedDB fallback)
   useEffect(() => {
-    if (!activeFileHash || !fileBlob) return;
+    if (!activeFileHash) return;
     const targetProfile = activeProfile;
     if (persistTimerRef.current) {
       window.clearTimeout(persistTimerRef.current);
@@ -240,7 +269,7 @@ export default function App() {
         fileName,
         mimeType,
         fileSize,
-        fileBlob,
+        fileBlob: fileBlob ?? new ArrayBuffer(0),
         pageCount,
         extractedText,
         rawBlocks: blocks,
@@ -254,6 +283,9 @@ export default function App() {
         currentStep,
         createdAt,
         updatedAt: Date.now(),
+        processingModeUsed: settings.processingMode === 'hybrid' ? 'hybrid' : 'light',
+        hybridMap,
+        sectionVariants,
       };
       try {
         await saveCachedResume(record, targetProfile);
@@ -286,6 +318,9 @@ export default function App() {
     skippedQuestionIds,
     currentStep,
     createdAt,
+    settings.processingMode,
+    hybridMap,
+    sectionVariants,
     refreshSavedList,
   ]);
 
@@ -345,6 +380,12 @@ export default function App() {
     setResumeData(createEmptyResumeData());
     setEditedSections([]);
     setStatuses(createInitialSectionStatuses());
+    setHybridMap(null);
+    setSectionVariants({});
+    setHybridScanError(null);
+    setPhase2Tier('light');
+    setKeepStrongForExpProj(false);
+    setCompareVariantSection(null);
     setSelectedTemplate('classic');
     setLayout(getDefaultLayoutForTemplate('classic'));
     setSkippedQuestionIds([]);
@@ -368,6 +409,18 @@ export default function App() {
     setResumeData(hydratedResume);
     setEditedSections(record.editedSections || []);
     setStatuses(normalizeSectionStatuses(record.sectionStatuses));
+    const loadedMap = record.hybridMap ?? null;
+    setHybridMap(loadedMap);
+    setSectionVariants(record.sectionVariants || {});
+    setHybridScanError(null);
+    if (loadedMap) {
+      setPhase2Tier(loadedMap.recommendedPhase2);
+      setKeepStrongForExpProj(loadedMap.recommendedExpProjStrong);
+    } else {
+      setPhase2Tier('light');
+      setKeepStrongForExpProj(false);
+    }
+    setCompareVariantSection(null);
     const tpl = record.selectedTemplate || 'classic';
     setSelectedTemplate(tpl);
     const normalizedLayout = normalizeTemplateLayout(tpl, record.templateLayout);
@@ -394,8 +447,67 @@ export default function App() {
     return [extractedText, fromBlocks].filter(Boolean).join('\n\n');
   };
 
+  const handleRunHybridScan = async () => {
+    if (isScanningHybrid || isProcessing) return;
+    setHybridScanError(null);
+    setIsScanningHybrid(true);
+    const controller = new AbortController();
+    hybridControllerRef.current = controller;
+    try {
+      const fullText = getFullSourceText();
+      const map = await runHybridMapScan(
+        fullText,
+        settings,
+        blocks,
+        controller.signal
+      );
+      setHybridMap(map);
+      setPhase2Tier(map.recommendedPhase2);
+      setKeepStrongForExpProj(map.recommendedExpProjStrong);
+    } catch (err) {
+      const isCancelled =
+        controller.signal.aborted ||
+        (err instanceof Error && err.name === 'AbortError');
+      if (!isCancelled) {
+        setHybridScanError(
+          err instanceof Error ? err.message : 'Phase 1 structural scan failed.'
+        );
+      }
+    } finally {
+      if (hybridControllerRef.current === controller) {
+        hybridControllerRef.current = null;
+      }
+      setIsScanningHybrid(false);
+    }
+  };
+
+  const handleCancelHybridScan = () => {
+    hybridControllerRef.current?.abort();
+  };
+
+  const handleApplySectionVariant = (key: SectionKey, tier: ModelTier) => {
+    const variant = sectionVariants[key]?.[tier];
+    if (!variant) return;
+    setResumeData((prev) => ({
+      ...prev,
+      [key]: structuredClone(variant.data) as ResumeData[typeof key],
+    }));
+    setStatuses((prev) => ({
+      ...prev,
+      [key]: {
+        ...(prev[key] ?? createInitialSectionStatuses()[key]),
+        status: 'done',
+        error: null,
+        updatedAt: Date.now(),
+        durationMs: variant.durationMs,
+      },
+    }));
+  };
+
   const runSingleSection = async (key: SectionKey) => {
-    let text = combineBlocksForSection(blocks, key);
+    const isHybridMode = settings.processingMode === 'hybrid';
+    const mappedBucket = isHybridMode ? hybridMap?.bucketTexts[key]?.trim() : '';
+    let text = mappedBucket || combineBlocksForSection(blocks, key);
     let fallbackProjects: ResumeData['projects']['items'] = [];
 
     if (key === 'projects' && !settings.mockMode) {
@@ -424,6 +536,19 @@ export default function App() {
       }
     }
 
+    const phase2Choice = isHybridMode
+      ? resolvePhase2ModelForSection(
+          settings,
+          key,
+          phase2Tier,
+          keepStrongForExpProj
+        )
+      : { tier: 'light' as ModelTier, model: settings.model };
+
+    const effectiveSettings: LLMSettings = isHybridMode
+      ? { ...settings, model: phase2Choice.model }
+      : settings;
+
     const startedAt = Date.now();
     const startPerf = performance.now();
     setStatuses((prev) => ({
@@ -445,7 +570,7 @@ export default function App() {
       const outcome = await processSectionWithLLM(
         key,
         text,
-        settings,
+        effectiveSettings,
         (attempt, status) => {
           setStatuses((prev) => ({
             ...prev,
@@ -478,6 +603,23 @@ export default function App() {
           ? { skillYears: structuredClone(MOCK_RESUME_DATA.skillYears || []) }
           : {}),
       }));
+      if (isHybridMode) {
+        setSectionVariants((prev) => ({
+          ...prev,
+          [key]: {
+            ...prev[key],
+            [phase2Choice.tier]: {
+              model: settings.mockMode
+                ? `mock-${phase2Choice.tier}`
+                : phase2Choice.model,
+              tier: phase2Choice.tier,
+              data: structuredClone(resolvedData),
+              ranAt: Date.now(),
+              durationMs,
+            },
+          },
+        }));
+      }
       setStatuses((prev) => ({
         ...prev,
         [key]: {
@@ -675,6 +817,12 @@ export default function App() {
       setResumeData(createEmptyResumeData());
       setEditedSections([]);
       setStatuses(createInitialSectionStatuses());
+      setHybridMap(null);
+      setSectionVariants({});
+      setHybridScanError(null);
+      setPhase2Tier('light');
+      setKeepStrongForExpProj(false);
+      setCompareVariantSection(null);
       setSelectedTemplate('classic');
       setLayout(getDefaultLayoutForTemplate('classic'));
       setSkippedQuestionIds([]);
@@ -887,6 +1035,20 @@ export default function App() {
                 ? `${multiProfileEnabled ? `${activeProfile.toUpperCase()} · ` : ''}Mock LLM mode`
                 : `${multiProfileEnabled ? `${activeProfile.toUpperCase()} · ` : ''}${settings.model || 'llama3.1'}`
             }
+            processingMode={settings.processingMode === 'hybrid' ? 'hybrid' : 'light'}
+            lightModelName={settings.model || 'llama3.1'}
+            strongModelName={(settings.strongModel || '').trim() || settings.model || 'llama3.1'}
+            hybridMap={hybridMap}
+            isScanningHybrid={isScanningHybrid}
+            hybridScanError={hybridScanError}
+            phase2Tier={phase2Tier}
+            keepStrongForExpProj={keepStrongForExpProj}
+            sectionVariants={sectionVariants}
+            onChangePhase2Tier={setPhase2Tier}
+            onChangeKeepStrongForExpProj={setKeepStrongForExpProj}
+            onRunHybridScan={handleRunHybridScan}
+            onCancelHybridScan={handleCancelHybridScan}
+            onCompareSectionVariants={(key) => setCompareVariantSection(key)}
             onRunAll={handleRunAll}
             onRunFailed={handleRunFailed}
             onRunSection={(key) => {
@@ -986,9 +1148,43 @@ export default function App() {
         settings={settings}
         multiProfileEnabled={multiProfileEnabled}
         activeProfile={activeProfile}
+        storageInfo={storageInfo}
         onToggleMultiProfile={handleToggleMultiProfile}
         onClose={() => setSettingsOpen(false)}
         onSave={handleSaveSettings}
+      />
+
+      <CompareSectionVariantsModal
+        open={Boolean(compareVariantSection)}
+        sectionKey={compareVariantSection}
+        lightVariant={
+          compareVariantSection
+            ? sectionVariants[compareVariantSection]?.light
+            : undefined
+        }
+        strongVariant={
+          compareVariantSection
+            ? sectionVariants[compareVariantSection]?.strong
+            : undefined
+        }
+        activeTier={
+          compareVariantSection
+            ? (() => {
+                const pair = sectionVariants[compareVariantSection];
+                if (!pair) return null;
+                const currentJson = JSON.stringify(resumeData[compareVariantSection]);
+                if (pair.strong && JSON.stringify(pair.strong.data) === currentJson) {
+                  return 'strong';
+                }
+                if (pair.light && JSON.stringify(pair.light.data) === currentJson) {
+                  return 'light';
+                }
+                return null;
+              })()
+            : null
+        }
+        onClose={() => setCompareVariantSection(null)}
+        onChooseVariant={handleApplySectionVariant}
       />
 
       <CompareProfilesModal

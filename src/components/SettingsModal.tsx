@@ -7,7 +7,7 @@ import {
   RefreshCw,
   X,
 } from 'lucide-react';
-import type { LLMSettings } from '@/src/types/resume';
+import type { LLMSettings, ProcessingMode } from '@/src/types/resume';
 import { fetchLocalModels, testLocalConnection } from '@/src/lib/llm';
 import { detectModelPromptProfile } from '@/src/lib/prompts';
 import {
@@ -22,6 +22,7 @@ interface SettingsModalProps {
   settings: LLMSettings;
   multiProfileEnabled: boolean;
   activeProfile: ProfileId;
+  storageInfo?: { persistentDisk: boolean; storageDir: string } | null;
   onToggleMultiProfile: (enabled: boolean) => void;
   onClose: () => void;
   onSave: (next: LLMSettings) => void;
@@ -36,6 +37,7 @@ export function SettingsModal({
   settings,
   multiProfileEnabled,
   activeProfile,
+  storageInfo,
   onToggleMultiProfile,
   onClose,
   onSave,
@@ -57,6 +59,8 @@ export function SettingsModal({
         model: settings.model,
         apiKey: settings.apiKey,
         mockMode: settings.mockMode,
+        processingMode: settings.processingMode === 'hybrid' ? 'hybrid' : 'light',
+        strongModel: settings.strongModel || '',
       });
       setStatus(null);
       setVerifiedKey(null);
@@ -148,6 +152,8 @@ export function SettingsModal({
       model: cleanedModel || 'mock-deterministic-v1',
       apiKey: draft.apiKey,
       mockMode: draft.mockMode,
+      processingMode: draft.processingMode === 'hybrid' ? 'hybrid' : 'light',
+      strongModel: (draft.strongModel || '').trim(),
     });
     onClose();
   };
@@ -202,6 +208,58 @@ export function SettingsModal({
 
         {/* Scrollable Body */}
         <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4 sm:px-6 space-y-4">
+          {/* Processing Mode selector: Light (Default) vs Hybrid (Two-Phase) */}
+          <div className="rounded-lg border border-slate-200 bg-slate-50/80 p-3.5 space-y-2.5">
+            <div>
+              <p className="text-sm font-medium text-slate-900">Processing Mode</p>
+              <p className="mt-0.5 text-xs text-slate-600">
+                Keep <span className="font-medium text-slate-800">Light</span> for straightforward resumes. Switch to <span className="font-medium text-slate-800">Hybrid</span> for messy or nested resumes (one Strong full-resume scan saved on disk, then fast Phase 2 formatting).
+              </p>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {(['light', 'hybrid'] as ProcessingMode[]).map((mode) => {
+                const selected = (draft.processingMode || 'light') === mode;
+                return (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() =>
+                      setDraft((prev) => ({ ...prev, processingMode: mode }))
+                    }
+                    className={`rounded-lg border px-3 py-2.5 text-left transition-colors ${
+                      selected
+                        ? 'border-slate-900 bg-slate-900 text-white'
+                        : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50'
+                    }`}
+                  >
+                    <p className="text-xs font-semibold">
+                      {mode === 'light'
+                        ? 'Light Mode (Default)'
+                        : 'Hybrid Mode (Two-Phase)'}
+                    </p>
+                    <p
+                      className={`mt-0.5 text-[11px] leading-snug ${
+                        selected ? 'text-slate-200' : 'text-slate-500'
+                      }`}
+                    >
+                      {mode === 'light'
+                        ? 'Single-phase fast flow on your primary model.'
+                        : 'Pass 1 Strong structural map + Pass 2 Light or Strong.'}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+            {storageInfo && (
+              <p className="text-[11px] text-slate-500">
+                Storage:{' '}
+                {storageInfo.persistentDisk
+                  ? `Saved permanently to local disk (${storageInfo.storageDir}) with browser backup.`
+                  : 'Browser IndexedDB fallback active.'}
+              </p>
+            )}
+          </div>
+
           <div className="flex items-start justify-between gap-4 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-3">
             <div>
               <p className="text-sm font-medium text-slate-900">Mock LLM mode</p>
@@ -370,6 +428,60 @@ export function SettingsModal({
               </div>
             )}
           </div>
+
+          {draft.processingMode === 'hybrid' && (
+            <div className="rounded-lg border border-blue-200 bg-blue-50/50 p-3.5 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label
+                  htmlFor="llm-strong-model"
+                  className="block text-xs font-semibold text-slate-900"
+                >
+                  Strong Model for Hybrid Phase 1 (and optional Phase 2)
+                </label>
+                <span className="text-[11px] text-slate-500">
+                  Uses the same Base URL above
+                </span>
+              </div>
+              <input
+                id="llm-strong-model"
+                type="text"
+                list="local-llm-models"
+                value={draft.strongModel || ''}
+                onChange={(e) =>
+                  setDraft((prev) => ({ ...prev, strongModel: e.target.value }))
+                }
+                disabled={draft.mockMode}
+                placeholder="e.g. qwen2.5:14b or llama3.1:14b (blank = use Model Name above)"
+                className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none disabled:bg-slate-50 disabled:text-slate-400"
+              />
+              {models.length > 0 && !draft.mockMode && (
+                <div className="flex flex-wrap gap-1.5 pt-0.5">
+                  {models.map((m) => {
+                    const selected = (draft.strongModel || '').trim() === m;
+                    return (
+                      <button
+                        key={`strong-${m}`}
+                        type="button"
+                        onClick={() =>
+                          setDraft((prev) => ({ ...prev, strongModel: m }))
+                        }
+                        className={`rounded border px-2 py-1 font-mono text-[11px] transition-colors ${
+                          selected
+                            ? 'border-blue-900 bg-blue-900 text-white'
+                            : 'border-blue-200 bg-white text-slate-700 hover:bg-blue-50'
+                        }`}
+                      >
+                        {m}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              <p className="text-[11px] text-slate-600">
+                Runs once end-to-end to map nested blocks into clean JSON buckets saved permanently on disk.
+              </p>
+            </div>
+          )}
 
           <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 space-y-3">
             <div className="flex items-start justify-between gap-4">
