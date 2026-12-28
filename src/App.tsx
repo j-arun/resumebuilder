@@ -54,6 +54,7 @@ import { processSectionWithLLM } from '@/src/lib/llm';
 import {
   resolvePhase2ModelForSection,
   runHybridMapScan,
+  type HybridScanProgress,
 } from '@/src/lib/hybrid';
 import { applyQuestionAnswer, detectMissingFields } from '@/src/lib/gapCheck';
 import { MOCK_RESUME_DATA } from '@/src/lib/mockData';
@@ -124,6 +125,8 @@ export default function App() {
   const [hybridMap, setHybridMap] = useState<HybridResumeMap | null>(null);
   const [sectionVariants, setSectionVariants] = useState<SectionVariantsMap>({});
   const [isScanningHybrid, setIsScanningHybrid] = useState(false);
+  const [hybridScanStartedAt, setHybridScanStartedAt] = useState<number | null>(null);
+  const [hybridScanProgress, setHybridScanProgress] = useState<HybridScanProgress | null>(null);
   const [hybridScanError, setHybridScanError] = useState<string | null>(null);
   const [phase2Tier, setPhase2Tier] = useState<ModelTier>('light');
   const [keepStrongForExpProj, setKeepStrongForExpProj] = useState(false);
@@ -141,6 +144,23 @@ export default function App() {
   const hybridControllerRef = useRef<AbortController | null>(null);
   const cancelBatchRef = useRef(false);
 
+  const resumeDataRef = useRef<ResumeData>(resumeData);
+  const statusesRef = useRef<Record<SectionKey, SectionProcessState>>(statuses);
+  const hybridMapRef = useRef<HybridResumeMap | null>(hybridMap);
+  const sectionVariantsRef = useRef<SectionVariantsMap>(sectionVariants);
+  useEffect(() => {
+    resumeDataRef.current = resumeData;
+  }, [resumeData]);
+  useEffect(() => {
+    statusesRef.current = statuses;
+  }, [statuses]);
+  useEffect(() => {
+    hybridMapRef.current = hybridMap;
+  }, [hybridMap]);
+  useEffect(() => {
+    sectionVariantsRef.current = sectionVariants;
+  }, [sectionVariants]);
+
   const refreshSavedList = useCallback(
     async (profileId: ProfileId = activeProfile) => {
       try {
@@ -155,6 +175,71 @@ export default function App() {
       }
     },
     [activeProfile]
+  );
+
+  const flushRecordNow = useCallback(
+    async (overrides?: {
+      resumeData?: ResumeData;
+      sectionStatuses?: Record<SectionKey, SectionProcessState>;
+      hybridMap?: HybridResumeMap | null;
+      sectionVariants?: SectionVariantsMap;
+    }) => {
+      if (!activeFileHash) return;
+      if (persistTimerRef.current) {
+        window.clearTimeout(persistTimerRef.current);
+        persistTimerRef.current = null;
+      }
+      const record: CachedResumeRecord = {
+        fileHash: activeFileHash,
+        fileName,
+        mimeType,
+        fileSize,
+        fileBlob: fileBlob ?? new ArrayBuffer(0),
+        pageCount,
+        extractedText,
+        rawBlocks: blocks,
+        resumeData: overrides?.resumeData ?? resumeDataRef.current,
+        editedSections,
+        sectionStatuses: overrides?.sectionStatuses ?? statusesRef.current,
+        selectedTemplate,
+        templateLayout: layout,
+        skippedQuestionIds: [],
+        currentStep,
+        createdAt,
+        updatedAt: Date.now(),
+        processingModeUsed:
+          settings.processingMode === 'hybrid' ? 'hybrid' : 'light',
+        hybridMap:
+          overrides && 'hybridMap' in overrides
+            ? overrides.hybridMap
+            : hybridMapRef.current,
+        sectionVariants: overrides?.sectionVariants ?? sectionVariantsRef.current,
+      };
+      try {
+        await saveCachedResume(record, activeProfile);
+        await refreshSavedList(activeProfile);
+      } catch {
+        // Ignore transient write errors cleanly
+      }
+    },
+    [
+      activeFileHash,
+      activeProfile,
+      blocks,
+      createdAt,
+      currentStep,
+      editedSections,
+      extractedText,
+      fileBlob,
+      fileName,
+      fileSize,
+      layout,
+      mimeType,
+      pageCount,
+      selectedTemplate,
+      settings.processingMode,
+      refreshSavedList,
+    ]
   );
 
   useEffect(() => {
@@ -448,8 +533,11 @@ export default function App() {
   };
 
   const handleRunHybridScan = async () => {
-    if (isScanningHybrid || isProcessing) return;
+    // Once Phase 1 is complete and saved for this resume, it is permanently locked
+    if (hybridMapRef.current || isScanningHybrid || isProcessing) return;
     setHybridScanError(null);
+    setHybridScanProgress({ stage: 'preparing', lineCount: 0, charsReceived: 0 });
+    setHybridScanStartedAt(Date.now());
     setIsScanningHybrid(true);
     const controller = new AbortController();
     hybridControllerRef.current = controller;
@@ -459,11 +547,15 @@ export default function App() {
         fullText,
         settings,
         blocks,
-        controller.signal
+        controller.signal,
+        (progress) => setHybridScanProgress(progress)
       );
       setHybridMap(map);
+      hybridMapRef.current = map;
       setPhase2Tier(map.recommendedPhase2);
       setKeepStrongForExpProj(map.recommendedExpProjStrong);
+      // Write Phase 1 map immediately to disk so zero scan work can be lost
+      void flushRecordNow({ hybridMap: map });
     } catch (err) {
       const isCancelled =
         controller.signal.aborted ||
@@ -478,6 +570,8 @@ export default function App() {
         hybridControllerRef.current = null;
       }
       setIsScanningHybrid(false);
+      setHybridScanStartedAt(null);
+      setHybridScanProgress(null);
     }
   };
 
@@ -596,32 +690,43 @@ export default function App() {
       }
 
       const durationMs = Math.max(0, Math.round(performance.now() - startPerf));
-      setResumeData((prev) => ({
-        ...prev,
+      const nextResumeData: ResumeData = {
+        ...resumeDataRef.current,
         [key]: resolvedData,
-        ...(settings.mockMode && key === 'skills' && (!prev.skillYears || prev.skillYears.length === 0)
+        ...(settings.mockMode &&
+        key === 'skills' &&
+        (!resumeDataRef.current.skillYears ||
+          resumeDataRef.current.skillYears.length === 0)
           ? { skillYears: structuredClone(MOCK_RESUME_DATA.skillYears || []) }
           : {}),
-      }));
+      };
+      resumeDataRef.current = nextResumeData;
+      setResumeData(nextResumeData);
+
+      let nextVariants = sectionVariantsRef.current;
       if (isHybridMode) {
-        setSectionVariants((prev) => ({
-          ...prev,
+        nextVariants = {
+          ...sectionVariantsRef.current,
           [key]: {
-            ...prev[key],
+            ...sectionVariantsRef.current[key],
             [phase2Choice.tier]: {
               model: settings.mockMode
                 ? `mock-${phase2Choice.tier}`
                 : phase2Choice.model,
               tier: phase2Choice.tier,
               data: structuredClone(resolvedData),
+              rawResponse: outcome.rawResponse,
               ranAt: Date.now(),
               durationMs,
             },
           },
-        }));
+        };
+        sectionVariantsRef.current = nextVariants;
+        setSectionVariants(nextVariants);
       }
-      setStatuses((prev) => ({
-        ...prev,
+
+      const nextStatuses: Record<SectionKey, SectionProcessState> = {
+        ...statusesRef.current,
         [key]: {
           status: 'done',
           attempts: outcome.attempts,
@@ -631,7 +736,16 @@ export default function App() {
           startedAt,
           durationMs,
         },
-      }));
+      };
+      statusesRef.current = nextStatuses;
+      setStatuses(nextStatuses);
+
+      // Persist immediately after each completed section so no work is ever lost
+      await flushRecordNow({
+        resumeData: nextResumeData,
+        sectionStatuses: nextStatuses,
+        sectionVariants: nextVariants,
+      });
     } catch (err) {
       const durationMs = Math.max(0, Math.round(performance.now() - startPerf));
       const isCancelled =
@@ -877,6 +991,18 @@ export default function App() {
     setResumeData(hydratedResume);
     setEditedSections(matchingDraft?.editedSections || []);
     setStatuses(normalizeSectionStatuses(matchingDraft?.sectionStatuses));
+    const draftMap = matchingDraft?.hybridMap ?? null;
+    const draftVariants = matchingDraft?.sectionVariants || {};
+    setHybridMap(draftMap);
+    hybridMapRef.current = draftMap;
+    setSectionVariants(draftVariants);
+    sectionVariantsRef.current = draftVariants;
+    setHybridScanError(null);
+    if (draftMap) {
+      setPhase2Tier(draftMap.recommendedPhase2);
+      setKeepStrongForExpProj(draftMap.recommendedExpProjStrong);
+    }
+    setCompareVariantSection(null);
     setSelectedTemplate(record.templateId);
     const normalizedLayout = normalizeTemplateLayout(
       record.templateId,
@@ -1035,6 +1161,8 @@ export default function App() {
             strongModelName={(settings.strongModel || '').trim() || settings.model || 'llama3.1'}
             hybridMap={hybridMap}
             isScanningHybrid={isScanningHybrid}
+            hybridScanStartedAt={hybridScanStartedAt}
+            hybridScanProgress={hybridScanProgress}
             hybridScanError={hybridScanError}
             phase2Tier={phase2Tier}
             keepStrongForExpProj={keepStrongForExpProj}

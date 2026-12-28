@@ -233,6 +233,142 @@ export async function callChatCompletion(
   return content;
 }
 
+/**
+ * Streaming variant of callChatCompletion that reports real characters received
+ * from the local LLM endpoint as chunks arrive. Automatically handles non-SSE
+ * JSON responses and endpoints that reject response_format.
+ */
+export async function callChatCompletionStream(
+  settings: LLMSettings,
+  systemPrompt: string,
+  userPrompt: string,
+  useJsonFormat: boolean,
+  onChunk?: (charsReceived: number) => void,
+  signal?: AbortSignal
+): Promise<string> {
+  const baseUrl = normalizeBaseUrl(settings.baseUrl);
+  const payload: Record<string, unknown> = {
+    model: settings.model.trim() || 'llama3.1',
+    temperature: 0.1,
+    stream: true,
+    messages: [
+      { role: 'system', content: systemPrompt },
+      { role: 'user', content: userPrompt },
+    ],
+  };
+
+  if (useJsonFormat) {
+    payload.response_format = { type: 'json_object' };
+  }
+
+  let res: Response;
+  try {
+    res = await fetch(`${baseUrl}/chat/completions`, {
+      method: 'POST',
+      headers: buildHeaders(settings),
+      body: JSON.stringify(payload),
+      signal,
+    });
+  } catch (err) {
+    if (
+      signal?.aborted ||
+      (err instanceof DOMException && err.name === 'AbortError') ||
+      (err instanceof Error && err.name === 'AbortError')
+    ) {
+      const abortErr = new Error('Request cancelled by user.');
+      abortErr.name = 'AbortError';
+      throw abortErr;
+    }
+    const msg = err instanceof Error ? err.message : String(err);
+    throw new Error(
+      `Network/CORS error contacting ${baseUrl}: ${msg}. Verify your local Ollama server is running and allows browser origin requests, or enable Mock LLM mode in Settings.`
+    );
+  }
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    if (useJsonFormat && res.status === 400 && /response_format|json_object/i.test(errText)) {
+      return callChatCompletionStream(
+        settings,
+        systemPrompt,
+        userPrompt,
+        false,
+        onChunk,
+        signal
+      );
+    }
+    // Fallback to non-streaming if endpoint rejects stream flag
+    if (res.status === 400 && /stream/i.test(errText)) {
+      return callChatCompletion(settings, systemPrompt, userPrompt, useJsonFormat, signal);
+    }
+    throw new Error(
+      `LLM endpoint error (HTTP ${res.status}): ${errText.slice(0, 220) || res.statusText}`
+    );
+  }
+
+  const contentType = res.headers.get('content-type') || '';
+  if (!res.body || contentType.includes('application/json')) {
+    const data = await res.json();
+    const content = data?.choices?.[0]?.message?.content;
+    if (typeof content !== 'string' || !content.trim()) {
+      throw new Error('LLM returned an empty completion.');
+    }
+    onChunk?.(content.length);
+    return content;
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let accumulated = '';
+
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split(/\r?\n/);
+      buffer = lines.pop() ?? '';
+
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line || !line.startsWith('data:')) continue;
+        const dataStr = line.slice(5).trim();
+        if (!dataStr || dataStr === '[DONE]') continue;
+        try {
+          const parsed = JSON.parse(dataStr);
+          const delta =
+            parsed?.choices?.[0]?.delta?.content ??
+            parsed?.choices?.[0]?.message?.content ??
+            '';
+          if (typeof delta === 'string' && delta.length > 0) {
+            accumulated += delta;
+            onChunk?.(accumulated.length);
+          }
+        } catch {
+          // Ignore malformed keepalive or partial SSE fragments
+        }
+      }
+    }
+  } catch (err) {
+    if (
+      signal?.aborted ||
+      (err instanceof DOMException && err.name === 'AbortError') ||
+      (err instanceof Error && err.name === 'AbortError')
+    ) {
+      const abortErr = new Error('Request cancelled by user.');
+      abortErr.name = 'AbortError';
+      throw abortErr;
+    }
+    throw err;
+  }
+
+  if (!accumulated.trim()) {
+    throw new Error('LLM returned an empty streamed completion.');
+  }
+  return accumulated;
+}
+
 export interface ProcessSectionOutcome<K extends SectionKey> {
   data: ResumeData[K];
   attempts: number;

@@ -780,12 +780,14 @@ export interface HybridResumeMap {
   recommendedPhase2: ModelTier;
   recommendedExpProjStrong: boolean;
   recommendationReason: string;
+  rawMapResponse?: string;
 }
 
 export interface SectionRunVariant {
   model: string;
   tier: ModelTier;
   data: unknown;
+  rawResponse?: string;
   ranAt: number;
   durationMs: number;
 }

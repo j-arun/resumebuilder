@@ -4,6 +4,7 @@ import {
   ArrowRight,
   CheckCircle2,
   Loader2,
+  Lock,
   Play,
   RotateCcw,
   Scale,
@@ -23,6 +24,7 @@ import {
   type SectionVariantsMap,
 } from '@/src/types/resume';
 import { combineBlocksForSection } from '@/src/lib/parser';
+import type { HybridScanProgress, HybridScanStage } from '@/src/lib/hybrid';
 
 interface Step3ProcessProps {
   blocks: RawSectionBlock[];
@@ -34,6 +36,8 @@ interface Step3ProcessProps {
   strongModelName: string;
   hybridMap: HybridResumeMap | null;
   isScanningHybrid: boolean;
+  hybridScanStartedAt?: number | null;
+  hybridScanProgress?: HybridScanProgress | null;
   hybridScanError?: string | null;
   phase2Tier: ModelTier;
   keepStrongForExpProj: boolean;
@@ -62,6 +66,8 @@ export function Step3Process({
   strongModelName,
   hybridMap,
   isScanningHybrid,
+  hybridScanStartedAt,
+  hybridScanProgress,
   hybridScanError,
   phase2Tier,
   keepStrongForExpProj,
@@ -91,12 +97,14 @@ export function Step3Process({
     return st.status === 'running' || st.status === 'retrying';
   });
 
+  const hasActiveTimer = hasActiveSection || isScanningHybrid;
+
   useEffect(() => {
-    if (!hasActiveSection) return;
+    if (!hasActiveTimer) return;
     setNowMs(Date.now());
     const id = window.setInterval(() => setNowMs(Date.now()), 100);
     return () => window.clearInterval(id);
-  }, [hasActiveSection]);
+  }, [hasActiveTimer]);
 
   const formatSeconds = (ms: number): string => {
     const secs = Math.max(0, ms) / 1000;
@@ -116,10 +124,19 @@ export function Step3Process({
     return null;
   };
 
+  const phase1ElapsedMs: number | null = isScanningHybrid && hybridScanStartedAt
+    ? Math.max(0, nowMs - hybridScanStartedAt)
+    : typeof hybridMap?.durationMs === 'number'
+      ? hybridMap.durationMs
+      : null;
+
   const totalElapsedMs = processSections.reduce((sum, key) => {
     const d = getSectionDurationMs(statuses[key] ?? fallbackStatus[key]);
     return d !== null ? sum + d : sum;
   }, 0);
+
+  const combinedHybridMs =
+    (phase1ElapsedMs ?? 0) + totalElapsedMs;
 
   const doneCount = processSections.filter(
     (k) => (statuses[k] ?? fallbackStatus[k]).status === 'done'
@@ -128,6 +145,38 @@ export function Step3Process({
     (k) => (statuses[k] ?? fallbackStatus[k]).status === 'error'
   ).length;
   const progressPct = Math.round((doneCount / processSections.length) * 100);
+
+  const stageOrder: { id: HybridScanStage; label: string }[] = [
+    { id: 'preparing', label: '1. Number lines' },
+    { id: 'reading', label: '2. Read resume' },
+    { id: 'streaming', label: '3. Receive map' },
+    { id: 'validating', label: '4. Validate & save' },
+  ];
+
+  const activeStageIndex = isScanningHybrid
+    ? stageOrder.findIndex((s) => s.id === (hybridScanProgress?.stage ?? 'preparing'))
+    : hybridMap
+      ? stageOrder.length
+      : -1;
+
+  const phase1StatusText = isScanningHybrid
+    ? (() => {
+        const st = hybridScanProgress?.stage;
+        if (st === 'preparing') return 'Numbering resume lines…';
+        if (st === 'reading') {
+          return `Waiting for model response (${hybridScanProgress?.lineCount || 0} lines)…`;
+        }
+        if (st === 'streaming') {
+          return `Receiving map output live (${hybridScanProgress?.charsReceived ?? 0} chars)…`;
+        }
+        if (st === 'validating') {
+          return `Validating JSON map & slicing buckets (${hybridScanProgress?.charsReceived ?? 0} chars)…`;
+        }
+        return 'Scanning resume…';
+      })()
+    : hybridMap
+      ? `Complete · ${hybridMap.lineCount} lines mapped & saved on disk`
+      : 'Ready to scan full resume';
 
   const signalChips: string[] = [];
   if (hybridMap?.nestedSignals.projectsInExperience) {
@@ -197,17 +246,26 @@ export function Step3Process({
                   Phase 1 — End-to-End Structural Scan
                 </h2>
                 {hybridMap && (
-                  <span className="rounded bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-800">
-                    Saved on disk · No re-scan needed
+                  <span className="inline-flex items-center gap-1 rounded bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-800">
+                    <Lock className="h-3 w-3" />
+                    <span>Complete &amp; Locked</span>
                   </span>
                 )}
               </div>
               <p className="text-xs leading-relaxed text-slate-600">
-                Reads the entire resume once with{' '}
-                <span className="font-mono font-medium text-slate-800">
-                  {strongModelName || lightModelName}
-                </span>{' '}
-                to map nested projects, awards, certifications, and scattered skills into clean verbatim buckets.
+                {hybridMap ? (
+                  <>
+                    Phase 1 is done for this resume and locked on disk. This saved content will be used for Phase 2 — run <span className="font-medium text-slate-800">Light</span> or <span className="font-medium text-slate-800">Strong</span> as many times as you like to render and compare.
+                  </>
+                ) : (
+                  <>
+                    Reads the entire resume once with{' '}
+                    <span className="font-mono font-medium text-slate-800">
+                      {strongModelName || lightModelName}
+                    </span>{' '}
+                    to map nested projects, awards, certifications, and scattered skills into clean verbatim buckets.
+                  </>
+                )}
               </p>
             </div>
 
@@ -221,6 +279,11 @@ export function Step3Process({
                   <Square className="h-3 w-3 fill-current" />
                   <span>Cancel Scan</span>
                 </button>
+              ) : hybridMap ? (
+                <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-800">
+                  <Lock className="h-3.5 w-3.5" />
+                  <span>Phase 1 Locked</span>
+                </span>
               ) : (
                 <button
                   type="button"
@@ -229,18 +292,84 @@ export function Step3Process({
                   className="inline-flex items-center gap-1.5 rounded-md bg-blue-900 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-blue-800 disabled:opacity-50"
                 >
                   <ScanSearch className="h-3.5 w-3.5" />
-                  <span>{hybridMap ? 'Re-scan Resume' : 'Run Phase 1 Scan'}</span>
+                  <span>Run Phase 1 Scan</span>
                 </button>
               )}
             </div>
           </div>
 
-          {isScanningHybrid && (
-            <div className="flex items-center gap-2 text-xs text-blue-900">
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              <span>Scanning full resume structure and routing nested blocks…</span>
+          {/* Phase 1 Real Stage Tracker + Honest Progress Bar & Live Output Counter */}
+          <div className="space-y-2.5">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+              {stageOrder.map((step, idx) => {
+                const isDoneStep = activeStageIndex > idx;
+                const isActiveStep = isScanningHybrid && activeStageIndex === idx;
+                return (
+                  <div
+                    key={step.id}
+                    className={`flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-[11px] font-medium transition-colors ${
+                      isDoneStep
+                        ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                        : isActiveStep
+                          ? 'border-blue-300 bg-white text-blue-900 shadow-sm'
+                          : 'border-blue-100 bg-white/50 text-slate-400'
+                    }`}
+                  >
+                    {isDoneStep ? (
+                      <CheckCircle2 className="h-3 w-3 text-emerald-600 shrink-0" />
+                    ) : isActiveStep ? (
+                      <Loader2 className="h-3 w-3 animate-spin text-blue-800 shrink-0" />
+                    ) : (
+                      <span className="h-2.5 w-2.5 rounded-full border border-slate-300 shrink-0" />
+                    )}
+                    <span className="truncate">{step.label}</span>
+                  </div>
+                );
+              })}
             </div>
-          )}
+
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+              <span
+                className={
+                  isScanningHybrid
+                    ? 'font-medium text-blue-900'
+                    : hybridMap
+                      ? 'font-medium text-emerald-800'
+                      : 'text-slate-600'
+                }
+              >
+                {phase1StatusText}
+              </span>
+              <div className="flex items-center gap-3 font-mono text-xs tabular-nums shrink-0">
+                {isScanningHybrid ? (
+                  <span className="font-semibold text-blue-900">
+                    {hybridScanProgress?.charsReceived
+                      ? `${hybridScanProgress.charsReceived} chars`
+                      : 'Live'}
+                  </span>
+                ) : hybridMap ? (
+                  <span className="font-semibold text-emerald-700">100%</span>
+                ) : (
+                  <span className="text-slate-400">0%</span>
+                )}
+                <span className="text-slate-600 min-w-[44px] text-right">
+                  {phase1ElapsedMs !== null ? formatSeconds(phase1ElapsedMs) : '0.0s'}
+                </span>
+              </div>
+            </div>
+
+            <div className="h-2 w-full overflow-hidden rounded-full bg-blue-100">
+              {isScanningHybrid ? (
+                <div className="h-full w-full bg-gradient-to-r from-blue-200 via-blue-800 to-blue-200 animate-pulse" />
+              ) : (
+                <div
+                  className={`h-full transition-all duration-300 ${
+                    hybridMap ? 'bg-emerald-600 w-full' : 'bg-blue-900 w-0'
+                  }`}
+                />
+              )}
+            </div>
+          </div>
 
           {hybridScanError && (
             <div className="flex items-start gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-900">
@@ -366,11 +495,33 @@ export function Step3Process({
               </div>
             )}
             <div className="text-slate-500 tabular-nums">{progressPct}%</div>
-            {totalElapsedMs > 0 && (
+            {!isHybrid && totalElapsedMs > 0 && (
               <div>
                 <span className="text-slate-500">Total time:</span>{' '}
                 <span className="font-mono font-medium text-slate-900 tabular-nums">
                   {formatSeconds(totalElapsedMs)}
+                </span>
+              </div>
+            )}
+            {isHybrid && (phase1ElapsedMs !== null || totalElapsedMs > 0) && (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+                <span>
+                  <span className="text-slate-500">Phase 1:</span>{' '}
+                  <span className="font-mono font-medium text-slate-900 tabular-nums">
+                    {phase1ElapsedMs !== null ? formatSeconds(phase1ElapsedMs) : '—'}
+                  </span>
+                </span>
+                <span>
+                  <span className="text-slate-500">Phase 2:</span>{' '}
+                  <span className="font-mono font-medium text-slate-900 tabular-nums">
+                    {totalElapsedMs > 0 ? formatSeconds(totalElapsedMs) : '—'}
+                  </span>
+                </span>
+                <span>
+                  <span className="text-slate-500">Total:</span>{' '}
+                  <span className="font-mono font-semibold text-slate-900 tabular-nums">
+                    {formatSeconds(combinedHybridMs)}
+                  </span>
                 </span>
               </div>
             )}
@@ -422,11 +573,24 @@ export function Step3Process({
           </div>
         </div>
 
-        <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
-          <div
-            className="h-full bg-slate-900 transition-all duration-300"
-            style={{ width: `${progressPct}%` }}
-          />
+        <div className="flex items-center gap-3">
+          <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
+            <div
+              className="h-full bg-slate-900 transition-all duration-300"
+              style={{ width: `${progressPct}%` }}
+            />
+          </div>
+          <div className="flex items-center gap-3 font-mono text-xs tabular-nums shrink-0">
+            <span className="font-semibold text-slate-900 min-w-[36px] text-right">
+              {progressPct}%
+            </span>
+            <span className="text-slate-500 text-[11px]">
+              ({doneCount}/{processSections.length})
+            </span>
+            <span className="text-slate-600 min-w-[44px] text-right">
+              {formatSeconds(totalElapsedMs)}
+            </span>
+          </div>
         </div>
       </div>
 

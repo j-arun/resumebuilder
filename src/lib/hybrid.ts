@@ -13,8 +13,21 @@ import {
   buildHybridMapSystemPrompt,
   buildHybridMapUserPrompt,
 } from '@/src/lib/prompts';
-import { callChatCompletion, stripJsonFences } from '@/src/lib/llm';
+import { callChatCompletionStream, stripJsonFences } from '@/src/lib/llm';
 import { combineBlocksForSection } from '@/src/lib/parser';
+
+export type HybridScanStage =
+  | 'preparing'
+  | 'reading'
+  | 'streaming'
+  | 'validating'
+  | 'done';
+
+export interface HybridScanProgress {
+  stage: HybridScanStage;
+  lineCount: number;
+  charsReceived: number;
+}
 
 const LineRangeSchema = z
   .object({
@@ -258,16 +271,18 @@ export async function runHybridMapScan(
   fullText: string,
   settings: LLMSettings,
   fallbackBlocks: RawSectionBlock[],
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  onProgress?: (progress: HybridScanProgress) => void
 ): Promise<HybridResumeMap> {
   const startPerf = performance.now();
   const { lines, numberedText } = numberResumeLines(fullText);
+  onProgress?.({ stage: 'preparing', lineCount: lines.length, charsReceived: 0 });
   const strongModelName =
     (settings.strongModel || '').trim() || settings.model.trim() || 'llama3.1';
 
-  if (settings.mockMode) {
-    await new Promise<void>((resolve, reject) => {
-      const timer = setTimeout(resolve, 420);
+  const waitWithAbort = (ms: number) =>
+    new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(resolve, ms);
       if (signal) {
         if (signal.aborted) {
           clearTimeout(timer);
@@ -288,7 +303,18 @@ export async function runHybridMapScan(
         );
       }
     });
+
+  if (settings.mockMode) {
+    onProgress?.({ stage: 'reading', lineCount: lines.length, charsReceived: 0 });
+    await waitWithAbort(220);
+    onProgress?.({ stage: 'streaming', lineCount: lines.length, charsReceived: 180 });
+    await waitWithAbort(180);
+    onProgress?.({ stage: 'streaming', lineCount: lines.length, charsReceived: 420 });
+    await waitWithAbort(140);
+    onProgress?.({ stage: 'validating', lineCount: lines.length, charsReceived: 420 });
+    await waitWithAbort(100);
     const durationMs = Math.max(1, Math.round(performance.now() - startPerf));
+    onProgress?.({ stage: 'done', lineCount: lines.length, charsReceived: 420 });
     return buildMockHybridMap(
       lines,
       fallbackBlocks,
@@ -297,19 +323,34 @@ export async function runHybridMapScan(
     );
   }
 
-  // Cap extreme line numbering only at sane local-context size while keeping full resume
   const scanSettings: LLMSettings = {
     ...settings,
     model: strongModelName,
   };
 
-  const rawOutput = await callChatCompletion(
+  onProgress?.({ stage: 'reading', lineCount: lines.length, charsReceived: 0 });
+  let lastChars = 0;
+  const rawOutput = await callChatCompletionStream(
     scanSettings,
     buildHybridMapSystemPrompt(strongModelName),
     buildHybridMapUserPrompt(numberedText),
     true,
+    (charsReceived) => {
+      lastChars = charsReceived;
+      onProgress?.({
+        stage: 'streaming',
+        lineCount: lines.length,
+        charsReceived,
+      });
+    },
     signal
   );
+
+  onProgress?.({
+    stage: 'validating',
+    lineCount: lines.length,
+    charsReceived: lastChars || rawOutput.length,
+  });
 
   let parsed: z.output<typeof HybridMapResponseSchema>;
   try {
@@ -319,6 +360,12 @@ export async function runHybridMapScan(
     const detail = err instanceof Error ? err.message : 'Invalid structural map JSON';
     throw new Error(`Pass 1 structural scan returned invalid map JSON: ${detail}`);
   }
+
+  onProgress?.({
+    stage: 'done',
+    lineCount: lines.length,
+    charsReceived: lastChars || rawOutput.length,
+  });
 
   const ranges: Partial<Record<SectionKey, HybridLineRange[]>> = {};
   const bucketTexts = createEmptyBucketTexts();
@@ -357,6 +404,7 @@ export async function runHybridMapScan(
     bucketTexts,
     nestedSignals: parsed.nestedSignals,
     notes: parsed.notes,
+    rawMapResponse: rawOutput,
     ...rec,
   };
 }
