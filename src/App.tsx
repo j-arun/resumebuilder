@@ -963,11 +963,6 @@ export default function App() {
     <div className="min-h-screen text-slate-900">
       <TopHeader
         savedCount={publishedRecords.length + savedRecords.length}
-        multiProfileEnabled={multiProfileEnabled}
-        activeProfile={activeProfile}
-        disableProfileSwitch={isProcessing}
-        onSelectProfile={switchProfileWorkspace}
-        onOpenCompare={() => setCompareOpen(true)}
         onOpenSettings={() => setSettingsOpen(true)}
         onOpenSaved={() => {
           setSavedDrawerTab(publishedRecords.length > 0 ? 'published' : 'drafts');
@@ -998,7 +993,7 @@ export default function App() {
             savedRecords={savedRecords}
             publishedRecords={publishedRecords}
             activeProfile={activeProfile}
-            multiProfileEnabled={multiProfileEnabled}
+            multiProfileEnabled={activeProfile !== 'strong'}
             activeFileHash={activeFileHash}
             onFreshUpload={handleFreshUpload}
             onLoadCached={handleLoadCached}
@@ -1032,8 +1027,8 @@ export default function App() {
             isProcessing={isProcessing}
             activeModelLabel={
               settings.mockMode
-                ? `${multiProfileEnabled ? `${activeProfile.toUpperCase()} · ` : ''}Mock LLM mode`
-                : `${multiProfileEnabled ? `${activeProfile.toUpperCase()} · ` : ''}${settings.model || 'llama3.1'}`
+                ? `${activeProfile !== 'strong' ? `${activeProfile.toUpperCase()} ARCHIVE · ` : ''}Mock LLM mode`
+                : `${activeProfile !== 'strong' ? `${activeProfile.toUpperCase()} ARCHIVE · ` : ''}${settings.model || 'llama3.1'}`
             }
             processingMode={settings.processingMode === 'hybrid' ? 'hybrid' : 'light'}
             lightModelName={settings.model || 'llama3.1'}
@@ -1146,10 +1141,10 @@ export default function App() {
       <SettingsModal
         open={settingsOpen}
         settings={settings}
-        multiProfileEnabled={multiProfileEnabled}
         activeProfile={activeProfile}
         storageInfo={storageInfo}
-        onToggleMultiProfile={handleToggleMultiProfile}
+        onSelectWorkspace={(pid) => switchProfileWorkspace(pid, true)}
+        onOpenCompare={() => setCompareOpen(true)}
         onClose={() => setSettingsOpen(false)}
         onSave={handleSaveSettings}
       />
@@ -1188,7 +1183,7 @@ export default function App() {
       />
 
       <CompareProfilesModal
-        open={compareOpen && multiProfileEnabled}
+        open={compareOpen}
         activeProfile={activeProfile}
         onClose={() => setCompareOpen(false)}
         onProfileDataUpdated={(profileId, updatedRecord) => {

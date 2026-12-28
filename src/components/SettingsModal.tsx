@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
+  Columns2,
   ExternalLink,
   Loader2,
   RefreshCw,
@@ -20,10 +21,10 @@ import {
 interface SettingsModalProps {
   open: boolean;
   settings: LLMSettings;
-  multiProfileEnabled: boolean;
   activeProfile: ProfileId;
   storageInfo?: { persistentDisk: boolean; storageDir: string } | null;
-  onToggleMultiProfile: (enabled: boolean) => void;
+  onSelectWorkspace?: (profileId: ProfileId) => void;
+  onOpenCompare?: () => void;
   onClose: () => void;
   onSave: (next: LLMSettings) => void;
 }
@@ -35,10 +36,10 @@ function makeDraftKey(s: LLMSettings): string {
 export function SettingsModal({
   open,
   settings,
-  multiProfileEnabled,
   activeProfile,
   storageInfo,
-  onToggleMultiProfile,
+  onSelectWorkspace,
+  onOpenCompare,
   onClose,
   onSave,
 }: SettingsModalProps) {
@@ -181,19 +182,17 @@ export function SettingsModal({
               >
                 Local LLM Settings
               </h2>
-              {multiProfileEnabled && (
+              {activeProfile !== 'strong' && (
                 <span
                   className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 text-[10px] font-semibold ${profileDef.badgeClass}`}
                 >
                   <span className={`h-1.5 w-1.5 rounded-full ${profileDef.dotClass}`} />
-                  {profileDef.label} Profile
+                  {profileDef.label} Archive
                 </span>
               )}
             </div>
             <p className="mt-0.5 text-xs text-slate-500">
-              {multiProfileEnabled
-                ? `Applies only to the ${profileDef.label} workspace. Test your selected model, then click Save & Use.`
-                : 'Configure and test your private local LLM endpoint and model. Calls stay directly between this browser and your engine.'}
+              Choose Light (default) or Hybrid two-phase mode, and test your private local model directly on this device.
             </p>
           </div>
           <button
@@ -337,7 +336,7 @@ export function SettingsModal({
                   htmlFor="llm-model"
                   className="block text-xs font-medium text-slate-700"
                 >
-                  Model Name {multiProfileEnabled ? `(${profileDef.label})` : ''}
+                  Model Name {draft.processingMode === 'hybrid' ? '(Light / Phase 2)' : ''}
                 </label>
                 {!draft.mockMode && (
                   <span
@@ -484,59 +483,73 @@ export function SettingsModal({
           )}
 
           <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 space-y-3">
-            <div className="flex items-start justify-between gap-4">
-              <div className="space-y-1">
-                <p className="text-sm font-medium text-slate-900">
-                  Comparative LLM Testing (Light / Medium / Strong)
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="space-y-1 min-w-0 flex-1">
+                <p className="text-xs font-semibold text-slate-900">
+                  Legacy Workspaces &amp; Compare (Archive)
                 </p>
-                <p className="text-xs leading-relaxed text-slate-600">
-                  This section is for testing how well different local LLMs interpret your resume and comparing generated content and extracted skills side by side as a comparative study. It is turned off by default for normal use (single workspace on <span className="font-semibold text-slate-800">Strong</span>).
-                </p>
-                <p className="text-[11px] leading-relaxed text-slate-500">
-                  Each profile uses its own separate local database and LLM settings—so running or changing a model in <span className="font-medium text-slate-700">Light</span> or <span className="font-medium text-slate-700">Medium</span> will never overwrite or impact your <span className="font-medium text-slate-700">Strong</span> profile.
+                <p className="text-[11px] leading-relaxed text-slate-600">
+                  New resumes live in one unified workspace using <span className="font-medium text-slate-800">Light</span> or <span className="font-medium text-slate-800">Hybrid</span> mode above. Your older <span className="font-medium text-slate-800">Strong</span>, <span className="font-medium text-slate-800">Medium</span>, and <span className="font-medium text-slate-800">Light</span> workspaces remain safely stored here.
                 </p>
               </div>
-              <label className="relative inline-flex cursor-pointer items-center shrink-0 mt-0.5">
-                <input
-                  type="checkbox"
-                  checked={multiProfileEnabled}
-                  onChange={(e) => onToggleMultiProfile(e.target.checked)}
-                  className="sr-only peer"
-                />
-                <div className="h-5 w-9 rounded-full bg-slate-300 peer-checked:bg-slate-900 transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:h-4 after:w-4 after:rounded-full after:bg-white after:transition-transform peer-checked:after:translate-x-4" />
-              </label>
+              {onOpenCompare && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenCompare();
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 shrink-0 transition-colors"
+                >
+                  <Columns2 className="h-3.5 w-3.5 text-slate-500" />
+                  <span>Compare Saved</span>
+                </button>
+              )}
             </div>
 
-            {multiProfileEnabled && (
-              <div className="border-t border-slate-200 pt-2.5">
-                <p className="text-[11px] font-medium text-slate-600 mb-2">
-                  Open an isolated profile in a separate tab:
-                </p>
-                <div className="flex flex-wrap items-center gap-2">
-                  {PROFILE_ORDER.map((pid) => {
-                    const def = PROFILE_DEFINITIONS[pid];
-                    const isCurrent = pid === activeProfile;
-                    return (
-                      <a
-                        key={pid}
-                        href={buildProfileUrl(pid)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1 text-[11px] font-medium transition-colors ${
-                          isCurrent
-                            ? `${def.badgeClass} hover:opacity-90`
-                            : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
-                        }`}
-                      >
-                        <span className={`h-1.5 w-1.5 rounded-full ${def.dotClass}`} />
-                        <span>{def.label}</span>
-                        <ExternalLink className="h-3 w-3 opacity-60" />
-                      </a>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
+            <div className="border-t border-slate-200 pt-2.5 flex flex-wrap items-center gap-2">
+              <span className="text-[11px] text-slate-500 mr-1">Switch or inspect:</span>
+              {PROFILE_ORDER.map((pid) => {
+                const def = PROFILE_DEFINITIONS[pid];
+                const isCurrent = pid === activeProfile;
+                const displayLabel =
+                  pid === 'strong' ? 'Primary (Strong)' : `${def.label} Archive`;
+                return onSelectWorkspace ? (
+                  <button
+                    key={pid}
+                    type="button"
+                    onClick={() => {
+                      onSelectWorkspace(pid);
+                      onClose();
+                    }}
+                    className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                      isCurrent
+                        ? 'border-slate-900 bg-slate-900 text-white'
+                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        isCurrent ? 'bg-white' : def.dotClass
+                      }`}
+                    />
+                    <span>{displayLabel}</span>
+                  </button>
+                ) : (
+                  <a
+                    key={pid}
+                    href={buildProfileUrl(pid)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
+                  >
+                    <span className={`h-1.5 w-1.5 rounded-full ${def.dotClass}`} />
+                    <span>{displayLabel}</span>
+                    <ExternalLink className="h-3 w-3 opacity-60" />
+                  </a>
+                );
+              })}
+            </div>
           </div>
         </div>
 
