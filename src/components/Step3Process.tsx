@@ -3,6 +3,7 @@ import {
   AlertCircle,
   ArrowRight,
   CheckCircle2,
+  Info,
   Loader2,
   Lock,
   Play,
@@ -19,15 +20,21 @@ import {
   type ModelTier,
   type ProcessingMode,
   type RawSectionBlock,
+  type ResumeData,
   type SectionKey,
   type SectionProcessState,
   type SectionVariantsMap,
 } from '@/src/types/resume';
 import { combineBlocksForSection } from '@/src/lib/parser';
 import type { HybridScanProgress, HybridScanStage } from '@/src/lib/hybrid';
+import {
+  InspectProcessingModal,
+  type InspectProcessingTarget,
+} from '@/src/components/InspectProcessingModal';
 
 interface Step3ProcessProps {
   blocks: RawSectionBlock[];
+  resumeData?: ResumeData;
   statuses: Record<SectionKey, SectionProcessState>;
   isProcessing: boolean;
   activeModelLabel?: string;
@@ -58,6 +65,7 @@ interface Step3ProcessProps {
 
 export function Step3Process({
   blocks,
+  resumeData,
   statuses,
   isProcessing,
   activeModelLabel,
@@ -86,6 +94,7 @@ export function Step3Process({
   onContinue,
 }: Step3ProcessProps) {
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [inspectTarget, setInspectTarget] = useState<InspectProcessingTarget | null>(null);
 
   const isHybrid = processingMode === 'hybrid';
   const busy = isProcessing || isScanningHybrid;
@@ -280,10 +289,21 @@ export function Step3Process({
                   <span>Cancel Scan</span>
                 </button>
               ) : hybridMap ? (
-                <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-800">
-                  <Lock className="h-3.5 w-3.5" />
-                  <span>Phase 1 Locked</span>
-                </span>
+                <div className="flex items-center gap-1.5">
+                  <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-800">
+                    <Lock className="h-3.5 w-3.5" />
+                    <span>Phase 1 Locked</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setInspectTarget({ kind: 'phase1' })}
+                    title="View Phase 1 mapped buckets and raw JSON"
+                    aria-label="View Phase 1 saved output"
+                    className="inline-flex items-center justify-center rounded-md border border-blue-200 bg-white p-1.5 text-blue-700 hover:bg-blue-50 hover:text-blue-900 transition-colors"
+                  >
+                    <Info className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               ) : (
                 <button
                   type="button"
@@ -651,6 +671,22 @@ export function Step3Process({
                           Strong saved
                         </span>
                       )}
+                      {(state.status === 'done' ||
+                        Boolean(variants?.light) ||
+                        Boolean(variants?.strong) ||
+                        Boolean(state.rawResponse)) && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setInspectTarget({ kind: 'section', sectionKey: key })
+                          }
+                          title={`View passed input & saved output for ${SECTION_META[key].label}`}
+                          aria-label={`View saved content for ${SECTION_META[key].label}`}
+                          className="inline-flex items-center justify-center rounded-full p-0.5 text-slate-400 hover:bg-blue-50 hover:text-blue-700 transition-colors"
+                        >
+                          <Info className="h-3.5 w-3.5" />
+                        </button>
+                      )}
                     </div>
                     <p className="text-xs text-slate-500">
                       {charCount === 0 ? 'No content in this section' : null}
@@ -726,6 +762,41 @@ export function Step3Process({
           ? 'Tip: Run Phase 2 with Light first, then switch to Strong and re-run any section — a Compare button appears automatically whenever both Light and Strong results are saved.'
           : 'Certifications and Awards & Recognition are scanned separately and automatically. Only Other is skipped here to save processing time — add or edit it directly in Step 4 if needed.'}
       </p>
+
+      <InspectProcessingModal
+        open={inspectTarget !== null}
+        target={inspectTarget}
+        isHybrid={isHybrid}
+        hybridMap={hybridMap}
+        sourceInputText={
+          inspectTarget?.kind === 'section'
+            ? isHybrid && hybridMap?.bucketTexts[inspectTarget.sectionKey]?.trim()
+              ? hybridMap.bucketTexts[inspectTarget.sectionKey]
+              : combineBlocksForSection(blocks, inspectTarget.sectionKey)
+            : ''
+        }
+        sectionState={
+          inspectTarget?.kind === 'section'
+            ? statuses[inspectTarget.sectionKey] ?? fallbackStatus[inspectTarget.sectionKey]
+            : undefined
+        }
+        lightVariant={
+          inspectTarget?.kind === 'section'
+            ? sectionVariants[inspectTarget.sectionKey]?.light
+            : undefined
+        }
+        strongVariant={
+          inspectTarget?.kind === 'section'
+            ? sectionVariants[inspectTarget.sectionKey]?.strong
+            : undefined
+        }
+        activeSectionData={
+          inspectTarget?.kind === 'section' && resumeData
+            ? resumeData[inspectTarget.sectionKey]
+            : undefined
+        }
+        onClose={() => setInspectTarget(null)}
+      />
     </div>
   );
 }

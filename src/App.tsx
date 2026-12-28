@@ -1149,6 +1149,7 @@ export default function App() {
         {currentStep === 3 && (
           <Step3Process
             blocks={blocks}
+            resumeData={resumeData}
             statuses={statuses}
             isProcessing={isProcessing}
             activeModelLabel={
