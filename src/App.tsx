@@ -703,27 +703,24 @@ export default function App() {
       resumeDataRef.current = nextResumeData;
       setResumeData(nextResumeData);
 
-      let nextVariants = sectionVariantsRef.current;
-      if (isHybridMode) {
-        nextVariants = {
-          ...sectionVariantsRef.current,
-          [key]: {
-            ...sectionVariantsRef.current[key],
-            [phase2Choice.tier]: {
-              model: settings.mockMode
-                ? `mock-${phase2Choice.tier}`
-                : phase2Choice.model,
-              tier: phase2Choice.tier,
-              data: structuredClone(resolvedData),
-              rawResponse: outcome.rawResponse,
-              ranAt: Date.now(),
-              durationMs,
-            },
+      const nextVariants: SectionVariantsMap = {
+        ...sectionVariantsRef.current,
+        [key]: {
+          ...sectionVariantsRef.current[key],
+          [phase2Choice.tier]: {
+            model: settings.mockMode
+              ? `mock-${phase2Choice.tier}`
+              : phase2Choice.model,
+            tier: phase2Choice.tier,
+            data: structuredClone(resolvedData),
+            rawResponse: outcome.rawResponse,
+            ranAt: Date.now(),
+            durationMs,
           },
-        };
-        sectionVariantsRef.current = nextVariants;
-        setSectionVariants(nextVariants);
-      }
+        },
+      };
+      sectionVariantsRef.current = nextVariants;
+      setSectionVariants(nextVariants);
 
       const nextStatuses: Record<SectionKey, SectionProcessState> = {
         ...statusesRef.current,
@@ -1173,6 +1170,7 @@ export default function App() {
             onRunHybridScan={handleRunHybridScan}
             onCancelHybridScan={handleCancelHybridScan}
             onCompareSectionVariants={(key) => setCompareVariantSection(key)}
+            onApplySectionVariant={handleApplySectionVariant}
             onRunAll={handleRunAll}
             onRunFailed={handleRunFailed}
             onRunSection={(key) => {

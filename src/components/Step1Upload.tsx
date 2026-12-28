@@ -10,6 +10,7 @@ import {
   History,
   LayoutTemplate,
   Loader2,
+  Scale,
   Trash2,
   Upload,
 } from 'lucide-react';
@@ -23,6 +24,12 @@ import { OcrRequiredError, parseResumeFile } from '@/src/lib/parser';
 import { SAMPLE_RESUME_FILENAME, SAMPLE_RESUME_TEXT } from '@/src/lib/mockData';
 import { PROFILE_DEFINITIONS, type ProfileId } from '@/src/lib/profiles';
 import { HowItWorksGuide } from '@/src/components/HowItWorksGuide';
+import {
+  computeResumeModeMetrics,
+  formatDurationCompact,
+  type ResumeModeMetrics,
+} from '@/src/lib/modeMetrics';
+import { ResumeModeComparisonModal } from '@/src/components/ResumeModeComparisonModal';
 
 export interface UploadedPayload {
   fileHash: string;
@@ -48,6 +55,7 @@ interface GroupedResumeEntry {
   latestPublished: PublishedResumeRecord | null;
   publishedCount: number;
   draftIsNewer: boolean;
+  metrics: ResumeModeMetrics;
 }
 
 interface Step1UploadProps {
@@ -101,6 +109,7 @@ export function Step1Upload({
   const [error, setError] = useState<string | null>(null);
   const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
   const [deletingKey, setDeletingKey] = useState<string | null>(null);
+  const [compareEntryKey, setCompareEntryKey] = useState<string | null>(null);
   const [cacheHit, setCacheHit] = useState<{
     record: CachedResumeRecord;
     freshPayload: UploadedPayload;
@@ -180,6 +189,7 @@ export function Step1Upload({
         latestPublished,
         publishedCount: sortedPub.length,
         draftIsNewer,
+        metrics: computeResumeModeMetrics(draft?.hybridMap, draft?.sectionVariants),
       });
     }
 
@@ -377,6 +387,38 @@ export function Step1Upload({
                         <p className="mt-0.5 truncate text-[10.5px] text-slate-400 tabular-nums">
                           {formatTimestamp(item.lastActivityAt)} · {item.fileName}
                         </p>
+                        {item.metrics.hasAnyData && (
+                          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] font-mono tabular-nums text-slate-600">
+                            {item.metrics.phase1DurationMs !== null && (
+                              <span>
+                                P1 {formatDurationCompact(item.metrics.phase1DurationMs)}
+                              </span>
+                            )}
+                            {item.metrics.lightTotalMs !== null && (
+                              <span className="text-emerald-700">
+                                L {formatDurationCompact(item.metrics.lightTotalMs)}
+                              </span>
+                            )}
+                            {item.metrics.strongTotalMs !== null && (
+                              <span className="text-blue-800">
+                                S {formatDurationCompact(item.metrics.strongTotalMs)}
+                              </span>
+                            )}
+                            {item.metrics.hasBothModes && (
+                              <span
+                                className={`rounded px-1.5 py-0.5 font-sans font-medium ${
+                                  item.metrics.diffSectionCount > 0
+                                    ? 'bg-amber-100 text-amber-900'
+                                    : 'bg-emerald-100 text-emerald-800'
+                                }`}
+                              >
+                                {item.metrics.diffSectionCount > 0
+                                  ? `${item.metrics.diffSectionCount} diff${item.metrics.diffSectionCount === 1 ? '' : 's'}`
+                                  : 'Same'}
+                              </span>
+                            )}
+                          </div>
+                        )}
                       </div>
                       {onDeleteResumeCompletely && !isConfirming && (
                         <button
@@ -464,6 +506,27 @@ export function Step1Upload({
                             <span>Continue Editing</span>
                           </button>
                         ) : null}
+
+                        {item.metrics.hasAnyData && (
+                          <button
+                            type="button"
+                            onClick={() => setCompareEntryKey(item.key)}
+                            title={
+                              item.metrics.hasBothModes
+                                ? 'Compare Light vs Strong timing and data differences'
+                                : 'View Phase 1 & Phase 2 timing metrics'
+                            }
+                            aria-label={`View metrics for ${item.title}`}
+                            className={`inline-flex items-center gap-1 rounded-md border px-2 py-1.5 text-[11px] font-medium shrink-0 transition-colors ${
+                              item.metrics.hasBothModes
+                                ? 'border-blue-200 bg-blue-50 text-blue-900 hover:bg-blue-100'
+                                : 'border-slate-200 bg-white/85 text-slate-700 hover:bg-white'
+                            }`}
+                          >
+                            <Scale className="h-3 w-3" />
+                            <span>{item.metrics.hasBothModes ? 'Diff' : 'Metrics'}</span>
+                          </button>
+                        )}
 
                         {onExportLoadedJson && exportSource && (
                           <button
@@ -720,6 +783,23 @@ export function Step1Upload({
           <HowItWorksGuide />
         </div>
       </div>
+
+      {(() => {
+        const entry = compareEntryKey
+          ? groupedResumes.find((g) => g.key === compareEntryKey) ?? null
+          : null;
+        return (
+          <ResumeModeComparisonModal
+            open={Boolean(entry)}
+            resumeTitle={entry?.title ?? ''}
+            fileName={entry?.fileName}
+            hybridMap={entry?.draft?.hybridMap}
+            sectionVariants={entry?.draft?.sectionVariants}
+            activeResumeData={entry?.draft?.resumeData}
+            onClose={() => setCompareEntryKey(null)}
+          />
+        );
+      })()}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   ArrowRight,
@@ -31,6 +31,8 @@ import {
   InspectProcessingModal,
   type InspectProcessingTarget,
 } from '@/src/components/InspectProcessingModal';
+import { computeResumeModeMetrics, formatDurationCompact } from '@/src/lib/modeMetrics';
+import { ResumeModeComparisonModal } from '@/src/components/ResumeModeComparisonModal';
 
 interface Step3ProcessProps {
   blocks: RawSectionBlock[];
@@ -54,6 +56,7 @@ interface Step3ProcessProps {
   onRunHybridScan: () => void;
   onCancelHybridScan: () => void;
   onCompareSectionVariants: (key: SectionKey) => void;
+  onApplySectionVariant?: (key: SectionKey, tier: ModelTier) => void;
   onRunAll: () => void;
   onRunFailed: () => void;
   onRunSection: (key: SectionKey) => void;
@@ -85,6 +88,7 @@ export function Step3Process({
   onRunHybridScan,
   onCancelHybridScan,
   onCompareSectionVariants,
+  onApplySectionVariant,
   onRunAll,
   onRunFailed,
   onRunSection,
@@ -95,6 +99,12 @@ export function Step3Process({
 }: Step3ProcessProps) {
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [inspectTarget, setInspectTarget] = useState<InspectProcessingTarget | null>(null);
+  const [metricsOpen, setMetricsOpen] = useState(false);
+
+  const modeMetrics = useMemo(
+    () => computeResumeModeMetrics(hybridMap, sectionVariants),
+    [hybridMap, sectionVariants]
+  );
 
   const isHybrid = processingMode === 'hybrid';
   const busy = isProcessing || isScanningHybrid;
@@ -547,7 +557,29 @@ export function Step3Process({
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {modeMetrics.hasAnyData && (
+              <button
+                type="button"
+                onClick={() => setMetricsOpen(true)}
+                className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors ${
+                  modeMetrics.hasBothModes
+                    ? 'border-blue-200 bg-blue-50 text-blue-900 hover:bg-blue-100'
+                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                }`}
+              >
+                <Scale className="h-3.5 w-3.5" />
+                <span>
+                  {modeMetrics.hasBothModes
+                    ? `Metrics & Diff${modeMetrics.diffSectionCount > 0 ? ` (${modeMetrics.diffSectionCount})` : ''}`
+                    : `Metrics (${formatDurationCompact(
+                        (modeMetrics.phase1DurationMs ?? 0) +
+                          (modeMetrics.lightTotalMs ?? 0) +
+                          (modeMetrics.strongTotalMs ?? 0)
+                      )})`}
+                </span>
+              </button>
+            )}
             {errorCount > 0 && (
               <button
                 type="button"
@@ -796,6 +828,16 @@ export function Step3Process({
             : undefined
         }
         onClose={() => setInspectTarget(null)}
+      />
+
+      <ResumeModeComparisonModal
+        open={metricsOpen}
+        resumeTitle={resumeData?.contact.fullName?.trim() || 'Current Resume'}
+        hybridMap={hybridMap}
+        sectionVariants={sectionVariants}
+        activeResumeData={resumeData}
+        onApplyVariant={onApplySectionVariant}
+        onClose={() => setMetricsOpen(false)}
       />
     </div>
   );

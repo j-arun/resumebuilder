@@ -7,6 +7,7 @@ import {
   type SectionKey,
   type SectionRunVariant,
 } from '@/src/types/resume';
+import { formatDurationDelta } from '@/src/lib/modeMetrics';
 
 interface CompareSectionVariantsModalProps {
   open: boolean;
@@ -160,6 +161,10 @@ export function CompareSectionVariantsModal({
   const lightJson = lightVariant ? JSON.stringify(lightVariant.data) : '';
   const strongJson = strongVariant ? JSON.stringify(strongVariant.data) : '';
   const identical = Boolean(lightVariant && strongVariant && lightJson === strongJson);
+  const timeDeltaLabel = formatDurationDelta(
+    lightVariant?.durationMs ?? null,
+    strongVariant?.durationMs ?? null
+  );
 
   return (
     <div
@@ -187,6 +192,7 @@ export function CompareSectionVariantsModal({
                 {identical
                   ? 'Both runs produced identical extracted content.'
                   : 'Review counts and details side by side, then choose which result to keep.'}
+                {timeDeltaLabel ? ` · Time Δ: ${timeDeltaLabel}` : ''}
               </p>
             </div>
           </div>
